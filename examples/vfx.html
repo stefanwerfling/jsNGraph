@@ -153,12 +153,13 @@
 
     /** Colour of a gradient at t (0…1) in 16 steps, as a CSS string — few distinct
      *  values, so tinted sprites can be cached per step. */
-    function gradStep(name, t) {
-        const stops = GRAD_RGB[name] ?? GRAD_RGB.white;
-        const s = Math.min(15, Math.floor(clamp(t) * 16));
+    const GRAD_STEPS = Object.fromEntries(Object.entries(GRAD_RGB).map(([name, stops]) => [name, [...Array(16)].map((_, s) => {
         const f = s / 15 * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f)), u = f - i;
         const c = stops[i].map((v, k) => Math.round(lerp(v, stops[i + 1][k], u)));
         return `rgb(${c[0]},${c[1]},${c[2]})`;
+    })]));
+    function gradStep(name, t) {
+        return (GRAD_STEPS[name] ?? GRAD_STEPS.white)[Math.min(15, Math.floor(clamp(t) * 16))];
     }
 
     // ---- noise ------------------------------------------------------------
@@ -571,7 +572,7 @@
                 C('motion', {dir: 'up', speed: 90, spread: 60, gravity: -60, drag: 0.4}),
                 C('noise', {strength: 170, scale: 14, wind: 20}),
                 C('sprite', {sprite: 'ember', grad: 'ember', blend: 'add', size: 7, end: 2, opacity: 100})],
-            [C('flash', {color: 'warm', radius: 230, intensity: 40, duration: 4200, hold: 90, flicker: 35})],
+            [C('flash', {color: 'warm', radius: 230, intensity: 40, duration: 4400, hold: 91, flicker: 35})],
             [C('mark', {kind: 'scorch', size: 60, fade: 30})]
         ]},
         spirit: {label: 'Spirit', color: '#86ffe4', repeat: 5, prewarm: 3, layers: [
@@ -590,7 +591,7 @@
             [C('stream', {rate: 26, life: 0.9, duration: 5.2, shape: 'sphere', radius: 12, height: 110}, 'Soul'),
                 C('motion', {dir: 'random', speed: 24, spread: 100, gravity: -10, drag: 1}),
                 C('sprite', {sprite: 'glow', grad: 'spirit', blend: 'add', size: 70, end: 24, opacity: 55})],
-            [C('flash', {color: 'violet', radius: 240, intensity: 45, duration: 5200, hold: 90, flicker: 25})],
+            [C('flash', {color: 'violet', radius: 240, intensity: 45, duration: 5500, hold: 91, flicker: 25})],
             [C('mark', {kind: 'rune', size: 130, fade: 6})]
         ]}
     };
@@ -880,8 +881,8 @@
     function addDecal(x, z, r, mask, color, glow, fade, rot = rand(0, 6.283), stretch = 1) {
         // a repeated mark on the same spot refreshes instead of piling up
         const same = decals.find((d) => d.mask === mask && d.color === color && Math.hypot(d.x - x, d.z - z) < 4 && Math.abs(d.r - r) < 2);
-        if (same) { same.born = simTime; return; }
-        decals.push({x, z, r, mask, color, glow, fade, born: simTime, rot, stretch});
+        if (same) { same.born = simTime; return; }      // fade-out restarts, fade-in (appear) does not
+        decals.push({x, z, r, mask, color, glow, fade, born: simTime, appear: simTime, rot, stretch});
         if (decals.length > 600) decals.splice(0, decals.length - 600);
     }
     const MARKS = {
@@ -1025,10 +1026,18 @@
         g.beginPath(); g.arc(0, 0, radius * k, 0, Math.PI * 2); g.fill();
         g.restore();
     }
+    /** One-shot (hold 0): fast attack, squared decay. Held: smooth fade in and out, each (1 − hold) × duration
+     *  long — a repeat every hold × duration cross-fades into the next one at constant brightness. */
     function flashEnvelope(p, lt, seed) {
-        const u = lt / (p.duration / 1000), hold = p.hold / 100;
-        let e = u < hold ? 1 : (1 - (u - hold) / Math.max(0.001, 1 - hold)) ** 2;
-        e *= clamp(lt / 0.04);
+        const D = p.duration / 1000, hold = p.hold / 100;
+        const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+        let e;
+        if (hold > 0) {
+            const f = Math.max(0.001, (1 - hold) * D);
+            e = smooth(lt / f) * smooth((D - lt) / f);
+        } else {
+            e = (1 - clamp(lt / D)) ** 2 * clamp(lt / 0.04);
+        }
         if (p.flicker) e *= 1 - p.flicker / 100 * 0.6 * vnoise(simTime * 14, seed);
         return clamp(e) * p.intensity / 100;
     }
@@ -1068,7 +1077,7 @@
         for (const d of decals) {
             const age = simTime - d.born;
             let a = 1 - clamp((age - d.fade) / 6);
-            if (d.mask === 'rune') a *= clamp(age / 0.4) * (0.75 + 0.25 * Math.sin(simTime * 3));
+            if (d.mask === 'rune') a *= clamp((simTime - d.appear) / 0.4) * (0.75 + 0.25 * Math.sin(simTime * 3));
             if (a <= 0.01) continue;
             g.save();
             g.globalCompositeOperation = d.glow ? 'lighter' : 'source-over';
@@ -1159,7 +1168,7 @@
         const doc = editor.getDocument();
         for (const c of doc.connections) {
             const n = counts.get(c.id);
-            const state = active.has(c.id) ? {active: true, ...(n ? {label: `${n} particles`} : {})} : null;
+            const state = active.has(c.id) ? {active: true, ...(n ? {label: `${n} particle${n === 1 ? '' : 's'}`} : {})} : null;
             const key = JSON.stringify(state);
             if (wireState.get(c.id) !== key) { wireState.set(c.id, key); editor.setConnectionStatus(c.id, state); }
         }
