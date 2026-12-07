@@ -552,6 +552,17 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
 - Example: `examples/knowledge.html`.
 - `examples/livingmap.html`: a growing agent mesh in 3D — projection in the page, `setPositions` per frame,
   depth/growth/focus via style opacities (bucketed for batching), glow via an overlay blurred once per frame.
+- `examples/galaxy.html`: an invented barred spiral ("Veyra Spiral") as a star atlas. Orthographic tilt (yaw/pitch/zoom/pan
+  in the page), so the whole plane maps through one affine transform: the disc is painted once into a 2048² texture
+  (arm haze, dust lanes, 65k stars, star-forming blobs, bar + core) and drawn with `ctx.transform` in an 'under' overlay;
+  six powers' territories = influence discs on a grid (fill = the grid as a tiny smoothed image, borders = marching
+  squares, names over the capital's flood-filled piece). 236 systems are `setPositions` nodes, hyperlanes (greedy
+  shortest-first, no crossings, then joined) are edges, trade = traffic dots on the capital-to-capital paths; quadrant
+  rings/cross, sector numbers printed flat on the floor, drop lines, cursor readout. Course plotting (Dijkstra, a gate
+  pair) with a stop timeline and a ship flying it; double-click / "Open system" swaps the same NGraph to the star and
+  its planets on tilted orbits (belt, rings, moons, day/night shading in overlays). `?select=`, `?open=`, `?route=`.
+  Note for rAF loops: clamp `dt` at 0 — the first rAF timestamp can lie before `performance.now()` at script time, and
+  a negative blend made the camera easing diverge.
 
 ## Team look (NeuraTeam-style people network)
 
