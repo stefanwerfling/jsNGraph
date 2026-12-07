@@ -563,6 +563,13 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   its planets on tilted orbits (belt, rings, moons, day/night shading in overlays). `?select=`, `?open=`, `?route=`.
   Note for rAF loops: clamp `dt` at 0 — the first rAF timestamp can lie before `performance.now()` at script time, and
   a negative blend made the camera easing diverge.
+  The page code lives in `examples/galaxy-atlas.js` + `galaxy-atlas.css`, shared with `examples/universe.html`
+  (`window.ATLAS_START = 'universe'`): one level up, the invented "Halden Group" of 28 galaxies (`paintGalaxy(spec)`
+  paints spiral/barred/lens/elliptical/irregular textures; each disc is drawn through the affine map of its two 3D basis
+  vectors, ellipticals as billboards, depth-sorted) with Veyra at the origin, so group and map share one camera and one
+  continuous zoom (eased in log space). `T.u` (0 = map, 1 = group; from zoom, or from panning away from Veyra) fades
+  Veyra's detail through a scratch canvas (`faded`) and flips an NGraph `filter` between systems and galaxy nodes
+  (transparent discs as hit areas); panel, tools, readout and title follow the zone.
 
 ## Team look (NeuraTeam-style people network)
 

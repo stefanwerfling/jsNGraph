@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — galaxy group</title>
+<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="galaxy-atlas.css">
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="universe.html" class="active">Galaxy group</a>
+    <a href="galaxy.html">Galaxy atlas</a>
+</nav>
+
+<div id="graph"></div>
+
+<div id="left" class="hud">
+    <div id="title">
+        <div class="eyebrow" id="eyebrow">Invented galaxy · Veyra Spiral</div>
+        <h1 id="heading">Atlas of the Veyra Spiral</h1>
+        <p id="lede">A hundred thousand light years, six powers and the lanes between them. Every system is an NGraph
+            node, every hyperlane an edge — the tilted disc, territories, grid and flight path are a projection and
+            two overlays around it.</p>
+    </div>
+    <div id="tools" class="glass"></div>
+</div>
+
+<aside id="panel" class="hud glass"></aside>
+<div id="readout" class="hud glass" hidden></div>
+<div id="route" class="hud glass" hidden></div>
+<div id="hint" class="hud">drag turn · shift/right-drag pan · wheel zoom · double-click Veyra to dive in</div>
+<div id="tip" class="glass" hidden></div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>window.ATLAS_START = 'universe';</script>
+<script src="galaxy-atlas.js"></script>
+</body>
+</html>
