@@ -58,6 +58,11 @@
       "types": "./dist/iso.d.ts",
       "import": "./dist/iso.js",
       "require": "./dist/iso.cjs"
+    },
+    "./rack": {
+      "types": "./dist/rack.d.ts",
+      "import": "./dist/rack.js",
+      "require": "./dist/rack.cjs"
     }
   },
   "files": [

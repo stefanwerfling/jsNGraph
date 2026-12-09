@@ -1,7 +1,7 @@
 /**
  * Everything. For a smaller bundle import one part:
  * jsngraph/graph, jsngraph/rect, jsngraph/modelview, jsngraph/workflow,
- * jsngraph/widget, jsngraph/netview, jsngraph/chart, jsngraph/records, jsngraph/iso.
+ * jsngraph/widget, jsngraph/netview, jsngraph/chart, jsngraph/records, jsngraph/iso, jsngraph/rack.
  */
 export * from './graph';
 export * from './modelview';
@@ -12,3 +12,4 @@ export * from './chart';
 export * from './records';
 export * from './widget';
 export * from './iso';
+export * from './rack';

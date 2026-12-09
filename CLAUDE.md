@@ -340,15 +340,6 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `fitDistance`, `lerp`, `boxFaces`, `inPolygon`, `polylineDistance`, `along`; `test/Holo.test.ts`). Example:
   `examples/smartcity.html` (made-up city Veldmark: energy ridges, traffic arteries by congestion + junction counters, a
   motorway, district incidents with pins, turbines/solar/storage, an hour slider driving every panel, fly-to buttons).
-  `examples/rack.html` reuses only `HoloGeometry` (frame/project/lerp/hit tests) for a page-drawn 3D network cabinet
-  (invented hotel, MDF 24U + 6U wall cabinet): own box faces incl. bottom, polygons clipped at the near plane, painter
-  order = cabinet inside → devices topologically by separating axis plane (eye side last; centre distance misorders boxes
-  of different depth, a shelf is two parts plate + lip) → cable parts behind the front plane (split exactly at y = −4) →
-  front frame/near panels → cable parts in front; plugs are boxes (clear body + latch + boot in the cable colour, the cable
-  starts behind the boot) sorted with the same separating-plane order; ports per device from layout specs, centripetal Catmull-Rom cables
-  (uniform overshoots into loops), side channel in the gap beside the 19" faces, exit cables up into the roof, X-ray = transparent boxes + additive glow +
-  flow dots away from the internet, BFS path-to-internet (flagged loop links ignored), port list, Place into the first free U.
-  `?rack=desk&select=sw01&xray=1&view=front&theme=dark`.
 
   `EncounterRose` (canvas, `jsngraph/chart`): many movement tracks (`EncounterData.fixes` = t/x/y metres, `dive` legs)
   moved to one common start in the centre and turned to a shared up (`align` north | `reference` bearing per encounter |
@@ -469,6 +460,25 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   buffers, forklift/conveyor/pipe links along `getRoute`, conveyors as static actors, random faults + a technician walking
   via `IsoRoute`, changeovers, OEE/throughput/order book/automation pyramid); its icons are own drawings from IsoIcons
   primitives in `examples/factory-icons.js` (`window.FactoryIcons`). Example: `examples/iso.html` (made-up web shop, icon-kit gallery linked to highlight).
+
+- `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `HoloGeometry` (orbit camera
+  with `tz` = look-at height). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,
+  `depth`, `ports` groups count/rows/group/from/to/kind, `label`/`sublabel`, `portNames`, shelf devices `on` + `x` +
+  `heightMm`, `uplink` = internet hand-off, `poeBudget`, free `data`) + `links` (port → port or `{label}`, `kind` colour
+  key, `flagged`, `poe`). Façade only draws + emits (`hover`/`click` with `RackHit` device|port|cable, `selectionChange`,
+  `rackChange`, `viewChange`); the host builds panels and links them back with `highlight(hit)`. `updateDevice(id, patch,
+  {animate})` places devices (slide-in), `freeUnit`, `getNetwork`/`getPath`, `endLabel`, `setView('angle'|'front')`,
+  `setXray`, tooltip text or function. Extension points: looks (`RackLook.draw(face, device)` on a `RackFace` with local
+  mm — rect/text/lines; built-ins `RackLooks.defaults()`: switch, appliance, patch (keystone + numbers), brush, recorder,
+  ups (display lines = `sublabel` split at \n, `display()` overridable), pdu, box, shelf; option `looks`) and a
+  `RackRenderer` subclass (every stage protected: floor, cabinet inside/front, device, ears, ports, cable, plugs, dots).
+  Pure, tested in `test/Rack.test.ts`: `RackGeometry` (dims, deviceBox, ports, freeUnit, routeBetween/routeOut, centripetal
+  `spline` — uniform Catmull-Rom loops on uneven spacing —, faces incl. bottom, `before`/`paintOrder` = topological by
+  separating axis plane, since centre distance misorders boxes of different depth; a shelf is plate + lip; `clip` at the
+  near plane) and `RackNetwork` (linkAt, otherEnd, BFS `path` to the uplink ignoring flagged links, `downstream`).
+  Painter: cabinet inside → devices → cable parts behind the frame (split exactly at y = −4) → plugs (clear body + latch +
+  boot, the cable starts behind the boot) → front frame → cable parts in front. Example: `examples/rack.html` (invented
+  hotel, MDF 24U + 6U wall cabinet; page = data + panels; `?rack=desk&select=sw01&xray=1&view=front&theme=dark`).
 
 ## Commands
 

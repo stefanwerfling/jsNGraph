@@ -14,7 +14,8 @@ export default defineConfig([
             netview: 'src/netview.ts',
             chart: 'src/chart.ts',
             records: 'src/records.ts',
-            iso: 'src/iso.ts'
+            iso: 'src/iso.ts',
+            rack: 'src/rack.ts'
         },
         format: ['esm', 'cjs'],
         splitting: true,
