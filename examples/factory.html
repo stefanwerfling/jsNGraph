@@ -134,7 +134,7 @@
 <script>
 (() => {
     const J = window.JSNGraph;
-    const {IsoEditor, IsoRoute} = J;
+    const {IsoEditor, IsoRoute, LineSimulation} = J;
     const $ = (id) => document.getElementById(id);
     const RED = '#e5484d', JUICE = '#f0a03c';
 
@@ -234,30 +234,37 @@
     const iso = new IsoEditor($('plant'), {readOnly: true, icons: window.FactoryIcons, document: {items, connectors, regions, texts}});
     window.iso = iso;
 
-    // ---- simulation model -----------------------------------------------------------------------------------------
+    // ---- simulation model: a LineSimulation (jsngraph/iso) moves the lots; the page adds orders, trucks, changeovers, people
     const PRODUCTS = {'Apple': '#c8d84a', 'Apple–Rhubarb': '#e0667a', 'Cloudy pear': '#e9d48a', 'Pear–Ginger': '#f0a03c', 'Apple–Elderflower': '#9ad0c2'};
     const CUSTOMERS = ['Hofladen Nord', 'Café Lindgren', 'Marktkette Süd', 'Bio-Kiste Elbe', 'Hotel Seeblick', 'Schulmensa West', 'Getränke Kranz'];
-    // ct = cycle time (sim s), mtbf = mean time between failures (sim s)
-    const DEF = {
-        'truck-in': {kind: 'truck-in'}, receipt: {kind: 'buffer', cap: 12}, store: {kind: 'buffer', cap: 40},
-        washer: {ct: 15, mtbf: 3600}, mill: {ct: 13, mtbf: 5000}, press: {ct: 19, mtbf: 2600},
-        pasteuriser: {ct: 17, mtbf: 4200}, tanks: {kind: 'buffer', cap: 8},
-        filler: {ct: 20, ideal: 18, mtbf: 1500}, labeller: {ct: 16, mtbf: 2400}, packer: {ct: 16, mtbf: 3200},
-        palletiser: {ct: 18, mtbf: 3000}, wrapper: {ct: 15, mtbf: 5000}, warehouse: {kind: 'buffer', cap: 30},
-        'truck-out': {kind: 'truck-out', cap: 8}
-    };
-    const S = {};
-    for (const [id, d] of Object.entries(DEF)) {
-        S[id] = {id, kind: d.kind ?? 'machine', ct: d.ct ?? 0, ideal: d.ideal ?? d.ct, mtbf: d.mtbf ?? 0, cap: d.cap ?? 2,
-            in: 0, out: 0, job: null, down: null, done: 0, runTime: 0, downTime: 0, idleTime: 0};
-    }
-    S.store.out = 14;
-    S.warehouse.out = 3;
-    S['truck-in'].out = 0;
-    const sim = {t: 6 * 3600, speed: 4, playing: true, tech: null, faults: [], changeover: 0, product: 'Apple', truckIn: {due: 6 * 3600 + 20},
+    // cycle = cycle time (sim s), mtbf = mean time between failures (sim s)
+    const STATIONS = [
+        {id: 'truck-in', kind: 'source'}, {id: 'receipt', kind: 'buffer', capacity: 12}, {id: 'store', kind: 'buffer', capacity: 40, stock: 14},
+        {id: 'washer', cycle: 15, mtbf: 3600}, {id: 'mill', cycle: 13, mtbf: 5000}, {id: 'press', cycle: 19, mtbf: 2600},
+        {id: 'pasteuriser', cycle: 17, mtbf: 4200}, {id: 'tanks', kind: 'buffer', capacity: 8},
+        {id: 'filler', cycle: 20, ideal: 18, mtbf: 1500}, {id: 'labeller', cycle: 16, mtbf: 2400}, {id: 'packer', cycle: 16, mtbf: 3200},
+        {id: 'palletiser', cycle: 18, mtbf: 3000}, {id: 'wrapper', cycle: 15, mtbf: 5000},
+        {id: 'warehouse', kind: 'buffer', capacity: 30, stock: 3}, {id: 'truck-out', kind: 'sink', capacity: 8}
+    ];
+    const WHY = {filler: ['bottle jam at the infeed', 'fill valve leaking', 'cap chute empty'], press: ['belt slipping', 'pressure low'],
+        labeller: ['label web torn', 'glue low'], palletiser: ['gripper fault'], packer: ['case magazine empty'], washer: ['water pump trip']};
+    const sim = {t: 6 * 3600, speed: 4, playing: true, changeover: 0, product: 'Apple', truckIn: {due: 6 * 3600 + 20},
         truckOut: {away: 0}, rejectBoost: 0, buckets: [], minute: [], lot: 100};
-    const linkOf = Object.fromEntries(LINKS.map((l) => [l.from, l]));
-    const incoming = (id) => LINKS.filter((l) => l.to === id);
+    // deterministic randomness so every visit starts the same
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const linkById = Object.fromEntries(LINKS.map((l) => [l.id, l]));
+    const line = new LineSimulation(STATIONS, LINKS.map((l) => ({id: l.id, from: l.from, to: l.to, travel: 2, mode: l.mode === 'forklift' ? 'shuttle' : 'flow'})), {
+        time: sim.t,
+        random: rand,
+        reason: (s, r) => { const w = WHY[s.id] ?? ['motor overload']; return w[Math.floor(r() * w.length)]; },
+        hold: (s) => s.id === 'filler' && sim.changeover > 0,                 // changeover counts as a stop
+        accepts: (s) => s.id !== 'truck-out' || sim.truckOut.away <= 0,       // no loading while the truck is on the road
+        unitData: (l) => linkById[l.id].color ?? PRODUCTS[sim.product]
+    });
+    let S = {};
+    const snapshot = () => { S = Object.fromEntries(line.stations().map((s) => [s.id, s])); };
+    snapshot();
 
     const orders = [];
     let orderSeq = 2381;
@@ -275,16 +282,13 @@
         log(`${o.id} from ERP: ${o.qty} lots ${o.product} for ${o.customer}${rush ? ' — RUSH' : ''}`, 'erp');
         return o;
     };
-    // deterministic randomness so every visit starts the same
-    let seed = 7;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const [p, q] of [['Apple', 60], ['Apple–Rhubarb', 18], ['Cloudy pear', 24], ['Apple', 30]]) {
         orders.push({id: `SO-${orderSeq++}`, customer: CUSTOMERS[orderSeq % CUSTOMERS.length], product: p, qty: q, done: 0});
     }
     orders[0].done = 4;
     const current = () => orders.find((o) => o.done < o.qty);
 
-    // ---- routes, transport ---------------------------------------------------------------------------------------
+    // ---- routes, transport: travel times from the routed connectors ---------------------------------------------------
     const tilesOf = (corners) => {
         const out = [];
         for (let i = 0; i + 1 < corners.length; i++) {
@@ -294,14 +298,16 @@
         }
         return out;
     };
+    const SPEED = {conveyor: 0.5, pipe: 0.8, forklift: 1.1};
     let conveyors = [];
     const routes = {};
     const buildRoutes = () => {
         conveyors = [];
         for (const l of LINKS) {
             const corners = iso.getRoute(l.id);
-            const line = IsoRoute.centres(corners);
-            routes[l.id] = {line, len: IsoRoute.measure(line)};
+            const route = IsoRoute.centres(corners);
+            routes[l.id] = {line: route, len: IsoRoute.measure(route)};
+            line.setTravel(l.id, routes[l.id].len / SPEED[l.mode], 1.6 / SPEED[l.mode]);
             if (l.mode === 'conveyor') {
                 tilesOf(corners).slice(1).forEach((t, i) => conveyors.push({id: `cv-${l.id}-${i}`, icon: 'conveyor', u: t.x + 0.5, v: t.y + 0.5, flip: t.along === 'v'}));
             }
@@ -310,24 +316,12 @@
     buildRoutes();
     const at = (linkId, d) => IsoRoute.atDistance(routes[linkId].line, d);
 
-    // units on conveyors and pipes: {link, t (s travelled), dur}; forklifts: one per forklift link
-    const transit = [];
-    const forklifts = Object.fromEntries(LINKS.filter((l) => l.mode === 'forklift').map((l) => [l.id, {link: l, phase: 'wait', t: 0}]));
-    const SPEED = {conveyor: 0.5, pipe: 0.8, forklift: 1.1};
-    const accepts = (id) => {
-        const s = S[id];
-        const coming = transit.filter((u) => u.link.to === id).length + Object.values(forklifts).filter((f) => f.link.to === id && f.phase === 'go').length;
-        if (s.kind === 'truck-out') return sim.truckOut.away <= 0 && s.in + coming < s.cap;
-        if (s.kind === 'buffer') return s.in + s.out + coming < s.cap;
-        return s.in + coming < 2;
-    };
-
-    // ---- technician: walks from the control room to a stopped machine ----------------------------------------------
+    // ---- technician: walks from the control room to a stopped machine, the repair starts when he is there -----------
     const HOME = {x: 9, y: 14};
     const blocked = () => new Set(iso.getDocument().items.map((i) => IsoRoute.key(i.tile)));
     const walk = (from, to) => {
-        const line = IsoRoute.centres(IsoRoute.corners(IsoRoute.route(from, to, [], {blocked: blocked()})));
-        return {line, len: IsoRoute.measure(line)};
+        const route = IsoRoute.centres(IsoRoute.corners(IsoRoute.route(from, to, [], {blocked: blocked()})));
+        return {line: route, len: IsoRoute.measure(route)};
     };
     const tile = (id) => iso.get(id)?.tile ?? HOME;
     const tech = {pos: {u: HOME.x + 0.5, v: HOME.y + 0.5}, path: null, d: 0, target: null, flip: false};
@@ -342,148 +336,64 @@
         while ($('log').children.length > 60) $('log').lastChild.remove();
     };
     const fail = (id, why) => {
-        const s = S[id];
-        if (s.down) return;
-        s.down = {why, since: sim.t, repairLeft: 25 + rand() * 45, fixing: false};
-        sim.faults.push(id);
-        log(`${iso.get(id).label} stopped — ${why}`, 'down');
+        line.fail(id, why);
+        snapshot();
+    };
+    line.on('fail', ({station, reason}) => {
+        log(`${iso.get(station.id).label} stopped — ${reason}`, 'down');
         flash(1);
         flash(2);
-    };
-    const WHY = {filler: ['bottle jam at the infeed', 'fill valve leaking', 'cap chute empty'], press: ['belt slipping', 'pressure low'],
-        labeller: ['label web torn', 'glue low'], palletiser: ['gripper fault'], packer: ['case magazine empty'], washer: ['water pump trip']};
+    });
+    line.on('repaired', ({station, stopped}) => {
+        log(`${iso.get(station.id).label} running again (${Math.round(stopped / 60)} min stop)`, 'ok');
+        if (station.id === 'filler') sim.rejectBoost = 180;
+        tech.target = null;
+    });
+    line.on('jobStart', ({station}) => {
+        if (station.id !== 'filler') return;
+        sim.lot++;
+        const o = current();
+        if (o && o.product !== sim.product) {
+            sim.product = o.product;
+            sim.changeover = 45;
+            log(`Changeover to ${o.product} for ${o.id}`);
+            flash(3);
+        }
+    });
+    line.on('jobEnd', ({station}) => { if (station.id === 'filler') produced(); });
 
     // ---- one simulation step -------------------------------------------------------------------------------------------
     const step = (dt) => {
         sim.t += dt;
         // inbound truck: arrives when stock runs low, is unloaded by the forklift
-        const ti = S['truck-in'];
-        if (ti.out === 0 && sim.truckIn.due === null && S.store.out + S.receipt.out + S.receipt.in < 14) {
+        const ti = line.station('truck-in'), store = line.station('store'), receipt = line.station('receipt');
+        if (ti.out === 0 && sim.truckIn.due === null && store.out + receipt.out + receipt.in < 14) {
             sim.truckIn.due = sim.t + 90;
         }
         if (sim.truckIn.due !== null && sim.t >= sim.truckIn.due) {
-            ti.out = 6;
+            line.setLoad('truck-in', {out: 6});
             sim.truckIn.due = null;
             log('Fruit truck docked: 6 bins', 'ok');
         }
         // outbound truck leaves when full, a new one docks after a while
-        const to = S['truck-out'];
+        const to = line.station('truck-out');
         if (sim.truckOut.away > 0) {
             sim.truckOut.away -= dt;
             if (sim.truckOut.away <= 0) log('Empty truck docked at dispatch');
-        } else if (to.in >= to.cap) {
+        } else if (to.in >= to.capacity) {
             log(`Truck left with ${to.in} pallets`, 'ok');
-            to.done += to.in;
-            to.in = 0;
+            line.setLoad('truck-out', {in: 0, done: to.done + to.in});
             sim.truckOut.away = 150;
         }
-        // orders: a changeover when the product changes
         if (sim.changeover > 0) sim.changeover -= dt;
 
-        for (const s of Object.values(S)) {
-            if (s.kind === 'buffer') {
-                s.out += s.in;
-                s.in = 0;
-                continue;
-            }
-            if (s.kind !== 'machine') continue;
-            if (s.down) {
-                s.downTime += dt;
-                if (s.down.fixing) {
-                    s.down.repairLeft -= dt;
-                    if (s.down.repairLeft <= 0) {
-                        log(`${iso.get(s.id).label} running again (${Math.round((sim.t - s.down.since) / 60)} min stop)`, 'ok');
-                        if (s.id === 'filler') sim.rejectBoost = 180;
-                        s.down = null;
-                        sim.faults = sim.faults.filter((f) => f !== s.id);
-                        tech.target = null;
-                    }
-                }
-                continue;
-            }
-            if (s.id === 'filler' && sim.changeover > 0) {
-                s.downTime += dt;
-                continue;
-            }
-            if (s.mtbf > 0 && rand() < dt / s.mtbf) {
-                const w = WHY[s.id] ?? ['motor overload'];
-                fail(s.id, w[Math.floor(rand() * w.length)]);
-                continue;
-            }
-            if (s.job === null && s.in > 0 && s.out === 0) {
-                s.in--;
-                s.job = {t: 0, lot: s.id === 'filler' ? ++sim.lot : null};
-                if (s.id === 'filler') {
-                    const o = current();
-                    if (o && o.product !== sim.product) {
-                        sim.product = o.product;
-                        sim.changeover = 45;
-                        log(`Changeover to ${o.product} for ${o.id}`);
-                        flash(3);
-                    }
-                }
-            }
-            if (s.job !== null) {
-                s.job.t += dt;
-                s.runTime += dt;
-                if (s.job.t >= s.ct) {
-                    s.job = null;
-                    s.out++;
-                    s.done++;
-                    if (s.id === 'filler') produced();
-                }
-            } else {
-                s.idleTime += dt;
-            }
-        }
-
-        // pick up finished lots
-        for (const l of LINKS) {
-            const from = S[l.from];
-            if (l.mode === 'forklift') continue;
-            if (from.out > 0 && accepts(l.to) && transit.filter((u) => u.link === l).length < 3
-                && !transit.some((u) => u.link === l && u.t < 1.6 / SPEED[l.mode])) {
-                from.out--;
-                transit.push({link: l, t: 0, dur: Math.max(2, routes[l.id].len / SPEED[l.mode]), color: l.color ?? PRODUCTS[sim.product]});
-            }
-        }
-        for (let i = transit.length - 1; i >= 0; i--) {
-            const u = transit[i];
-            u.t += dt;
-            if (u.t >= u.dur) {
-                S[u.link.to].in++;
-                transit.splice(i, 1);
-            }
-        }
-        // forklifts: wait at the source, drive loaded, drive back empty
-        for (const f of Object.values(forklifts)) {
-            const len = routes[f.link.id].len;
-            const dur = Math.max(2, len / SPEED.forklift);
-            if (f.phase === 'wait') {
-                if (S[f.link.from].out > 0 && accepts(f.link.to)) {
-                    S[f.link.from].out--;
-                    f.phase = 'go';
-                    f.t = 0;
-                }
-            } else {
-                f.t += dt;
-                if (f.t >= dur) {
-                    if (f.phase === 'go') {
-                        S[f.link.to].in++;
-                        f.phase = 'back';
-                    } else {
-                        f.phase = 'wait';
-                    }
-                    f.t = 0;
-                }
-            }
-        }
+        line.step(dt);
 
         // technician
-        if (tech.target === null && sim.faults.length > 0) {
-            tech.target = sim.faults[0];
-            const t = tile(tech.target);
-            tech.path = walk({x: Math.floor(tech.pos.u), y: Math.floor(tech.pos.v)}, t);
+        const faults = line.faults();
+        if (tech.target === null && faults.length > 0) {
+            tech.target = faults[0];
+            tech.path = walk({x: Math.floor(tech.pos.u), y: Math.floor(tech.pos.v)}, tile(tech.target));
             tech.d = 0;
             log(`Technician on the way to ${iso.get(tech.target).label}`);
         } else if (tech.target === null && tech.path === null && (Math.floor(tech.pos.u) !== HOME.x || Math.floor(tech.pos.v) !== HOME.y)) {
@@ -498,7 +408,7 @@
             tech.flip = Math.abs(p.dv) > Math.abs(p.du);
             if (tech.d >= tech.path.len - stop - 1e-6) {
                 tech.path = null;
-                if (tech.target !== null && S[tech.target].down) S[tech.target].down.fixing = true;
+                if (tech.target !== null) line.repair(tech.target);
             }
         }
 
@@ -506,12 +416,12 @@
         if (sim.minute.at(-1)?.m !== m) sim.minute.push({m, n: 0});
         while (sim.minute.length > 40) sim.minute.shift();
         // OEE buckets (10 s) and throughput (per minute)
-        const f = S.filler;
         const b = sim.buckets.at(-1);
         if (!b || sim.t - b.t0 >= 10) sim.buckets.push({t0: sim.t, down: 0, made: 0, good: 0});
-        if (f.down || sim.changeover > 0) sim.buckets.at(-1).down += dt;
+        if (line.station('filler').down || sim.changeover > 0) sim.buckets.at(-1).down += dt;
         while (sim.buckets.length > 180) sim.buckets.shift();
         if (sim.rejectBoost > 0) sim.rejectBoost -= dt;
+        snapshot();
     };
     const produced = () => {
         const good = rand() > (sim.rejectBoost > 0 ? 0.12 : 0.015);
@@ -538,19 +448,18 @@
     // ---- drawing ----------------------------------------------------------------------------------------------------
     const actors = () => {
         const out = [...conveyors];
-        for (const u of transit) {
-            const r = routes[u.link.id];
-            if (u.link.mode !== 'conveyor') continue;
-            const p = at(u.link.id, 0.5 + (r.len - 1) * (u.t / u.dur));
-            const icon = u.link.icon;
-            out.push({id: `u-${u.link.id}-${Math.round(u.dur * 1000)}-${transit.indexOf(u)}`, icon, u: p.u, v: p.v,
-                color: icon === 'tray' ? u.color : u.link.color, scale: icon === 'pallet' ? 0.72 : icon === 'crate' ? 0.9 : 1});
-        }
-        for (const [id, f] of Object.entries(forklifts)) {
-            const r = routes[id];
+        line.units().forEach((u, i) => {
+            const l = linkById[u.link], r = routes[u.link];
+            if (l.mode !== 'conveyor') return;
+            const p = at(u.link, 0.5 + (r.len - 1) * (u.t / u.duration));
+            const icon = l.icon;
+            out.push({id: `u-${u.link}-${Math.round(u.duration * 1000)}-${i}`, icon, u: p.u, v: p.v,
+                color: icon === 'tray' ? u.data : l.color, scale: icon === 'pallet' ? 0.72 : icon === 'crate' ? 0.9 : 1});
+        });
+        for (const f of line.shuttles()) {
+            const id = f.link, r = routes[id];
             const span = Math.max(0, r.len - 1.3);
-            const dur = Math.max(2, r.len / SPEED.forklift);
-            const k = f.phase === 'wait' ? 0 : Math.min(1, f.t / dur);
+            const k = f.phase === 'wait' ? 0 : Math.min(1, f.t / f.duration);
             const d = 0.65 + (f.phase === 'back' ? 1 - k : k) * span;
             const p = at(id, d);
             out.push({id: `fork-${id}`, icon: f.phase === 'go' ? 'forklift-load' : 'forklift', u: p.u, v: p.v, flip: Math.abs(p.dv) > Math.abs(p.du), scale: 0.95,
@@ -570,27 +479,27 @@
         for (const s of Object.values(S)) {
             if (s.kind === 'buffer') {
                 const n = s.out + s.in;
-                iso.setItemStatus(s.id, {state: n === 0 ? 'idle' : n >= s.cap - 1 ? 'warn' : 'ok', message: `${n} / ${s.cap} lots`, progress: n / s.cap});
+                iso.setItemStatus(s.id, {state: n === 0 ? 'idle' : n >= s.capacity - 1 ? 'warn' : 'ok', message: `${n} / ${s.capacity} lots`, progress: n / s.capacity});
                 continue;
             }
-            if (s.kind === 'truck-in') {
+            if (s.kind === 'source') {
                 const due = sim.truckIn.due;
                 iso.setItemStatus(s.id, s.out > 0 ? {state: 'ok', message: `unloading · ${s.out} bins left`, progress: s.out / 6}
                     : {state: 'idle', message: due !== null ? `next truck ${hhmm(due)}` : 'no truck'});
                 continue;
             }
-            if (s.kind === 'truck-out') {
+            if (s.kind === 'sink') {
                 iso.setItemStatus(s.id, sim.truckOut.away > 0 ? {state: 'idle', message: `on the road · back ${hhmm(sim.t + sim.truckOut.away)}`}
-                    : {state: 'ok', message: `loading ${s.in} / ${s.cap}`, progress: s.in / s.cap});
+                    : {state: 'ok', message: `loading ${s.in} / ${s.capacity}`, progress: s.in / s.capacity});
                 continue;
             }
             let st;
             if (s.down) {
-                st = {state: 'down', message: s.down.fixing ? `repair · ${Math.ceil(s.down.repairLeft)} s` : s.down.why};
+                st = {state: 'down', message: s.down.fixing ? `repair · ${Math.ceil(s.down.repairLeft)} s` : s.down.reason};
             } else if (s.id === 'filler' && sim.changeover > 0) {
                 st = {state: 'warn', message: `changeover → ${sim.product}`, progress: 1 - sim.changeover / 45};
             } else if (s.job !== null) {
-                st = {state: 'ok', message: s.id === 'filler' ? `lot ${s.job.lot} · ${sim.product}` : `running · ${fmt(s.done)} done`, progress: s.job.t / s.ct};
+                st = {state: 'ok', message: s.id === 'filler' ? `lot ${sim.lot} · ${sim.product}` : `running · ${fmt(s.done)} done`, progress: s.job.t / s.cycle};
             } else if (s.out > 0) {
                 st = {state: 'warn', message: 'blocked — output full'};
             } else {
@@ -599,8 +508,9 @@
             iso.setItemStatus(s.id, st);
         }
         // pipes carry juice only while something flows
+        const moving = new Set(line.units().map((u) => u.link));
         for (const l of LINKS.filter((x) => x.mode === 'pipe')) {
-            iso.setConnectorStatus(l.id, {active: transit.some((u) => u.link === l)});
+            iso.setConnectorStatus(l.id, {active: moving.has(l.id)});
         }
         for (const id of ['plc-press', 'plc-tanks', 'plc-fill', 'plc-pack']) iso.setItemStatus(id, {state: 'ok'});
         // a truck on the road is only a ghost at its dock
@@ -608,8 +518,8 @@
         for (const [id, away] of Object.entries(gone)) {
             iso.element.querySelectorAll(`.iso-item[data-item="${id}"]`).forEach((el) => el.style.opacity = away ? '0.12' : '');
         }
-        const anyDown = sim.faults.length > 0;
-        iso.setItemStatus('scada', {state: anyDown ? 'down' : 'ok', message: anyDown ? `${sim.faults.length} alarm${sim.faults.length > 1 ? 's' : ''}` : 'no alarms'});
+        const alarms = line.faults().length;
+        iso.setItemStatus('scada', {state: alarms ? 'down' : 'ok', message: alarms ? `${alarms} alarm${alarms > 1 ? 's' : ''}` : 'no alarms'});
         const o = current();
         iso.setItemStatus('mes', {state: 'ok', message: o ? `${o.id} · ${o.done}/${o.qty}` : 'idle', progress: o ? o.done / o.qty : 0});
         iso.setItemStatus('erp', {state: 'ok', message: `${orders.filter((x) => x.done < x.qty).length} open orders`});
@@ -719,14 +629,14 @@
         const item = iso.get(picked);
         const T = s.runTime + s.downTime + s.idleTime || 1;
         const rows = s.kind === 'machine' ? `
-            <dt>State</dt><dd>${s.down ? `<b style="color:#ef5350">stopped</b> · ${s.down.why}` : s.job ? 'running' : s.out ? 'blocked' : 'starved'}</dd>
-            <dt>Cycle</dt><dd>${s.ct} s${s.ideal !== s.ct ? ` (ideal ${s.ideal} s)` : ''}</dd>
+            <dt>State</dt><dd>${s.down ? `<b style="color:#ef5350">stopped</b> · ${s.down.reason}` : s.job ? 'running' : s.out ? 'blocked' : 'starved'}</dd>
+            <dt>Cycle</dt><dd>${s.cycle} s${s.ideal !== s.cycle ? ` (ideal ${s.ideal} s)` : ''}</dd>
             <dt>Lots done</dt><dd>${fmt(s.done)}</dd>
             <dt>Waiting in / out</dt><dd>${s.in} / ${s.out}</dd>
             <dt>Time running</dt><dd>${(s.runTime / T * 100).toFixed(0)}% · stopped ${(s.downTime / T * 100).toFixed(0)}% · idle ${(s.idleTime / T * 100).toFixed(0)}%</dd>
             <dt>MTBF</dt><dd>${Math.round(s.mtbf / 60)} min</dd>`
-            : s.kind === 'buffer' ? `<dt>Stock</dt><dd>${s.in + s.out} of ${s.cap} lots</dd>`
-            : `<dt>Load</dt><dd>${s.kind === 'truck-in' ? s.out + ' bins' : s.in + ' / ' + s.cap + ' pallets'}</dd>`;
+            : s.kind === 'buffer' ? `<dt>Stock</dt><dd>${s.in + s.out} of ${s.capacity} lots</dd>`
+            : `<dt>Load</dt><dd>${s.kind === 'source' ? s.out + ' bins' : s.in + ' / ' + s.capacity + ' pallets'}</dd>`;
         box.innerHTML = `<h2>${item?.label ?? picked}</h2><dl>${rows}</dl>`
             + (s.kind === 'machine' ? `<button id="st-fault">${s.down ? 'Stopped…' : 'Cause a fault'}</button>` : '');
         const b = $('st-fault');
@@ -771,8 +681,7 @@
         e.target.textContent = on ? 'Done editing' : 'Edit layout';
     };
     iso.on('change', () => {
-        buildRoutes();
-        for (const f of Object.values(forklifts)) f.t = Math.min(f.t, 1);
+        buildRoutes();   // travel times follow the new routes
     });
     let dark = true;
     $('theme').onclick = (e) => {

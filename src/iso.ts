@@ -1,5 +1,6 @@
 /**
- * jsngraph/iso — Isometric architecture diagrams: projection, icon kit, styles, editor.
+ * jsngraph/iso — Isometric architecture diagrams: projection, icon kit, styles, editor,
+ * plus LineSimulation (a flow line to drive the live view).
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -13,6 +14,10 @@ export type { IsoFragment, IsoKind } from './iso/IsoModel';
 export { IsoRoute } from './iso/IsoRoute';
 export type { IsoRouteOptions, IsoRoutePoint } from './iso/IsoRoute';
 export { IsoStyles } from './iso/IsoStyles';
+export { LineSimulation } from './iso/LineSimulation';
+export type {
+    LineStationKind, LineStationSpec, LineLinkSpec, LineFault, LineStation, LineUnit, LineShuttle, LineSimulationOptions, LineSimulationEvents
+} from './iso/LineSimulation';
 export type { IsoStyleVar } from './iso/IsoStyles';
 export type {
     IsoTile,

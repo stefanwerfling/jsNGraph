@@ -476,8 +476,13 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   line + progress bar in the label), `setConnectorStatus` (active/colour), `clearStatus`, `setActors` (moving things at any
   floor point, elements kept per id — fine every frame); depth for all upright things = `IsoProjection.zOf(u, v)`; regions
   with `wall` (back edges, per-tile pieces, `doors` gaps, `IsoProjection.walls`); items `scale`/`flip`. Pure parts tested in
-  `test/Iso.test.ts`. `examples/factory.html`: made-up juice plant simulated in the page (stations with cycle times and
-  buffers, forklift/conveyor/pipe links along `getRoute`, conveyors as static actors, random faults + a technician walking
+  `test/Iso.test.ts`. `LineSimulation` (same subpath, pure): a discrete-time flow line — stations machine (cycle, ideal,
+  mtbf) / buffer / source (host fills `out`) / sink, links `flow` (slots, spacing) or `shuttle` (one vehicle there and back),
+  lots only move when the target has room (`accepts` incl. lots on the way), random failures by mtbf with `reason` /
+  `repairTime`, repair on `repair(id)` (or `autoRepair`), `hold` hook (changeover = down time), run/down/idle time per
+  station, `setLoad`, `setTravel` (keeps leg progress), `units()`/`shuttles()` for drawing, events `jobStart`/`jobEnd`/
+  `fail`/`repaired`/`deliver`, seeded random (`test/LineSimulation.test.ts`). `examples/factory.html`: made-up juice plant
+  on a `LineSimulation` (the page adds trucks, orders + changeovers, the technician; travel times from `getRoute`), conveyors as static actors, the technician walking
   via `IsoRoute`, changeovers, OEE/throughput/order book/automation pyramid); its icons are own drawings from IsoIcons
   primitives in `examples/factory-icons.js` (`window.FactoryIcons`). Example: `examples/iso.html` (made-up web shop, icon-kit gallery linked to highlight).
 
