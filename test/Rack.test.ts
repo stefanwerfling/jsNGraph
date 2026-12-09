@@ -8,6 +8,7 @@ import { RackRenderer } from '../src/rack/RackRenderer';
 import { RackTheme } from '../src/rack/RackTheme';
 import { RackDeviceData, RackLinkData, RackScene } from '../src/rack/RackTypes';
 import { FakeCanvas } from './support/FakeCanvas';
+import { Camera3D } from '../src/view/Camera3D';
 
 const rack = {id: 'r', units: 12};
 
@@ -271,10 +272,12 @@ describe('RackView', () => {
         const cum = RackGeometry.cumulative(pts);
         const cable = {id: 'c', link: {a: {device: 'sw', port: 1}, b: {device: 'bx', port: 1}}, pts, cum,
             length: cum[cum.length - 1]!, dir: 1, color: '#3b82f6', width: 5.4, plugs: [p1, p2], speed: 100};
+        const lens = new Camera3D({yaw: 28, pitch: 13, distance: 2400, tx: 0, ty: 300, tz: 500});
+        lens.setViewport(800, 600);
         for (const xray of [false, true]) {
             const hits = new RackRenderer().render({
-                ctx, width: 800, height: 600, dpr: 1, fov: 40, rack: r, devices: devs, cables: [cable],
-                camera: {yaw: 28, pitch: 13, distance: 2400, tx: 0, ty: 300, tz: 500},
+                ctx, width: 800, height: 600, dpr: 1, rack: r, devices: devs, cables: [cable],
+                camera: lens.frame(),
                 theme: RackTheme.resolve('light'), xray, time: 1000,
                 deviceRole: (id) => id === 'sw' ? 'hot' : 'normal', cableRole: () => 'normal', ringPort: {device: 'sw', port: 1}
             });

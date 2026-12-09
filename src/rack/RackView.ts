@@ -1,5 +1,7 @@
 import { HoloGeometry } from '../chart/HoloGeometry';
 import { EventEmitter } from '../util/EventEmitter';
+import { Camera3D } from '../view/Camera3D';
+import { Camera3DControls } from '../view/Camera3DControls';
 import { RenderLoop } from '../view/RenderLoop';
 import { RackGeometry, RackVec } from './RackGeometry';
 import { RackLook, RackLooks } from './RackLooks';
@@ -72,8 +74,8 @@ export class RackView {
     private rack = '';
     private isXray: boolean;
     private preset: RackViewPreset;
-    private cam: RackCamera = {yaw: 28, pitch: 13, distance: 3000, tx: 0, ty: 300, tz: 600};
-    private fly: {from: RackCamera; to: RackCamera; t0: number; ms: number} | null = null;
+    private readonly camera: Camera3D;
+    private readonly controls: Camera3DControls;
     private userMoved = false;
     private width = 0;
     private height = 0;
@@ -85,7 +87,6 @@ export class RackView {
     private cables: RackDrawCable[] = [];
     private cablesDirty = true;
     private hits: RackFrameHits = {devices: [], cables: []};
-    private drag: {x: number; y: number; sx: number; sy: number; id: number; pan: boolean; moved: boolean} | null = null;
 
     public constructor(container: HTMLElement, options: RackViewOptions = {}) {
         this.theme = RackTheme.resolve(options.theme);
@@ -113,6 +114,9 @@ export class RackView {
         }
         this.ctx = ctx;
         this.loop = new RenderLoop((t) => this.frame(t));
+        this.camera = new Camera3D({yaw: 28, pitch: 13, distance: 3000, tx: 0, ty: 300, tz: 600},
+            {fov: this.fov, limits: {yaw: [-85, 85], pitch: [1, 80], distance: [300, 15000]}});
+        this.controls = new Camera3DControls(this.canvas, this.camera, {pan: 'screen', wheel: 'centre', home: null});
         this.bindPointer();
         this.setScene(options.scene ?? {}, options.rack);
         this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -265,26 +269,14 @@ export class RackView {
     }
 
     public getCamera(): RackCamera {
-        return {...this.cam};
+        return this.camera.getState();
     }
 
     public setCamera(cam: Partial<RackCamera>, options: {animate?: boolean; ms?: number} = {}): void {
-        const to = {...this.cam};
-
-        for (const k of Object.keys(cam) as (keyof RackCamera)[]) {
-            const v = cam[k];
-            if (typeof v === 'number' && Number.isFinite(v)) {
-                to[k] = v;
-            }
-        }
-        to.yaw = RackView.clamp(to.yaw, -85, 85);
-        to.pitch = RackView.clamp(to.pitch, 1, 80);
-        to.distance = RackView.clamp(to.distance, 300, 15000);
         if (options.animate === true) {
-            this.fly = {from: {...this.cam}, to, t0: performance.now(), ms: options.ms ?? 700};
+            this.camera.flyTo(cam, options.ms ?? 700);
         } else {
-            this.fly = null;
-            this.cam = to;
+            this.camera.setState(cam);
             this.events.emit('viewChange', this.getCamera());
         }
         this.redraw();
@@ -323,6 +315,7 @@ export class RackView {
     public destroy(): void {
         this.resizeObserver.disconnect();
         this.loop.destroy();
+        this.controls.destroy();
         this.events.clear();
         this.root.remove();
     }
@@ -496,16 +489,8 @@ export class RackView {
 
         let more = this.isXray;
 
-        if (this.fly !== null) {
-            const t = RackView.clamp((now - this.fly.t0) / this.fly.ms, 0, 1);
-            const a = this.fly.from, b = this.fly.to;
-
-            this.cam = {...HoloGeometry.lerp(a, b, t), tz: a.tz + (b.tz - a.tz) * RackView.ease(t)};
-            if (t >= 1) {
-                this.fly = null;
-            } else {
-                more = true;
-            }
+        if (this.camera.moving) {
+            more = this.camera.step(now) || more;
             this.events.emit('viewChange', this.getCamera());
         }
         for (const [id, t0] of this.slides) {
@@ -532,7 +517,7 @@ export class RackView {
             this.buildCables(devs);
         }
         this.hits = this.renderer.render({
-            ctx, width: this.width, height: this.height, dpr, camera: this.cam, fov: this.fov, rack: r,
+            ctx, width: this.width, height: this.height, dpr, camera: this.camera.frame(), rack: r,
             devices: devs, cables: this.cables, theme: this.theme, xray: this.isXray, time: now,
             deviceRole: (id) => this.deviceRole(id),
             cableRole: (id) => this.cableRole(id),
@@ -561,8 +546,9 @@ export class RackView {
         this.height = rect.height;
         this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
         this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
-        if (!this.userMoved && this.fly === null) {
-            this.cam = this.presetCamera(this.preset);
+        this.camera.setViewport(Math.max(1, rect.width), Math.max(1, rect.height));
+        if (!this.userMoved && !this.camera.moving) {
+            this.camera.setState(this.presetCamera(this.preset));
         }
         this.redraw();
     }
@@ -600,75 +586,29 @@ export class RackView {
             return {x: e.clientX - r.left, y: e.clientY - r.top};
         };
 
-        cv.addEventListener('contextmenu', (e) => e.preventDefault());
-        cv.addEventListener('pointerdown', (e) => {
-            const {x, y} = local(e);
-            this.drag = {x, y, sx: x, sy: y, id: e.pointerId, pan: e.button === 2 || e.shiftKey, moved: false};
-            this.fly = null;
+        this.controls.on('change', () => {
+            this.userMoved = true;
+            this.showTip(null, 0, 0);
+            this.events.emit('viewChange', this.getCamera());
+            this.redraw();
         });
-        cv.addEventListener('pointermove', (e) => {
-            const {x, y} = local(e), d = this.drag;
-
-            if (d !== null && d.id === e.pointerId) {
-                if (!d.moved && Math.hypot(x - d.sx, y - d.sy) > 3) {
-                    d.moved = true;
-                    cv.setPointerCapture?.(e.pointerId);
-                    this.showTip(null, 0, 0);
-                }
-                if (d.moved) {
-                    this.dragBy(x - d.x, y - d.y, d.pan);
-                    d.x = x;
-                    d.y = y;
-                    return;
-                }
-            }
-            this.setHover(this.hitAt(x, y), x, y);
-        });
-        cv.addEventListener('pointerup', (e) => {
-            const d = this.drag;
-
-            if (d === null || d.id !== e.pointerId) {
-                return;
-            }
-            this.drag = null;
-            if (!d.moved) {
-                const {x, y} = local(e);
+        this.controls.on('release', ({moved, x, y}) => {
+            if (!moved) {
                 this.clickAt(this.hitAt(x, y));
             }
         });
-        cv.addEventListener('pointercancel', () => {
-            this.drag = null;
+        cv.addEventListener('pointermove', (e) => {
+            if (!this.controls.dragging) {
+                const {x, y} = local(e);
+                this.setHover(this.hitAt(x, y), x, y);
+            }
         });
         cv.addEventListener('pointerleave', () => {
-            if (this.drag === null) {
+            if (!this.controls.dragging) {
                 this.setHover(null, 0, 0);
             }
         });
-        cv.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            this.fly = null;
-            this.userMoved = true;
-            this.cam.distance = RackView.clamp(this.cam.distance * Math.exp(e.deltaY * 0.0012), 300, 15000);
-            this.events.emit('viewChange', this.getCamera());
-            this.redraw();
-        }, {passive: false});
         cv.addEventListener('dblclick', () => this.resetView());
-    }
-
-    private dragBy(dx: number, dy: number, pan: boolean): void {
-        if (pan) {
-            const f = HoloGeometry.frame(this.cam, this.width, this.height, this.fov), s = this.cam.distance / f.focal;
-
-            this.cam.tx -= dx * s * f.right[0];
-            this.cam.ty -= dx * s * f.right[1];
-            this.cam.tz = RackView.clamp(this.cam.tz + dy * s, -200, 4000);
-        } else {
-            this.cam.yaw = RackView.clamp(this.cam.yaw - dx * 0.35, -85, 85);
-            this.cam.pitch = RackView.clamp(this.cam.pitch + dy * 0.25, 1, 80);
-        }
-        this.userMoved = true;
-        this.events.emit('viewChange', this.getCamera());
-        this.redraw();
     }
 
     private setHover(hit: RackHit | null, x: number, y: number): void {

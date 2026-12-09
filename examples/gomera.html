@@ -90,7 +90,7 @@
 <script src="ocean-art.js"></script>
 <script>
 (() => {
-    const {RadarScope, ScopeGeometry} = window.JSNGraph;
+    const {RadarScope, ScopeGeometry, Camera3D} = window.JSNGraph;
     const Art = window.OceanArt;
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
@@ -104,15 +104,10 @@
     const UW = 3.5;                     // depths on the cut
     const XW = -17500, XE = 15000, ZS = -14500, ZN = 12500, CUT = 3000;   // sea box (front cut at x = XW)
     const cam = {x: -29000, y: 12500, z: -3200, yaw: 90 * D2R, pitch: 0};
-    const SY = Math.sin(cam.yaw), CY = Math.cos(cam.yaw);
-    let CP = 1, SP = 0;
-    const P = (x, y, z) => {
-        const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
-        const f = dx * SY + dz * CY, r = dx * CY - dz * SY;
-        const d = f * CP - dy * SP, u = dy * CP + f * SP;
-        const k = F / d;
-        return {x: W * 0.5 + r * k, y: H * 0.56 - u * k, k, d};
-    };
+    // fixed viewpoint west of the island (y up); Camera3D's yaw turns the other way round than cam.yaw
+    const camera = new Camera3D({}, {up: 'y'});
+    let lens = camera.frame();
+    const P = (x, y, z) => { const p = lens.project(x, y, z); p.d = p.depth; return p; };
     const W2 = (z, depth) => P(XW, -depth * UW, z);    // a point on the cut, depth in real metres
 
     let seed = 7;
@@ -480,8 +475,9 @@
         canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         F = Math.min(W * 0.92, H * 1.0);
-        const pitch = Math.atan2(cam.y, -9000 - cam.x);
-        CP = Math.cos(pitch); SP = Math.sin(pitch);
+        camera.setViewport(W, H, {cx: W * 0.5, cy: H * 0.56, focal: F});
+        camera.setEye([cam.x, cam.y, cam.z], -cam.yaw / D2R, Math.atan2(cam.y, -9000 - cam.x) / D2R, 20000);
+        lens = camera.frame();
         renderBackground();
         renderIsland();
     }

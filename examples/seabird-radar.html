@@ -59,7 +59,7 @@
 <script src="ocean-art.js"></script>
 <script>
 (() => {
-    const {RadarScope, ScopeGeometry} = window.JSNGraph;
+    const {RadarScope, ScopeGeometry, Camera3D} = window.JSNGraph;
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
     const info = document.getElementById('info');
@@ -68,6 +68,9 @@
     // ---- world: metres, x east, z north, y up; the ship is at the origin -------------
     const X0 = -2500, X1 = 2300, ZF = -1700, ZB = 2700, DEPTH = 700;
     const cam = {x: -350, y: 1450, z: -4300, pitch: 0};
+    // fixed viewpoint behind the ship (y up), looking at the scene
+    const camera = new Camera3D({}, {up: 'y'});
+    let lens = camera.frame();
     const resize = () => {
         const r = canvas.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
@@ -76,16 +79,12 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         F = W * 1.0;
         cam.pitch = Math.atan2(cam.y + 150, 300 - cam.z);
+        camera.setViewport(W, H, {cx: W * 0.4, cy: H * 0.36, focal: F});
+        camera.setEye([cam.x, cam.y, cam.z], 0, cam.pitch * 180 / Math.PI, 4000);
+        lens = camera.frame();
     };
     // world → screen, plus px per metre at that point
-    const P = (x, y, z) => {
-        const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
-        const c = Math.cos(cam.pitch), s = Math.sin(cam.pitch);
-        const d = dz * c - dy * s;
-        const u = dy * c + dz * s;
-        const k = F / d;
-        return {x: W * 0.4 + dx * k, y: H * 0.36 - u * k, k, d};
-    };
+    const P = (x, y, z) => { const p = lens.project(x, y, z); p.d = p.depth; return p; };
     const W2 = (x, y) => P(x, y, ZF);         // the front cut (underwater window)
 
     // ---- deterministic noise -------------------------------------------------------

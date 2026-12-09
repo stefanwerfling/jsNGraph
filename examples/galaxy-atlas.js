@@ -1,6 +1,6 @@
 // Galaxy atlas: shared by galaxy.html (starts on the Veyra Spiral) and universe.html (starts on its galaxy group).
 // window.ATLAS_START = 'universe' | 'galaxy' (default) picks the first view; one continuous zoom joins both.
-const {NGraph, Theme} = window.JSNGraph;
+const {NGraph, Theme, Camera3D} = window.JSNGraph;
 
 // ==== small tools ============================================================================
 const mulberry = (a) => () => {
@@ -647,6 +647,8 @@ let anchor = null;
 let T = null;
 const wide = () => W > 760;
 const panelOpen = () => !document.getElementById('panel').hidden;
+const DEG = Math.PI / 180;
+const lens = new Camera3D({}, {projection: 'orthographic'});
 function computeT() {
     const c = cams[mode].cur;
     const cY = Math.cos(c.yaw), sY = Math.sin(c.yaw), cP = Math.cos(c.pitch), sP = Math.sin(c.pitch);
@@ -654,11 +656,15 @@ function computeT() {
     const extent = mode === 'galaxy' ? R : sysView.rmax;
     const s = Math.min(availW / (2.15 * extent), (wide() ? H : H * 0.6) / (1.3 * extent)) * c.zoom;
     const ox = availW / 2 + (wide() ? 0 : 0), oy = wide() ? H / 2 + 10 : H * 0.34;
-    const a = s * cY, b = s * cP * sY, cc = -s * sY, d = s * cP * cY;
+    // An orthographic Camera3D (z up) gives the floor's affine map; the atlas keeps y pointing down the screen, so
+    // its y is the camera's −y, and its pitch counts from straight down (camera pitch = 90° − tilt).
+    lens.setViewport(Math.max(1, W), Math.max(1, H), {cx: ox, cy: oy, focal: 1000});
+    lens.setState({yaw: c.yaw / DEG, pitch: 90 - c.pitch / DEG, distance: 1000 / s, tx: c.cx, ty: -c.cy, tz: 0});
+    const [a, b, cc, d, e, f] = lens.frame().affine([0, 0, 0], [1, 0, 0], [0, -1, 0]);
     // 0 = inside Veyra's map, 1 = out in the group: zoomed far out, or panned away from Veyra
     const u = mode !== 'galaxy' ? 0 : Math.max(clamp(Math.log(c.zoom / 0.5) / Math.log(0.15 / 0.5), 0, 1),
         clamp((Math.hypot(c.cx, c.cy) - 90000) / 60000, 0, 1));
-    T = {a, b, c: cc, d, e: ox - a * c.cx - cc * c.cy, f: oy - b * c.cx - d * c.cy, s, cP, sP, cY, sY, ox, oy, zoom: c.zoom, yaw: c.yaw, u};
+    T = {a, b, c: cc, d, e, f, s, cP, sP, cY, sY, ox, oy, zoom: c.zoom, yaw: c.yaw, u};
 }
 const P = (x, y, z = 0) => ({x: T.a * x + T.c * y + T.e, y: T.b * x + T.d * y + T.f - z * T.sP * T.s});
 const unproject = (X, Y) => {

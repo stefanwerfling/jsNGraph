@@ -1,8 +1,8 @@
-import { HoloFrame, HoloGeometry, HoloPoint } from '../chart/HoloGeometry';
+import { Camera3DFrame, Camera3DPoint } from '../view/Camera3D';
 import { RackBox, RackDims, RackFaceSide, RackGeometry, RackPort, RackVec } from './RackGeometry';
 import { RackFace, RackLook } from './RackLooks';
 import { RackTheme, RackThemeTokens } from './RackTheme';
-import { RackCamera, RackData, RackDeviceData, RackLinkData } from './RackTypes';
+import { RackData, RackDeviceData, RackLinkData } from './RackTypes';
 
 /** A device as the renderer sees it: resolved box, ports and look. */
 export interface RackDrawDevice {
@@ -40,8 +40,8 @@ export interface RackFrameInput {
     width: number;
     height: number;
     dpr: number;
-    camera: RackCamera;
-    fov: number;
+    /** Projection of this frame (rack space, z up, mm). */
+    camera: Camera3DFrame;
     rack: Readonly<RackData>;
     devices: ReadonlyArray<RackDrawDevice>;
     cables: ReadonlyArray<RackDrawCable>;
@@ -57,8 +57,8 @@ export interface RackFrameInput {
 
 /** What was drawn where, for picking (screen px). */
 export interface RackFrameHits {
-    devices: {id: string; faces: HoloPoint[][]; ports: {n: number; pts: HoloPoint[]}[]}[];
-    cables: {id: string; runs: HoloPoint[][]; width: number}[];
+    devices: {id: string; faces: Camera3DPoint[][]; ports: {n: number; pts: Camera3DPoint[]}[]}[];
+    cables: {id: string; runs: Camera3DPoint[][]; width: number}[];
 }
 
 /** The boxes a cabinet is drawn from. */
@@ -79,9 +79,9 @@ export interface RackCabinetParts {
 
 interface ProjectedCable {
     c: RackDrawCable;
-    scr: (HoloPoint | null)[];
-    inside: HoloPoint[][];
-    outside: HoloPoint[][];
+    scr: (Camera3DPoint | null)[];
+    inside: Camera3DPoint[][];
+    outside: Camera3DPoint[][];
     depth: number;
     k: number;
 }
@@ -103,7 +103,6 @@ export class RackRenderer {
     };
 
     protected ctx!: CanvasRenderingContext2D;
-    protected frame!: HoloFrame;
     protected input!: RackFrameInput;
     /** Eye in rack space. */
     protected eye: RackVec = [0, 0, 0];
@@ -114,8 +113,7 @@ export class RackRenderer {
         this.input = input;
         this.ctx = input.ctx;
         this.dims = RackGeometry.dims(input.rack);
-        this.frame = HoloGeometry.frame(input.camera, input.width, input.height, input.fov);
-        this.eye = [this.frame.eye[0], this.frame.eye[1], this.frame.eye[2] + input.camera.tz];
+        this.eye = input.camera.eyeWorld;
 
         const hits: RackFrameHits = {devices: [], cables: []};
 
@@ -157,18 +155,18 @@ export class RackRenderer {
     // ---- projection helpers ------------------------------------------------------------------------
 
     /** Rack space → screen. */
-    protected P(x: number, y: number, z: number): HoloPoint {
-        return HoloGeometry.project(this.frame, x, y, z - this.input.camera.tz);
+    protected P(x: number, y: number, z: number): Camera3DPoint {
+        return this.input.camera.project(x, y, z);
     }
 
     /** Projected polygon clipped at the near plane, or null. */
-    protected poly(pts: ReadonlyArray<RackVec>): HoloPoint[] | null {
+    protected poly(pts: ReadonlyArray<RackVec>): Camera3DPoint[] | null {
         const clipped = RackGeometry.clip(pts, (p) => this.P(p[0], p[1], p[2]).depth, RackRenderer.NEAR);
 
         return clipped.length ? clipped.map((p) => this.P(p[0], p[1], p[2])) : null;
     }
 
-    protected path(s: ReadonlyArray<HoloPoint>): void {
+    protected path(s: ReadonlyArray<Camera3DPoint>): void {
         const ctx = this.ctx;
 
         ctx.beginPath();
@@ -180,7 +178,7 @@ export class RackRenderer {
     }
 
     /** A rectangle on the plane y = const. */
-    protected quad(x0: number, z0: number, x1: number, z1: number, y: number, fill?: string | null, stroke?: string | null): HoloPoint[] | null {
+    protected quad(x0: number, z0: number, x1: number, z1: number, y: number, fill?: string | null, stroke?: string | null): Camera3DPoint[] | null {
         const s = this.poly([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]);
 
         if (s === null) {
@@ -225,8 +223,8 @@ export class RackRenderer {
     }
 
     /** Draws the faces of a box turned to the eye; returns them projected. */
-    protected box(b: RackBox, color: string, o: {inner?: boolean; xfill?: string; xstroke?: string; xwidth?: number} = {}): {side: RackFaceSide; pts: HoloPoint[]}[] {
-        const ctx = this.ctx, xr = this.input.xray, out: {side: RackFaceSide; pts: HoloPoint[]}[] = [];
+    protected box(b: RackBox, color: string, o: {inner?: boolean; xfill?: string; xstroke?: string; xwidth?: number} = {}): {side: RackFaceSide; pts: Camera3DPoint[]}[] {
+        const ctx = this.ctx, xr = this.input.xray, out: {side: RackFaceSide; pts: Camera3DPoint[]}[] = [];
 
         for (const f of RackGeometry.faces(b, this.eye)) {
             const s = this.poly(f.pts);
@@ -270,7 +268,7 @@ export class RackRenderer {
     protected drawFloor(): void {
         const {ctx, theme, xray} = this.input, m = this.dims, step = 250, ext = 2500;
         const grid = xray ? RackTheme.xray.grid : theme.grid, alpha = xray ? RackTheme.xray.gridAlpha : theme.gridAlpha;
-        const buckets: HoloPoint[][] = [[], [], [], []];
+        const buckets: Camera3DPoint[][] = [[], [], [], []];
         const seg = (ax: number, ay: number, bx: number, by: number): void => {
             const fade = 1 - Math.hypot((ax + bx) / 2, (ay + by) / 2 - m.D / 2) / (ext * 1.05);
 
@@ -421,7 +419,7 @@ export class RackRenderer {
             xstroke: sel ? X.hot : X.stroke,
             xwidth: sel ? 1.6 : 1
         });
-        const hit = {id: d.device.id, faces: faces.map((f) => f.pts), ports: [] as {n: number; pts: HoloPoint[]}[]};
+        const hit = {id: d.device.id, faces: faces.map((f) => f.pts), ports: [] as {n: number; pts: Camera3DPoint[]}[]};
         const front = faces.some((f) => f.side === 'front');
 
         if (front && part !== 'plate') {
@@ -519,15 +517,15 @@ export class RackRenderer {
     }
 
     /** Jacks with link / PoE LEDs (keystone style and numbers for patch looks). */
-    protected drawPorts(d: RackDrawDevice, b: RackBox): {n: number; pts: HoloPoint[]}[] {
+    protected drawPorts(d: RackDrawDevice, b: RackBox): {n: number; pts: Camera3DPoint[]}[] {
         const xr = this.input.xray, theme = this.input.theme, keystone = d.look?.ports === 'keystone';
-        const small = this.P(b.x0, b.y0, b.z0).k * 10 < 2.2, out: {n: number; pts: HoloPoint[]}[] = [];
+        const small = this.P(b.x0, b.y0, b.z0).k * 10 < 2.2, out: {n: number; pts: Camera3DPoint[]}[] = [];
         const poeSource = (d.device.poeBudget ?? 0) > 0;
 
         for (const p of d.ports) {
             const use = d.used.get(p.n);
             const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.h / 2, z1 = p.z + p.h / 2, y = b.y0 - 0.3;
-            let s: HoloPoint[] | null;
+            let s: Camera3DPoint[] | null;
 
             if (xr) {
                 s = this.quad(x0, z0, x1, z1, y, use ? 'rgba(90,255,170,0.25)' : 'rgba(120,180,255,0.06)',
@@ -569,8 +567,8 @@ export class RackRenderer {
             const q = this.P(p[0], p[1], p[2]);
             return q.depth < RackRenderer.NEAR ? null : q;
         });
-        const inside: HoloPoint[][] = [], outside: HoloPoint[][] = [];
-        let cur: HoloPoint[] | null = null, curIn = false;
+        const inside: Camera3DPoint[][] = [], outside: Camera3DPoint[][] = [];
+        let cur: Camera3DPoint[] | null = null, curIn = false;
         const close = (): void => {
             if (cur !== null && cur.length > 1) {
                 (curIn ? inside : outside).push(cur);
@@ -592,7 +590,7 @@ export class RackRenderer {
                 const a = c.pts[i - 1]!, b = c.pts[i]!, t = (FY - a[1]) / (b[1] - a[1]);
                 const q = this.P(a[0] + (b[0] - a[0]) * t, FY, a[2] + (b[2] - a[2]) * t);
 
-                (cur as HoloPoint[]).push(q);
+                (cur as Camera3DPoint[]).push(q);
                 close();
                 cur = [q];
             }
@@ -602,7 +600,7 @@ export class RackRenderer {
         }
         close();
 
-        const ok = scr.filter((q): q is HoloPoint => q !== null);
+        const ok = scr.filter((q): q is Camera3DPoint => q !== null);
 
         return {
             c, scr, inside, outside,
@@ -612,7 +610,7 @@ export class RackRenderer {
     }
 
     /** Strokes runs in chunks so the width follows the perspective; `off` shifts towards the top-left light. */
-    protected strokeRuns(c: RackDrawCable, runs: ReadonlyArray<HoloPoint[]>, width: (w: number) => number, color: string, alpha: number, off = 0): void {
+    protected strokeRuns(c: RackDrawCable, runs: ReadonlyArray<Camera3DPoint[]>, width: (w: number) => number, color: string, alpha: number, off = 0): void {
         const ctx = this.ctx;
 
         ctx.globalAlpha = alpha;
@@ -639,7 +637,7 @@ export class RackRenderer {
         }
     }
 
-    protected drawCable(p: ProjectedCable, runs: ReadonlyArray<HoloPoint[]>, inside: boolean): void {
+    protected drawCable(p: ProjectedCable, runs: ReadonlyArray<Camera3DPoint[]>, inside: boolean): void {
         const ctx = this.ctx, c = p.c, role = this.input.cableRole(c.id), X = RackTheme.xray, theme = this.input.theme;
         const flagged = c.link.flagged === true;
 
@@ -674,7 +672,7 @@ export class RackRenderer {
 
     /** RJ45 / LC plugs as boxes (clear body, latch, boot in the cable colour), ordered like the devices. */
     protected drawPlugs(cables: ReadonlyArray<RackDrawCable>): void {
-        if (this.P(0, 38, this.input.camera.tz).k * 8 < 1.2) {
+        if (this.P(0, 38, this.input.camera.state.tz).k * 8 < 1.2) {
             return;
         }
 

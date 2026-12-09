@@ -1,3 +1,5 @@
+import type { Camera3DState } from '../view/Camera3D';
+
 /** Kind of a jack: copper RJ45 or a fiber/SFP cage (drawn lighter, LC plugs). */
 export type RackPortKind = 'rj45' | 'sfp';
 
@@ -116,12 +118,5 @@ export interface RackHit {
 
 export type RackViewPreset = 'angle' | 'front';
 
-export interface RackCamera {
-    yaw: number;
-    pitch: number;
-    distance: number;
-    /** Look-at point (x across, y into the rack, z up), in mm. */
-    tx: number;
-    ty: number;
-    tz: number;
-}
+/** Orbit pose (degrees, mm): the view looks at (tx, ty, tz). */
+export type RackCamera = Camera3DState;

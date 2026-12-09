@@ -461,8 +461,8 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   via `IsoRoute`, changeovers, OEE/throughput/order book/automation pyramid); its icons are own drawings from IsoIcons
   primitives in `examples/factory-icons.js` (`window.FactoryIcons`). Example: `examples/iso.html` (made-up web shop, icon-kit gallery linked to highlight).
 
-- `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `HoloGeometry` (orbit camera
-  with `tz` = look-at height). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,
+- `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `Camera3D` +
+  `Camera3DControls` (z up, mm; the renderer gets a `Camera3DFrame`). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,
   `depth`, `ports` groups count/rows/group/from/to/kind, `label`/`sublabel`, `portNames`, shelf devices `on` + `x` +
   `heightMm`, `uplink` = internet hand-off, `poeBudget`, free `data`) + `links` (port → port or `{label}`, `kind` colour
   key, `flagged`, `poe`). Façade only draws + emits (`hover`/`click` with `RackHit` device|port|cable, `selectionChange`,
@@ -550,6 +550,15 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   NGraph draws through it: `panZoom` option (default false — embeds keep the wheel), `fit`,
   `focusNode`, `zoomTo`, `get/setViewport`, `screenToWorld`/`worldToScreen`. Layouts still work in
   world coords = the initial screen coords, so V1 pictures are unchanged.
+- `view/Camera3D.ts` (+ `Camera3DFrame`): shared orbit camera for 3D canvas scenes — perspective/orthographic,
+  `up` 'z' | 'y', pose {yaw, pitch (> 0 looks down), distance, tx, ty, tz} in degrees, limits; `setState` (jump), `setGoal`
+  / `zoomAt` (exponential easing, the ground point under the pointer stays put), `flyTo` (timed, yaw the short way,
+  distance in log space), `setEye` (fixed viewpoints), `step(now)` per frame. A frame snapshot does `project` (x, y,
+  px-per-unit `k`, `depth`), `unproject` onto a horizontal plane, `affine`/`groundAffine` (canvas transform of a plane —
+  exact for orthographic). Viewport `cx`/`cy`/`focal` override the centre / fov. `view/Camera3DControls.ts`: pointer input
+  for it (drag orbit, right/Shift pan 'ground'|'screen', wheel about pointer or 'centre', pinch, double-click home,
+  capture only past 3 px, `change`/`release {moved}` events). Used by RackView and the livingmap, gomera,
+  seabird-radar and galaxy-atlas pages (`test/Camera3D.test.ts`; HoloTable keeps its own `HoloGeometry`, same maths).
 - `view/RenderLoop.ts`: on-demand rAF loop. NGraph's frame returns "keep going" only while the
   layout moves (> 0.05 px/frame), the camera flies, or a visible element animates (traffic dots,
   pulse). Pauses on `visibilitychange` and while the container is 0×0. `ForceLayout` got alpha
@@ -569,10 +578,10 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `edgeHover` event, hovered edge drawn wider on top. Nodes win over edges; the edge hit-test only runs when a
   tooltip or listener wants it (`wantsEdgeHover`), and not when clustered / below `edgeMinZoom`.
 - Example: `examples/knowledge.html`.
-- `examples/livingmap.html`: a growing agent mesh in 3D — projection in the page, `setPositions` per frame,
+- `examples/livingmap.html`: a growing agent mesh in 3D — `Camera3D` (y up) + `Camera3DControls`, `setPositions` per frame,
   depth/growth/focus via style opacities (bucketed for batching), glow via an overlay blurred once per frame.
 - `examples/galaxy.html`: an invented barred spiral ("Veyra Spiral") as a star atlas. Orthographic tilt (yaw/pitch/zoom/pan
-  in the page), so the whole plane maps through one affine transform: the disc is painted once into a 2048² texture
+  in the page, the affine from an orthographic `Camera3D`), so the whole plane maps through one affine transform: the disc is painted once into a 2048² texture
   (arm haze, dust lanes, 65k stars, star-forming blobs, bar + core) and drawn with `ctx.transform` in an 'under' overlay;
   six powers' territories = influence discs on a grid (fill = the grid as a tiny smoothed image, borders = marching
   squares, names over the capital's flood-filled piece). 236 systems are `setPositions` nodes, hyperlanes (greedy

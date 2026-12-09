@@ -34,6 +34,10 @@ export type { NodeStyler, EdgeStyler, ResolvedNodeStyle, ResolvedEdgeStyle, Labe
 export { ColumnHeaders } from './render/ColumnHeaders';
 export type { ColumnHeaderOptions, ColumnSpan } from './render/ColumnHeaders';
 export { Camera } from './view/Camera';
+export { Camera3D, Camera3DFrame } from './view/Camera3D';
+export type { Camera3DState, Camera3DOptions, Camera3DViewport, Camera3DPoint, Camera3DAffine, Camera3DProjection, Camera3DUp } from './view/Camera3D';
+export { Camera3DControls } from './view/Camera3DControls';
+export type { Camera3DControlsOptions, Camera3DControlsEvents } from './view/Camera3DControls';
 export { Effects } from './render/Effects';
 export type { NGraphOverlay, OverlayContext, PulseOptions, TrailOptions, RippleOptions } from './render/Effects';
 export { Hull } from './util/Hull';
