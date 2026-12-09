@@ -17,7 +17,8 @@ export default defineConfig([
             iso: 'src/iso.ts',
             rack: 'src/rack.ts',
             vfx: 'src/vfx.ts',
-            atlas: 'src/atlas.ts'
+            atlas: 'src/atlas.ts',
+            ocean: 'src/ocean.ts'
         },
         format: ['esm', 'cjs'],
         splitting: true,

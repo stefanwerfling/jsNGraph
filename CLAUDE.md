@@ -309,12 +309,14 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   shows its fluke, leaping common dolphins, gulls, the ship with a turning antenna), the scope's clusters drawn back
   into the scene as loops on the water and at flight height, hover linked both ways (`window.scope` for poking).
   `shapes` / `setShapes` (`ScopeShape`): fixed filled outlines such as a coastline, relative to the centre (move them when
-  the centre moves), drawn under the echoes. The animal/boat sprites of both ocean pages live in `examples/ocean-art.js`
-  (`window.OceanArt`: gannet, gull, tuna, dolphin common/bottlenose/spotted, humpback, pilot, sperm, fluke, shearwater,
-  boat, squid). `examples/gomera.html`: a whale-watching trip off La Gomera — height-field island (radial barrancos,
-  Valle Gran Rey, ×3 heights, rendered once per resize into a cached layer), Teide over a sea of clouds, the boat follows a
-  Catmull-Rom route out of Vueltas (slower near animals, route done/planned on the water, wake), radar centred on the
-  boat with the coast as a shape, sightings log + pins, trip clock; `?t=seconds` fast-forwards.
+  the centre moves), drawn under the echoes. Both ocean pages are built on `jsngraph/ocean` (below): `OceanBox` for
+  sea, swell, cut and rays, `OceanSprites` for the animals and the boat. `examples/gomera.html`: a whale-watching trip off
+  La Gomera — the land is exchangeable: a `Gomera extends IslandTerrain` (example data: radius, coast harmonics, 15
+  barrancos, Garajonay; `color` override greens Valle Gran Rey) or, with `?land=coast`, a `CoastTerrain` mainland with the
+  harbour at the same spot; painted by `TerrainPainter` once per resize into a cached layer (×3 heights), houses / mole /
+  clouds on top; Teide over a sea of clouds, the boat follows an `OceanRoute` out of the harbour (`slowNear` animals and the
+  dock, route done/planned on the water, wake), radar centred on the boat with `terrain.coast()` as shapes, sightings log +
+  pins, trip clock; `?t=seconds` fast-forwards.
 
   `PhaseRing` (canvas, `jsngraph/chart`): a cyclic measurement drawn like an exoplanet phase curve — phase glyphs (moon
   phases with the lit part, dots or a drawer) circle a centre body on an orbit coloured by value, below it one tilted ring
@@ -485,6 +487,24 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   (seeded textures: spiral/lens/elliptical/irregular, every stage protected — halo, armHaze, bulgeHaze, dustRing, dustLanes,
   stars, nebulae, bar, core —, palette registry, lengths scale with `radius`). `test/Atlas.test.ts`. Used by
   `examples/galaxy-atlas.js`.
+
+- `ocean/` — kit for illustrated ocean scenes (subpath `jsngraph/ocean`). The land is exchangeable: everything takes an
+  `OceanTerrain` (abstract: `bounds`, `height`; `land` > 0 on land and exactly 0 on the coast — override it when the height
+  jumps at a cliff; `wetness`, `color`/`cliffColor` + `setPalette`, `coast(step)` = marching squares on `land`, chained into
+  closed polylines, the bounds frame counts as sea). `IslandTerrain` (radial plateau + cliff, coast harmonics `shape`,
+  radial `valleys` {at°, depth, width}, `bumps`, ripple, wet side; `coastPoint(deg, f)`, `valley(x, z, i)`, `radiusAt`;
+  built-in lengths tuned at 10.5 km and scaled by the radius), `CoastTerrain` (mainland: wavy shore through a point with an
+  `inland` direction, land rising over `rise`, valleys along the shore; `world`/`local`, `coastPoint(along, off)`,
+  `shoreAt`), `GridTerrain` (measured heights, bilinear, 0 m contour = coast; `bake(terrain, step)`). `TerrainPainter`:
+  grid cells clipped to the coast (coast vertices take the height just inland = cliff top) + cliff walls along `coast()`,
+  lit from `light`, depth-sorted (`faces` without drawing; stages protected), through an `OceanProjector` (x east, y up,
+  z north → screen + `depth`). `OceanBox`: the sea as a box cut open on one side (`cut` south/north/west/east,
+  `depthScale`): `surface`/`cutFace`, `cutPoint(u, depth)`, `fillSurface`, `drawSwell` (lines parallel to the cut,
+  sideways or `vertical`), `drawCut` (+ rim), `clipSurface`/`clipCut`, `drawRays`, `drawDepthScale`, `surfacePath`/`ring`.
+  `OceanRoute`: uniform Catmull-Rom through waypoints (closed or open), timed by a `speed` function (`slowNear`), `at(frac)`,
+  `distanceAt`, `points`. `OceanSprites`: canvas-path animals + boat in a unit box (gannet fly/dive, gull, tuna, dolphin
+  common/bottlenose/spotted, humpback, fluke, pilot, sperm, shearwater, squid, boat; `DOLPHIN` tones, `BLOW_ANGLE`).
+  `test/Ocean.test.ts`.
 
 - `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `Camera3D` +
   `Camera3DControls` (z up, mm; the renderer gets a `Camera3DFrame`). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,

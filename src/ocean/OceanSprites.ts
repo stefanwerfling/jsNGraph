@@ -1,14 +1,22 @@
-/* Animal and boat sprites for the ocean examples (seabird-radar.html, gomera.html).
- * Every function draws one figure in a unit box (about −0.7…0.7 wide) scaled by `s` px,
- * centred at (x, y); `dir` 1 faces right, −1 left. Made for these pages, not part of the library. */
-(() => {
-const DOLPHIN = {
-    common: ['#3a4c5c', '#6f8798', '#e8eef2'],
-    bottlenose: ['#56636e', '#86939e', '#dce2e6'],
-    spotted: ['#46525e', '#76848f', '#e6ecf0']
-};
-window.OceanArt = {
-    gannet(ctx, x, y, s, dir, flap, mode, k) {
+/**
+ * Ocean figures drawn with canvas paths — no images. Every method draws one
+ * figure in a unit box (about −0.7…0.7 wide) scaled by `s` px and centred at
+ * (x, y); `dir` 1 faces right, −1 left. Animals: gannet (flying / diving),
+ * gull (resting), tuna, dolphin (common / bottlenose / spotted), humpback,
+ * fluke, pilot whale, sperm whale, shearwater, squid; plus a small boat with a
+ * turning radar bar. Subclass and add your own statics for more.
+ */
+export class OceanSprites {
+
+    /** Back / flank / belly tones per dolphin species. */
+    public static readonly DOLPHIN: Readonly<Record<string, readonly string[]>> = {
+        common: ['#3a4c5c', '#6f8798', '#e8eef2'],
+        bottlenose: ['#56636e', '#86939e', '#dce2e6'],
+        spotted: ['#46525e', '#76848f', '#e6ecf0']
+    };
+
+
+    public static gannet(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, flap: number, mode: string, k: number): void {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(dir * s, s);
@@ -27,7 +35,7 @@ window.OceanArt = {
             return;
         }
         const up = 0.35 + 0.65 * flap;     // −0.3 … 1
-        const wing = (sign, fore) => {
+        const wing = (sign: number, fore: number): void => {
             const tipY = -sign * 0.95 * up * fore, elbowY = -sign * 0.42 * up * fore;
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
@@ -62,9 +70,9 @@ window.OceanArt = {
         ctx.fillStyle = '#1d2a33'; ctx.beginPath(); ctx.arc(0.47, -0.04, 0.018, 0, Math.PI * 2); ctx.fill();
         wing(1, 1);                           // near wing
         ctx.restore();
-    },
+    }
 
-    gull(ctx, x, y, s, bob) {
+    public static gull(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, bob: number): void {
         ctx.save();
         ctx.translate(x, y + Math.sin(bob) * s * 0.03);
         ctx.scale(s, s);
@@ -81,9 +89,9 @@ window.OceanArt = {
         ctx.strokeStyle = 'rgba(30,60,90,0.35)'; ctx.lineWidth = 0.02;
         ctx.beginPath(); ctx.ellipse(0, 0, 0.42, 0.16, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-    },
+    }
 
-    tuna(ctx, x, y, s, dir, wag) {
+    public static tuna(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, wag: number): void {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(dir * s, s);
@@ -107,18 +115,18 @@ window.OceanArt = {
         for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 - i * 0.045, -0.085 + i * 0.01, 0.025, 0.025); ctx.fillRect(-0.2 - i * 0.045, 0.06 - i * 0.01, 0.025, 0.025); }
         ctx.fillStyle = '#0b2033'; ctx.beginPath(); ctx.arc(0.4, -0.02, 0.025, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-    },
+    }
 
     // species: 'common' (hourglass flank), 'bottlenose' (plain grey), 'spotted' (Atlantic spotted)
-    dolphin(ctx, x, y, s, angle, dir, alpha = 1, species = 'common') {
-        const tone = DOLPHIN[species] ?? DOLPHIN.common;
+    public static dolphin(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, angle: number, dir: number, alpha = 1, species = 'common'): void {
+        const tone = OceanSprites.DOLPHIN[species] ?? OceanSprites.DOLPHIN['common'] as readonly string[];
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(x, y);
         ctx.rotate(angle);
         ctx.scale(dir * s, s);
         const g = ctx.createLinearGradient(0, -0.13, 0, 0.12);
-        g.addColorStop(0, tone[0]); g.addColorStop(0.55, tone[1]); g.addColorStop(1, tone[2]);
+        g.addColorStop(0, tone[0] as string); g.addColorStop(0.55, tone[1] as string); g.addColorStop(1, tone[2] as string);
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(0.62, 0.0);                       // beak
@@ -134,7 +142,7 @@ window.OceanArt = {
         ctx.quadraticCurveTo(0.45, 0.05, 0.5, 0.02);
         ctx.lineTo(0.62, 0.005);
         ctx.fill();
-        ctx.fillStyle = tone[0];
+        ctx.fillStyle = tone[0] as string;
         ctx.beginPath(); ctx.moveTo(0.02, -0.11); ctx.quadraticCurveTo(-0.05, -0.26, -0.16, -0.28); ctx.quadraticCurveTo(-0.1, -0.18, -0.16, -0.1); ctx.fill();
         ctx.beginPath(); ctx.moveTo(0.22, 0.05); ctx.quadraticCurveTo(0.1, 0.16, 0.04, 0.17); ctx.quadraticCurveTo(0.1, 0.09, 0.12, 0.06); ctx.fill();
         // hourglass flank pattern of common dolphins
@@ -150,9 +158,9 @@ window.OceanArt = {
         }
         ctx.fillStyle = '#0b1620'; ctx.beginPath(); ctx.arc(0.43, -0.03, 0.017, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-    },
+    }
 
-    humpback(ctx, x, y, s, dir, angle = 0, alpha = 1) {
+    public static humpback(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, angle = 0, alpha = 1): void {
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(x, y);
@@ -184,9 +192,9 @@ window.OceanArt = {
         for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(0.46 - i * 0.035, -0.055 - Math.sin(i) * 0.008, 0.006, 0, Math.PI * 2); ctx.fill(); }
         ctx.fillStyle = '#0b1620'; ctx.beginPath(); ctx.arc(0.32, 0.03, 0.01, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-    },
+    }
 
-    fluke(ctx, x, y, s, k, color = '#24323f') {
+    public static fluke(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, k: number, color = '#24323f'): void {
         // the tail stock rises out of the water, then slides back in
         const h = Math.sin(Math.PI * Math.min(1, k * 1.1)) * 1;
         ctx.save();
@@ -207,10 +215,10 @@ window.OceanArt = {
         ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 0.01;
         for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 0.09, -0.42 + Math.abs(i) * 0.01); ctx.lineTo(i * 0.09, -0.42 + 0.3 * k); ctx.stroke(); }
         ctx.restore();
-    },
+    }
 
     // short-finned pilot whale: black, round melon, broad sickle fin well forward
-    pilot(ctx, x, y, s, dir, angle = 0, alpha = 1) {
+    public static pilot(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, angle = 0, alpha = 1): void {
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(x, y);
@@ -235,10 +243,10 @@ window.OceanArt = {
         ctx.fillStyle = 'rgba(160,175,185,0.35)';
         ctx.beginPath(); ctx.ellipse(0.2, 0.075, 0.12, 0.015, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-    },
+    }
 
     // sperm whale: box head (a third of the body), wrinkled grey-brown skin, low hump + knuckles
-    sperm(ctx, x, y, s, dir, angle = 0, alpha = 1) {
+    public static sperm(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, angle = 0, alpha = 1): void {
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(x, y);
@@ -272,18 +280,18 @@ window.OceanArt = {
         ctx.beginPath(); ctx.moveTo(0.24, 0.07); ctx.quadraticCurveTo(0.2, 0.15, 0.13, 0.15); ctx.quadraticCurveTo(0.17, 0.1, 0.18, 0.07); ctx.fill();
         ctx.fillStyle = '#0b0a09'; ctx.beginPath(); ctx.arc(0.22, 0.03, 0.01, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-    },
+    }
 
     // a sperm whale blow goes forward and to the left (one nostril at the front left of the head)
-    blowAngle: {humpback: 0, pilot: 0, sperm: -0.7},
+    public static readonly BLOW_ANGLE: Readonly<Record<string, number>> = {humpback: 0, pilot: 0, sperm: -0.7};
 
     // Cory's shearwater: brown above, white below, long stiff wings, glides low with banking
-    shearwater(ctx, x, y, s, dir, bank) {
+    public static shearwater(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, bank: number): void {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(bank * 0.5);
         ctx.scale(dir * s, s);
-        const wing = (sign, fore) => {
+        const wing = (sign: number, fore: number): void => {
             ctx.fillStyle = sign < 0 ? '#5d4b3b' : '#7a6450';
             ctx.beginPath();
             ctx.moveTo(0.1, 0);
@@ -306,10 +314,10 @@ window.OceanArt = {
         ctx.fillStyle = '#e8c45a'; ctx.beginPath(); ctx.moveTo(0.41, -0.01); ctx.lineTo(0.55, 0.005); ctx.lineTo(0.41, 0.02); ctx.fill();
         wing(1, 1 - 0.2 * bank);
         ctx.restore();
-    },
+    }
 
     // a small whale-watching boat seen from the side; dir 1 = bow to the right
-    boat(ctx, x, y, s, dir, antenna) {
+    public static boat(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, antenna: number): void {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(dir * s, s);
@@ -329,10 +337,10 @@ window.OceanArt = {
         ctx.beginPath(); ctx.moveTo(-0.05, -0.2); ctx.lineTo(-0.05, -0.34); ctx.stroke();
         ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(-0.05 - Math.sin(antenna) * 0.09, -0.35); ctx.lineTo(-0.05 + Math.sin(antenna) * 0.09, -0.35); ctx.stroke();
         ctx.restore();
-    },
+    }
 
     // a giant squid, only the suggestion of one, for the deep cut
-    squid(ctx, x, y, s, t) {
+    public static squid(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, t: number): void {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(s, s);
@@ -347,6 +355,6 @@ window.OceanArt = {
             ctx.stroke();
         }
         ctx.restore();
-    },
-};
-})();
+    }
+
+}

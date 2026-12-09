@@ -56,10 +56,9 @@
 </main>
 
 <script src="../dist/jsngraph.global.js"></script>
-<script src="ocean-art.js"></script>
 <script>
 (() => {
-    const {RadarScope, ScopeGeometry, Camera3D} = window.JSNGraph;
+    const {RadarScope, ScopeGeometry, Camera3D, OceanBox, OceanSprites} = window.JSNGraph;
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
     const info = document.getElementById('info');
@@ -86,6 +85,7 @@
     // world → screen, plus px per metre at that point
     const P = (x, y, z) => { const p = lens.project(x, y, z); p.d = p.depth; return p; };
     const W2 = (x, y) => P(x, y, ZF);         // the front cut (underwater window)
+    const box = new OceanBox({bounds: [X0, ZF, X1, ZB], depth: DEPTH, cut: 'south', project: (x, y, z) => P(x, y, z)});
 
     // ---- deterministic noise -------------------------------------------------------
     let seed = 99;
@@ -214,16 +214,9 @@
     const toScope = (x, z) => { const p = ScopeGeometry.fromPlane({x, y: z}); return {bearing: p.bearing, range: p.range}; };
 
     // ---- drawing helpers ------------------------------------------------------------
-    const ellipseOnSurface = (x, z, r, y = 0) => {
-        ctx.beginPath();
-        for (let i = 0; i <= 36; i++) {
-            const a = i / 36 * Math.PI * 2;
-            const p = P(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
-            i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-        }
-    };
+    const ellipseOnSurface = (x, z, r, y = 0) => box.ring(ctx, x, z, r, y);
 
-    const Art = window.OceanArt;
+    const Art = OceanSprites;
     const drawGannet = (...a) => Art.gannet(ctx, ...a);
     const drawGull = (...a) => Art.gull(ctx, ...a);
     const drawTuna = (...a) => Art.tuna(ctx, ...a);
@@ -247,45 +240,16 @@
             ctx.stroke();
         }
 
-        // sea surface (top face) and the front cut
-        const a = P(X0, 0, ZB), b = P(X1, 0, ZB), c = P(X1, 0, ZF), d = P(X0, 0, ZF);
-        const e = W2(X1, -DEPTH), f = W2(X0, -DEPTH);
-        const top = ctx.createLinearGradient(0, a.y, 0, d.y);
-        top.addColorStop(0, '#1a7fc4'); top.addColorStop(0.55, '#1f9ad8'); top.addColorStop(1, '#43b3e8');
-        ctx.fillStyle = top;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); ctx.fill();
-        // swell lines
-        ctx.save();
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); ctx.clip();
-        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2;
-        for (let zz = ZF + 120; zz < ZB; zz += 260) {
-            ctx.beginPath();
-            for (let xx = X0; xx <= X1; xx += 120) {
-                const p = P(xx, Math.sin(xx / 300 + t * 0.8 + zz / 400) * 12, zz);
-                xx === X0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-            }
-            ctx.stroke();
-        }
-        ctx.restore();
-
-        // the cut: water body
-        const front = ctx.createLinearGradient(0, d.y, 0, f.y);
-        front.addColorStop(0, '#5cc4f0'); front.addColorStop(0.25, '#2a9ad6'); front.addColorStop(1, '#0d4f86');
-        ctx.fillStyle = front;
-        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(c.x, c.y); ctx.lineTo(e.x, e.y); ctx.lineTo(f.x, f.y); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+        // sea surface (top face), swell and the front cut
+        box.fillSurface(ctx, [[0, '#1a7fc4'], [0.55, '#1f9ad8'], [1, '#43b3e8']]);
+        box.drawSwell(ctx, t, {spacing: 260, offset: 120, sample: 120, amplitude: 12, along: 300, across: 400, speed: 0.8, vertical: true,
+            color: 'rgba(255,255,255,0.16)', width: 1.2});
+        box.drawCut(ctx, [[0, '#5cc4f0'], [0.25, '#2a9ad6'], [1, '#0d4f86']]);
 
         // underwater window: everything below the surface is drawn on the cut
         ctx.save();
-        ctx.beginPath(); ctx.moveTo(d.x, d.y + 1); ctx.lineTo(c.x, c.y + 1); ctx.lineTo(e.x, e.y); ctx.lineTo(f.x, f.y); ctx.closePath(); ctx.clip();
-        // light rays
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        for (let i = 0; i < 7; i++) {
-            const x0 = X0 + (i + 0.5) * (X1 - X0) / 7 + Math.sin(t * 0.3 + i) * 80;
-            const p0 = W2(x0, 0), p1 = W2(x0 - 260, -DEPTH), p2 = W2(x0 - 80, -DEPTH);
-            ctx.beginPath(); ctx.moveTo(p0.x - 8, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p0.x + 8, p0.y); ctx.fill();
-        }
+        box.clipCut(ctx);
+        box.drawRays(ctx, t, {count: 7, wobble: 80, spread: [-260, -80]});
         // bait ball
         const bb = W2(hot.x, -220);
         for (const f2 of bait) {

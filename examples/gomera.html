@@ -83,15 +83,14 @@
         </aside>
     </div>
     <p class="credit">Illustration drawn live on canvas: the island is a made-up height field shaped after La Gomera (heights ×3),
-        animals, route and echoes are invented; the species are the ones commonly seen on these trips.</p>
+        animals, route and echoes are invented; the species are the ones commonly seen on these trips. The land is exchangeable
+        (<code>jsngraph/ocean</code>: an <code>IslandTerrain</code> here) — <a href="?land=coast">show a mainland coast instead</a>.</p>
 </main>
 
 <script src="../dist/jsngraph.global.js"></script>
-<script src="ocean-art.js"></script>
 <script>
 (() => {
-    const {RadarScope, ScopeGeometry, Camera3D} = window.JSNGraph;
-    const Art = window.OceanArt;
+    const {RadarScope, ScopeGeometry, Camera3D, OceanBox, IslandTerrain, CoastTerrain, TerrainPainter, OceanRoute, OceanSprites: Art} = window.JSNGraph;
     const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
     const info = document.getElementById('info');
@@ -108,58 +107,44 @@
     const camera = new Camera3D({}, {up: 'y'});
     let lens = camera.frame();
     const P = (x, y, z) => { const p = lens.project(x, y, z); p.d = p.depth; return p; };
-    const W2 = (z, depth) => P(XW, -depth * UW, z);    // a point on the cut, depth in real metres
+    // the sea: a box cut open on the west side (towards the viewer), depths ×UW on the cut
+    const box = new OceanBox({bounds: [XW, ZS, XE, ZN], depth: CUT / UW, cut: 'west', depthScale: UW, project: (x, y, z) => P(x, y, z)});
+    const W2 = (z, depth) => box.cutPoint(z, depth);    // a point on the cut, depth in real metres
 
     let seed = 7;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    // ---- the island: a radial height field with barrancos; Valle Gran Rey opens to the west ------
-    const R0 = 10500;
-    const radius = (th) => R0 * (1 + 0.06 * Math.sin(3 * th + 0.5) + 0.04 * Math.sin(5 * th + 2.1) + 0.025 * Math.sin(9 * th + 1));
-    const BARR = [[198, 0.96, 1.2], [150, 0.75, 0.6], [172, 0.7, 0.55], [222, 0.78, 0.6], [246, 0.7, 0.55], [270, 0.72, 0.6],
-        [292, 0.65, 0.5], [318, 0.74, 0.6], [342, 0.66, 0.55], [8, 0.72, 0.6], [34, 0.66, 0.5], [62, 0.74, 0.6], [88, 0.68, 0.55],
-        [112, 0.74, 0.6], [132, 0.64, 0.5]];
-    const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-    const carve = (x, z, d, th, t, b) => {
-        const lat = Math.abs(angDiff(th, b[0] * D2R)) * d;
-        const width = (900 - 560 * t) * b[2];
-        return Math.exp(-((lat / width) ** 2)) * clamp(1 - t / 0.85, 0, 1) ** 0.8;
-    };
-    const height = (x, z) => {
-        const d = Math.hypot(x, z), th = Math.atan2(z, x), t = 1 - d / radius(th);
-        if (t <= 0) return 0;
-        const u = clamp(t / 0.62, 0, 1);
-        let h = 1450 * (0.16 + 0.84 * u * u * (3 - 2 * u)) - (t > 0.62 ? 0 : 0);
-        h += 140 * Math.exp(-(((x - 1500) ** 2 + (z - 500) ** 2) / 2.2e6));          // Garajonay
-        for (const b of BARR) h *= 1 - b[1] * carve(x, z, d, th, t, b);
-        h += t * 110 * Math.sin(x / 520 + z / 900) * Math.sin(z / 610 - x / 1300);
-        return Math.max(h, 4);
-    };
-    const vgr = (x, z) => { const d = Math.hypot(x, z), th = Math.atan2(z, x); return carve(x, z, d, th, 1 - d / radius(th), BARR[0]); };
-    const coastAt = (th, f = 1) => ({x: Math.cos(th) * radius(th) * f, z: Math.sin(th) * radius(th) * f});
-    const COAST = Array.from({length: 240}, (_, i) => coastAt(i / 240 * Math.PI * 2));
-    const harbour = coastAt(201 * D2R);
-    const dock = coastAt(201 * D2R, 1.045);
+    // ---- the land: any OceanTerrain. ?land=coast swaps the island for a stretch of mainland coast -----
+    // La Gomera as example data: a radial plateau with barrancos; Valle Gran Rey (the first valley) opens to the west
+    class Gomera extends IslandTerrain {
+        color(x, z, h) {
+            const col = super.color(x, z, h), t = this.land(x, z);
+            return IslandTerrain.mix(col, [110, 150, 72], this.valley(x, z, 0) * clamp(1 - t / 0.4, 0, 1) * 0.9);   // green valley floor
+        }
+    }
+    const LAND = new URLSearchParams(location.search).get('land') === 'coast' ? 'coast' : 'island';
+    const HARBOUR = 201;   // island: compass angle of the harbour; the coast puts its harbour at the same spot
+    const valley = (at, depth, width) => ({at, depth, width});
+    const terrain = LAND === 'island'
+        ? new Gomera({radius: 10500, shape: [[0.06, 3, 0.5], [0.04, 5, 2.1], [0.025, 9, 1]], peak: 1450,
+            bumps: [{x: 1500, z: 500, height: 140, radius: 1483}],   // Garajonay
+            valleys: [valley(198, 0.96, 1.2), valley(150, 0.75, 0.6), valley(172, 0.7, 0.55), valley(222, 0.78, 0.6), valley(246, 0.7, 0.55),
+                valley(270, 0.72, 0.6), valley(292, 0.65, 0.5), valley(318, 0.74, 0.6), valley(342, 0.66, 0.55), valley(8, 0.72, 0.6),
+                valley(34, 0.66, 0.5), valley(62, 0.74, 0.6), valley(88, 0.68, 0.55), valley(112, 0.74, 0.6), valley(132, 0.64, 0.5)]})
+        : new CoastTerrain({x: -9300, z: -1000, inland: 0, length: 27500, depth: 19000, peak: 1300, rise: 8000,
+            shape: [[350, 9000, 0.4], [160, 3700, 2.1], [60, 1300, 1]],
+            valleys: [valley(-2760, 0.9, 1.6), valley(2600, 0.7, 1), valley(7400, 0.75, 1.2), valley(-8200, 0.7, 1)]});
+    const harbour = LAND === 'island' ? terrain.coastPoint(HARBOUR) : terrain.coastPoint(-2760);
+    const dock = LAND === 'island' ? terrain.coastPoint(HARBOUR, 1.045) : terrain.coastPoint(-2760, 470);
+    const COAST = terrain.coast(200);
+    const painter = new TerrainPainter({step: 320, exaggeration: EXAG});
 
-    // ---- route: out of Vueltas, south-west to the pilot whales, west to the sperm whale, north, back --
+    // ---- route: out of the harbour, south-west to the pilot whales, west to the sperm whale, north, back --
     // trips stay within a few km of the coast; the sperm whale is out over deep water
     const near = (x, z) => ({x: x * 0.86, z: z * 0.86});
     const WAY = [dock, near(-12000, -4600), near(-13600, -6900), near(-16300, -9400), near(-18900, -8200),
         near(-18700, -4600), near(-16500, -1900), near(-14200, 300), near(-12500, -2500)];
-    const route = [];
-    {
-        const n = WAY.length, SEG = 28;
-        const cr = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
-        for (let i = 0; i < n; i++) {
-            const p0 = WAY[(i - 1 + n) % n], p1 = WAY[i], p2 = WAY[(i + 1) % n], p3 = WAY[(i + 2) % n];
-            for (let j = 0; j < SEG; j++) {
-                const t = j / SEG;
-                route.push({x: cr(p0.x, p1.x, p2.x, p3.x, t), z: cr(p0.z, p1.z, p2.z, p3.z, t)});
-            }
-        }
-        route.push({...WAY[0]});
-    }
 
     // ---- animal groups ------------------------------------------------------------------------------
     const GROUPS = {
@@ -183,25 +168,12 @@
 
     // ---- boat timing: slower near the animals, a stop in port between trips ---------------------
     const TRIP = 150, DOCK = 6;
-    const cum = [0];
-    for (let i = 1; i < route.length; i++) {
-        const a = route[i - 1], b = route[i], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-        let slow = 0;
-        for (const g of ['pilot', 'sperm', 'spotted', 'bottlenose']) {
-            const c = GROUPS[g].base;
-            slow = Math.max(slow, Math.exp(-((Math.hypot(c.x - mx, c.z - mz) / 1500) ** 2)));
-        }
-        slow = Math.max(slow, 0.6 * Math.exp(-((Math.hypot(dock.x - mx, dock.z - mz) / 900) ** 2)));
-        cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.z - a.z) / (1 - 0.8 * slow));
-    }
-    const routeAt = (frac) => {
-        const target = clamp(frac, 0, 1) * cum[cum.length - 1];
-        let lo = 0, hi = cum.length - 1;
-        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= target) lo = m; else hi = m; }
-        const u = (target - cum[lo]) / Math.max(1e-9, cum[hi] - cum[lo]);
-        const a = route[lo], b = route[hi];
-        return {x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, i: lo, hx: b.x - a.x, hz: b.z - a.z};
-    };
+    const path = new OceanRoute(WAY, {samples: 28, speed: OceanRoute.slowNear([
+        ...['pilot', 'sperm', 'spotted', 'bottlenose'].map((g) => ({...GROUPS[g].base, radius: 1500, depth: 0.8})),
+        {...dock, radius: 900, depth: 0.48}
+    ])});
+    const route = path.points();
+    const routeAt = (frac) => path.at(frac);
 
     // ---- radar on the boat ------------------------------------------------------------------------
     const radar = new RadarScope(document.getElementById('radar'), {
@@ -343,8 +315,6 @@
     // ---- static layers: sky + Tenerife + sea top, and the island (re-rendered on resize) -----------
     let bgLayer = null, islandLayer = null;
     const layer = () => { const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); return [c, g]; };
-    const topFace = () => [P(XE, 0, ZN), P(XE, 0, ZS), P(XW, 0, ZS), P(XW, 0, ZN)];
-    const poly = (g, pts) => { g.beginPath(); pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y))); g.closePath(); };
 
     function renderBackground() {
         const [c, g] = layer();
@@ -380,77 +350,21 @@
             g.fillStyle = cg; g.beginPath(); g.ellipse(p.x, p.y, r * 1.6, r * 0.6, 0, 0, Math.PI * 2); g.fill();
         }
         // sea top
-        const [a, b, cc, d] = topFace();
-        const sea = g.createLinearGradient(0, a.y, 0, d.y);
-        sea.addColorStop(0, '#2a7fba'); sea.addColorStop(0.5, '#1f93d0'); sea.addColorStop(1, '#3fb0e4');
-        g.fillStyle = sea; poly(g, [a, b, cc, d]); g.fill();
+        box.fillSurface(g, [[0, '#2a7fba'], [0.5, '#1f93d0'], [1, '#3fb0e4']]);
         bgLayer = c;
     }
 
     function renderIsland() {
         const [c, g] = layer();
-        const L = (() => { const v = [-0.5, 0.75, -0.45], n = Math.hypot(...v); return v.map((x) => x / n); })();
-        const mix = (a, b, u) => a.map((x, i) => x + (b[i] - x) * clamp(u, 0, 1));
-        const DRY = [178, 140, 94], ROCK = [138, 112, 86], GREEN = [96, 130, 68], LAUREL = [50, 92, 56], VALLEY = [110, 150, 72];
-        const quads = [];
-        const STEP = 320, N = Math.ceil(25000 / STEP);
-        const vert = [];
-        for (let i = 0; i <= N; i++) {
-            const row = [];
-            for (let j = 0; j <= N; j++) {
-                let x = -12500 + i * STEP, z = -12500 + j * STEP;
-                const d = Math.hypot(x, z), th = Math.atan2(z, x), R = radius(th) * 0.998, out = d > R;
-                if (out) { x = Math.cos(th) * R; z = Math.sin(th) * R; }
-                row.push({x, z, h: height(x, z), out});
-            }
-            vert.push(row);
-        }
-        for (let i = 0; i < N; i++) {
-            for (let j = 0; j < N; j++) {
-                const q = [vert[i][j], vert[i + 1][j], vert[i + 1][j + 1], vert[i][j + 1]];
-                if (q.every((v) => v.out)) continue;
-                const pts = q.map((v) => P(v.x, v.h * EXAG, v.z));
-                // normal from the diagonals (world space, heights exaggerated)
-                const ax = q[2].x - q[0].x, ay = (q[2].h - q[0].h) * EXAG, az = q[2].z - q[0].z;
-                const bx = q[3].x - q[1].x, by = (q[3].h - q[1].h) * EXAG, bz = q[3].z - q[1].z;
-                let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-                if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
-                const nl = Math.hypot(nx, ny, nz) || 1;
-                const lam = Math.max(0.15, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
-                const cx = (q[0].x + q[2].x) / 2, cz = (q[0].z + q[2].z) / 2, h = q.reduce((s, v) => s + v.h, 0) / 4;
-                const north = clamp(0.5 + 0.5 * cz / Math.max(1, Math.hypot(cx, cz)), 0, 1), hn = h / 1450;
-                let col = mix(DRY, ROCK, hn * 0.7);
-                col = mix(col, GREEN, north * (0.15 + 0.7 * hn));
-                if (hn > 0.68) col = mix(col, LAUREL, (hn - 0.68) / 0.3);
-                const t0 = 1 - Math.hypot(cx, cz) / radius(Math.atan2(cz, cx));
-                col = mix(col, VALLEY, vgr(cx, cz) * clamp(1 - t0 / 0.4, 0, 1) * 0.9);
-                const sh = 0.5 + 0.7 * lam;
-                quads.push({d: P(cx, h * EXAG, cz).d, pts, fill: `rgb(${col.map((v) => Math.round(clamp(v * sh, 0, 255))).join(',')})`});
-            }
-        }
-        // the cliffs: coast top down to the water
-        const NC = 360;
-        for (let i = 0; i < NC; i++) {
-            const t0 = i / NC * Math.PI * 2, t1 = (i + 1) / NC * Math.PI * 2;
-            const a = coastAt(t0, 0.998), b = coastAt(t1, 0.998), a0 = coastAt(t0), b0 = coastAt(t1);
-            const ha = height(a.x, a.z), hb = height(b.x, b.z);
-            const pts = [P(a.x, ha * EXAG, a.z), P(b.x, hb * EXAG, b.z), P(b0.x, 0, b0.z), P(a0.x, 0, a0.z)];
-            const nx = Math.cos((t0 + t1) / 2), nz = Math.sin((t0 + t1) / 2);
-            const lam = Math.max(0.1, nx * L[0] + nz * L[2] + 0.3);
-            const base = (ha + hb) / 2 < 40 ? [96, 90, 84] : [120, 96, 76];
-            quads.push({d: P(a0.x, 0, a0.z).d, pts, fill: `rgb(${base.map((v) => Math.round(v * (0.55 + 0.6 * lam))).join(',')})`});
-        }
-        quads.sort((u, v) => v.d - u.d);
-        g.lineJoin = 'round'; g.lineWidth = 0.6;
-        for (const q of quads) { poly(g, q.pts); g.fillStyle = q.fill; g.strokeStyle = q.fill; g.fill(); g.stroke(); }
+        painter.paint(g, terrain, P);
 
-        // Valle Gran Rey: white houses on the valley floor, the harbour mole at Vueltas
+        // the harbour town: white houses up the valley floor, the harbour mole
         let s2 = 11;
         const r2 = () => { s2 = (s2 * 16807) % 2147483647; return (s2 - 1) / 2147483646; };
         for (let i = 0; i < 70; i++) {
-            const th = (196.5 + r2() * 4) * D2R, f = 0.995 - r2() * r2() * 0.3;
-            const x = Math.cos(th) * radius(th) * f, z = Math.sin(th) * radius(th) * f;
-            const p = P(x, height(x, z) * EXAG, z), sz = 1.2 + r2() * 1.6;
+            const a = r2(), f = r2() * r2();
+            const {x, z} = LAND === 'island' ? terrain.coastPoint(HARBOUR - 4.5 + a * 4, 0.995 - f * 0.3) : terrain.coastPoint(-2760 - 500 + a * 900, -60 - f * 3000);
+            const p = P(x, terrain.height(x, z) * EXAG, z), sz = 1.2 + r2() * 1.6;
             g.fillStyle = '#ffffff'; g.fillRect(p.x - sz, p.y - sz * 1.4, sz * 2, sz * 1.4);
             g.fillStyle = '#c0583a'; g.fillRect(p.x - sz, p.y - sz * 1.6, sz * 2, sz * 0.4);
         }
@@ -483,27 +397,17 @@
     }
 
     // ---- per-frame drawing ------------------------------------------------------------------------------
-    const surfaceLoop = (pts, y = 0) => { ctx.beginPath(); pts.forEach((q, i) => { const p = P(q.x, y, q.z); i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }); };
-    const ring = (x, z, r, y = 0) => { surfaceLoop(Array.from({length: 37}, (_, i) => ({x: x + Math.cos(i / 36 * Math.PI * 2) * r, z: z + Math.sin(i / 36 * Math.PI * 2) * r})), y); };
+    const surfaceLoop = (pts, y = 0) => box.surfacePath(ctx, pts, y);
+    const ring = (x, z, r, y = 0) => box.ring(ctx, x, z, r, y);
     const waterline = (p, s, fn) => { ctx.save(); ctx.beginPath(); ctx.rect(p.x - s * 2, p.y - s * 2, s * 4, s * 2); ctx.clip(); fn(); ctx.restore(); };
 
     function draw() {
         state.hits = [];
         ctx.clearRect(0, 0, W, H);
         ctx.drawImage(bgLayer, 0, 0, W, H);
-        const [a, b, c, d] = topFace();
-
         // swell, route, wake, splashes on the water (under the island layer)
-        ctx.save(); poly(ctx, [a, b, c, d]); ctx.clip();
-        ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
-        for (let zz = XW + 600; zz < XE; zz += 1500) {
-            ctx.beginPath();
-            for (let z = ZS; z <= ZN; z += 600) {
-                const p = P(zz + Math.sin(z / 1700 + t * 0.6 + zz / 2000) * 150, 0, z);
-                z === ZS ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-            }
-            ctx.stroke();
-        }
+        box.drawSwell(ctx, t, {spacing: 1500, offset: 600, sample: 600, amplitude: 150, along: 1700, across: 2000, speed: 0.6, color: 'rgba(255,255,255,0.14)'});
+        ctx.save(); box.clipSurface(ctx);
         const boat = state.boat;
         // route: done part solid, the rest dashed
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -551,22 +455,11 @@
         ctx.drawImage(islandLayer, 0, 0, W, H);
 
         // the cut
-        const e = W2(ZS, CUT / UW), f = W2(ZN, CUT / UW);
-        const front = ctx.createLinearGradient(0, d.y, 0, f.y);
-        front.addColorStop(0, '#5cc4f0'); front.addColorStop(0.2, '#2a94d0'); front.addColorStop(0.6, '#0f5a95'); front.addColorStop(1, '#06264a');
-        ctx.fillStyle = front; poly(ctx, [d, c, e, f]); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(c.x, c.y); ctx.stroke();
-        ctx.save(); poly(ctx, [{x: d.x, y: d.y + 1}, {x: c.x, y: c.y + 1}, e, f]); ctx.clip();
+        box.drawCut(ctx, [[0, '#5cc4f0'], [0.2, '#2a94d0'], [0.6, '#0f5a95'], [1, '#06264a']]);
+        ctx.save(); box.clipCut(ctx);
         drawUnderwater();
         ctx.restore();
-        // depth scale at the left edge of the cut
-        ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        for (const m of [250, 500, 750]) {
-            const p = W2(ZN, m);
-            ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 6, p.y); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(m + ' m', p.x + 9, p.y);
-        }
+        box.drawDepthScale(ctx, ZN, [250, 500, 750]);   // at the left edge of the cut
 
         drawAbove(clusters);
         if (document.getElementById('labels').checked) drawLabels();
@@ -580,13 +473,7 @@
     }
 
     function drawUnderwater() {
-        // light rays
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        for (let i = 0; i < 8; i++) {
-            const z0 = ZS + (i + 0.5) * (ZN - ZS) / 8 + Math.sin(t * 0.3 + i) * 500;
-            const p0 = W2(z0, 0), p1 = W2(z0 + 1800, 900), p2 = W2(z0 + 600, 900);
-            ctx.beginPath(); ctx.moveTo(p0.x - 8, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p0.x + 8, p0.y); ctx.fill();
-        }
+        box.drawRays(ctx, t, {count: 8, wobble: 500, spread: [1800, 600], depth: 900});
         // bait ball under the feeding group
         const sc = centreOf('spotted', t);
         for (const fsh of bait) {
@@ -743,14 +630,16 @@
             ctx.fillStyle = '#16324a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText(text, tx, ty + 0.5);
         };
-        const top = P(1500, 1450 * EXAG, 500);
-        tag('La Gomera', top.x, top.y, top.x + 30, top.y - 40, true);
+        const topAt = LAND === 'island' ? {x: 1500, z: 500} : {x: -1000, z: 1500};
+        const top = P(topAt.x, terrain.height(topAt.x, topAt.z) * EXAG, topAt.z);
+        tag(LAND === 'island' ? 'La Gomera' : 'Mainland', top.x, top.y, top.x + 30, top.y - 40, true);
         const td = P(58000, 3715 * TEX, 18000);
         tag('Teide, Tenerife', td.x, td.y + 6, td.x + 90, td.y + 34);
-        const vg = P(-8200, 200 * EXAG, -2600);
-        tag('Valle Gran Rey', vg.x, vg.y, vg.x + 60, vg.y - 50);
+        const vga = LAND === 'island' ? {x: -8200, z: -2600} : terrain.coastPoint(-2760, -1300);
+        const vg = P(vga.x, 200 * EXAG, vga.z);
+        tag(LAND === 'island' ? 'Valle Gran Rey' : 'Harbour valley', vg.x, vg.y, vg.x + 60, vg.y - 50);
         const hb = P(harbour.x, 0, harbour.z);
-        tag('Vueltas harbour', hb.x, hb.y, hb.x - 110, hb.y - 6);
+        tag(LAND === 'island' ? 'Vueltas harbour' : 'Harbour', hb.x, hb.y, hb.x - 110, hb.y - 6);
         const bt = P(state.boat.x, 300, state.boat.z);
         tag('Our boat', bt.x, bt.y, bt.x - 50, bt.y - 40);
     }
@@ -820,7 +709,7 @@
         if (now - pushed > 100) {
             pushed = now;
             radar.setTargets(state.targets);
-            radar.setShapes([{points: COAST.map((q) => ({x: q.x - state.boat.x, y: q.z - state.boat.z}))}]);
+            radar.setShapes(COAST.map((line) => ({points: line.map((q) => ({x: q.x - state.boat.x, y: q.z - state.boat.z}))})));
             clockEl.textContent = clock();
             statusEl.textContent = status();
             bar.style.width = (state.trip * 100).toFixed(1) + '%';

@@ -73,6 +73,11 @@
       "types": "./dist/atlas.d.ts",
       "import": "./dist/atlas.js",
       "require": "./dist/atlas.cjs"
+    },
+    "./ocean": {
+      "types": "./dist/ocean.d.ts",
+      "import": "./dist/ocean.js",
+      "require": "./dist/ocean.cjs"
     }
   },
   "files": [
