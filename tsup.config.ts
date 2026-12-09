@@ -16,7 +16,8 @@ export default defineConfig([
             records: 'src/records.ts',
             iso: 'src/iso.ts',
             rack: 'src/rack.ts',
-            vfx: 'src/vfx.ts'
+            vfx: 'src/vfx.ts',
+            atlas: 'src/atlas.ts'
         },
         format: ['esm', 'cjs'],
         splitting: true,

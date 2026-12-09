@@ -1,6 +1,6 @@
 // Galaxy atlas: shared by galaxy.html (starts on the Veyra Spiral) and universe.html (starts on its galaxy group).
 // window.ATLAS_START = 'universe' | 'galaxy' (default) picks the first view; one continuous zoom joins both.
-const {NGraph, Theme, Camera3D} = window.JSNGraph;
+const {NGraph, Theme, Camera3D, SpiralArms, PlanarLanes, LaneNetwork, InfluenceTerritory, GalaxyPainter} = window.JSNGraph;
 
 // ==== small tools ============================================================================
 const mulberry = (a) => () => {
@@ -38,13 +38,10 @@ const R0 = 3600;            // where the arms leave the bar
 const WIND = 3.1;           // log spiral: angle = t0 + WIND·ln(r / R0)
 const BAR = 0.42;           // bar angle
 const ZX = 3;               // the disc is thin; heights are drawn three times taller
-const ARMS = [{t0: BAR, w: 1}, {t0: BAR + Math.PI, w: 1}, {t0: BAR + Math.PI / 2, w: 0.5}, {t0: BAR + Math.PI * 1.5, w: 0.5}];
-const armAngle = (r, arm) => arm.t0 + WIND * Math.log(Math.max(r, R0) / R0);
-const armPoint = (r, arm, spread, rand = rnd) => {
-    const a = armAngle(r, arm) + gauss(rand) * spread;
-    const rr = r + gauss(rand) * (500 + r * 0.045);
-    return [Math.cos(a) * rr, Math.sin(a) * rr];
-};
+const ARMS = SpiralArms.four(BAR);
+const spiral = new SpiralArms({arms: ARMS, wind: WIND, r0: R0, radius: R});
+const armAngle = (r, arm) => spiral.angle(r, arm);
+const armPoint = (r, arm, spread, rand = rnd) => spiral.point(r, arm, spread, rand);
 const QUADRANTS = [
     {n: 'I', name: 'Aurel'}, {n: 'II', name: 'Brannoch'}, {n: 'III', name: 'Cyrene'}, {n: 'IV', name: 'Dovra'}
 ];
@@ -224,191 +221,43 @@ function makePlanets(s) {
 for (const s of systems) Object.assign(s, makePlanets(s));
 for (const s of systems) s.people = s.planets.reduce((a, p) => a + p.people, 0);
 
-// ==== hyperlanes: shortest-first, no crossings, at most four per star, then join the pieces ===
-const lanes = [];
-const deg = new Map(systems.map((s) => [s.id, 0]));
-const cross = (p1, p2, p3, p4) => {
-    const d = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    return d(p1, p2, p3) * d(p1, p2, p4) < 0 && d(p3, p4, p1) * d(p3, p4, p2) < 0;
-};
-const addLane = (a, b, extra = {}) => {
-    const lane = {id: `L${lanes.length}`, a: a.id, b: b.id, len: Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), trade: 0, ...extra};
-    lanes.push(lane);
-    deg.set(a.id, deg.get(a.id) + 1);
-    deg.set(b.id, deg.get(b.id) + 1);
-    return lane;
-};
-const cand = [];
-for (let i = 0; i < systems.length; i++) {
-    for (let j = i + 1; j < systems.length; j++) {
-        const d = Math.hypot(systems[i].x - systems[j].x, systems[i].y - systems[j].y);
-        if (d < 5600) cand.push([d, systems[i], systems[j]]);
-    }
-}
-cand.sort((p, q) => p[0] - q[0]);
-for (const [, a, b] of cand) {
-    if (a.kind === 'gate' || b.kind === 'gate' ? deg.get(a.id) >= 2 || deg.get(b.id) >= 2 : deg.get(a.id) >= 4 || deg.get(b.id) >= 4) continue;
-    if (lanes.some((l) => l.a !== a.id && l.a !== b.id && l.b !== a.id && l.b !== b.id
-        && cross(a, b, sysById.get(l.a), sysById.get(l.b)))) continue;
-    addLane(a, b);
-}
-const parent = new Map(systems.map((s) => [s.id, s.id]));
-const root = (id) => { while (parent.get(id) !== id) { parent.set(id, parent.get(parent.get(id))); id = parent.get(id); } return id; };
-for (const l of lanes) parent.set(root(l.a), root(l.b));
-for (;;) {
-    const main = root(systems[0].id);
-    let best = null;
-    for (const a of systems) {
-        if (root(a.id) !== main) continue;
-        for (const b of systems) {
-            if (root(b.id) === main) continue;
-            const d = Math.hypot(a.x - b.x, a.y - b.y);
-            if (best === null || d < best.d) best = {a, b, d};
-        }
-    }
-    if (best === null) break;
-    addLane(best.a, best.b, {long: true});
-    parent.set(root(best.b.id), main);
-}
-addLane(gateA, gateB, {gate: true, len: 900});
+// ==== hyperlanes: shortest-first, no crossings, at most four per star (gates two), then join the pieces ===
+const lanes = PlanarLanes.build(systems, {maxLength: 5600, maxDegree: (s) => s.kind === 'gate' ? 2 : 4})
+    .map((l) => ({...l, len: l.length, trade: 0}));
+lanes.push({id: `L${lanes.length}`, a: gateA.id, b: gateB.id, length: 900, len: 900, trade: 0, gate: true});
 for (const l of lanes) {
     const fa = sysById.get(l.a).owner, fb = sysById.get(l.b).owner;
     l.faction = fa !== null && fa === fb ? fa : null;
     l.border = fa !== null && fb !== null && fa !== fb;
 }
 const laneById = new Map(lanes.map((l) => [l.id, l]));
-const adj = new Map(systems.map((s) => [s.id, []]));
-for (const l of lanes) { adj.get(l.a).push([l.b, l]); adj.get(l.b).push([l.a, l]); }
-
+const network = new LaneNetwork(lanes);
+const adj = new Map(systems.map((s) => [s.id, network.neighbours(s.id).map((n) => [n.to, laneById.get(n.lane)])]));
 function shortest(from, to) {
-    const dist = new Map([[from, 0]]), prev = new Map(), done = new Set();
-    for (;;) {
-        let u = null, du = Infinity;
-        for (const [id, d] of dist) if (!done.has(id) && d < du) { u = id; du = d; }
-        if (u === null || u === to) break;
-        done.add(u);
-        for (const [v, l] of adj.get(u)) {
-            const nd = du + l.len;
-            if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); prev.set(v, [u, l]); }
-        }
-    }
-    if (!dist.has(to)) return null;
-    const ids = [to], legs = [];
-    for (let at = to; at !== from;) { const [p, l] = prev.get(at); legs.unshift(l); ids.unshift(p); at = p; }
-    return {ids, legs, dist: dist.get(to)};
+    const p = network.shortest(from, to);
+    return p && {ids: p.ids, legs: p.legs.map((id) => laneById.get(id)), dist: p.distance};
 }
 // Trade: every capital to every other — the lanes they share carry the most.
-for (let i = 0; i < FACTIONS.length; i++) {
-    for (let j = i + 1; j < FACTIONS.length; j++) {
-        const path = shortest(FACTIONS[i].sid, FACTIONS[j].sid);
-        if (path) for (const l of path.legs) l.trade++;
-    }
-}
+const capitalPairs = FACTIONS.flatMap((f, i) => FACTIONS.slice(i + 1).map((g) => [f.sid, g.sid]));
+for (const [id, n] of network.load(capitalPairs)) laneById.get(id).trade = n;
 const maxTrade = Math.max(...lanes.map((l) => l.trade));
 
 // ==== territory: influence discs on a grid, fill texture + marching-squares borders ===========
-const G = 240, STEP = 2 * E / G, GN = G + 1;
-const best1 = new Float32Array(GN * GN).fill(-3000), best2 = new Float32Array(GN * GN).fill(-3000);
-const own1 = new Int8Array(GN * GN).fill(-1);
-const score = FACTIONS.map(() => new Float32Array(GN * GN).fill(-3000));
-systems.forEach((s) => {
-    if (s.owner === null) return;
-    const fi = FACTIONS.indexOf(FAC[s.owner]);
-    const reach = s.capital ? 6200 : 3100 + s.planets.length * 170 + (s.contested ? -500 : 0);
-    const i0 = Math.max(0, Math.floor((s.x - reach - 3000 + E) / STEP)), i1 = Math.min(G, Math.ceil((s.x + reach + 3000 + E) / STEP));
-    const j0 = Math.max(0, Math.floor((s.y - reach - 3000 + E) / STEP)), j1 = Math.min(G, Math.ceil((s.y + reach + 3000 + E) / STEP));
-    const sc = score[fi];
-    for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++) {
-            const v = reach - Math.hypot(-E + i * STEP - s.x, -E + j * STEP - s.y);
-            const k = j * GN + i;
-            if (v > sc[k]) sc[k] = v;
-        }
-    }
-});
-for (let k = 0; k < GN * GN; k++) {
-    for (let f = 0; f < FACTIONS.length; f++) {
-        const v = score[f][k];
-        if (v > best1[k]) { best2[k] = best1[k]; best1[k] = v; own1[k] = f; } else if (v > best2[k]) best2[k] = v;
-    }
-    if (best1[k] <= 0) own1[k] = -1;
-}
-const territory = document.createElement('canvas');
-territory.width = territory.height = GN;
-{
-    const tctx = territory.getContext('2d');
-    const img = tctx.createImageData(GN, GN);
-    const rgb = FACTIONS.map((f) => [1, 3, 5].map((o) => parseInt(f.color.slice(o, o + 2), 16)));
-    for (let k = 0; k < GN * GN; k++) {
-        if (own1[k] < 0) continue;
-        const [r, g, b] = rgb[own1[k]];
-        const edge = Math.min(1, best1[k] / 900);   // fade in from the border
-        img.data.set([r, g, b, Math.round(28 + 34 * edge)], k * 4);
-    }
-    tctx.putImageData(img, 0, 0);
-}
-const borders = FACTIONS.map((f, fi) => {
-    const g = (k) => score[fi][k] - Math.max(0, own1[k] === fi ? best2[k] : best1[k]);
-    const seg = [];
-    const T = [null, [[3, 2]], [[2, 1]], [[3, 1]], [[0, 1]], [[3, 0], [2, 1]], [[0, 2]], [[3, 0]], [[3, 0]], [[0, 2]], [[0, 1], [3, 2]], [[0, 1]], [[3, 1]], [[2, 1]], [[3, 2]], null];
-    for (let j = 0; j < G; j++) {
-        for (let i = 0; i < G; i++) {
-            const v0 = g(j * GN + i), v1 = g(j * GN + i + 1), v2 = g((j + 1) * GN + i + 1), v3 = g((j + 1) * GN + i);
-            const c = (v0 > 0 ? 8 : 0) | (v1 > 0 ? 4 : 0) | (v2 > 0 ? 2 : 0) | (v3 > 0 ? 1 : 0);
-            if (T[c] === null) continue;
-            const x0 = -E + i * STEP, y0 = -E + j * STEP;
-            const pt = (edge) => {
-                const lerp = (a, b) => a / (a - b);
-                if (edge === 0) return [x0 + lerp(v0, v1) * STEP, y0];
-                if (edge === 1) return [x0 + STEP, y0 + lerp(v1, v2) * STEP];
-                if (edge === 2) return [x0 + lerp(v3, v2) * STEP, y0 + STEP];
-                return [x0, y0 + lerp(v0, v3) * STEP];
-            };
-            for (const [ea, eb] of T[c]) seg.push(...pt(ea), ...pt(eb));
-        }
-    }
-    return new Float32Array(seg);
-});
-// Stats and where to print each power's name.
+const realm = new InfluenceTerritory(systems.filter((s) => s.owner !== null).map((s) => ({
+    x: s.x, y: s.y, owner: FACTIONS.indexOf(FAC[s.owner]),
+    reach: s.capital ? 6200 : 3100 + s.planets.length * 170 + (s.contested ? -500 : 0)
+})), FACTIONS.length, {bounds: [-E, -E, E, E], cells: 240, margin: 3000});
+const territory = realm.toCanvas(FACTIONS.map((f) => f.color));
+const borders = FACTIONS.map((f, fi) => realm.borders(fi));
+const ownerAt = (x, y) => realm.ownerAt(x, y);
+// Stats and where to print each power's name (above the border of the capital's own piece).
 let discCells = 0;
-const cells = FACTIONS.map(() => ({n: 0, x: 0, y: 0}));
-for (let j = 0; j <= G; j++) {
-    for (let i = 0; i <= G; i++) {
-        const x = -E + i * STEP, y = -E + j * STEP;
-        if (x * x + y * y < R * R) discCells++;
-        const o = own1[j * GN + i];
-        if (o >= 0) { cells[o].n++; cells[o].x += x; cells[o].y += y; }
-    }
-}
-const ownerAt = (x, y) => {
-    const i = Math.round((x + E) / STEP), j = Math.round((y + E) / STEP);
-    return i < 0 || j < 0 || i > G || j > G ? -1 : own1[j * GN + i];
-};
+for (let j = 0; j < realm.rows; j++) for (let i = 0; i < realm.cols; i++) { const [x, y] = realm.point(i, j); if (x * x + y * y < R * R) discCells++; }
 FACTIONS.forEach((f, fi) => {
-    const c = cells[fi];
-    f.share = c.n / discCells;
-    f.lx = c.n ? c.x / c.n : f.x; f.ly = c.n ? c.y / c.n : f.y;
-    // border points of the capital's own piece (flood fill from its cell): the name floats above them
-    const piece = new Uint8Array(GN * GN);
-    const start = Math.round((f.y + E) / STEP) * GN + Math.round((f.x + E) / STEP);
-    const stack = own1[start] === fi ? [start] : [];
-    if (stack.length) piece[start] = 1;
-    while (stack.length) {
-        const k = stack.pop(), i = k % GN, j = (k - i) / GN;
-        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const ni = i + di, nj = j + dj, nk = nj * GN + ni;
-            if (ni < 0 || nj < 0 || ni > G || nj > G || piece[nk] || own1[nk] !== fi) continue;
-            piece[nk] = 1;
-            stack.push(nk);
-        }
-    }
-    const seg = borders[fi], near = [];
-    for (let i = 0; i < seg.length; i += 4) {
-        const ci = Math.floor(((seg[i] + seg[i + 2]) / 2 + E) / STEP), cj = Math.floor(((seg[i + 1] + seg[i + 3]) / 2 + E) / STEP);
-        const k = cj * GN + ci;
-        if (piece[k] || piece[k + 1] || piece[k + GN] || piece[k + GN + 1]) near.push(seg[i], seg[i + 1]);
-    }
-    f.rim = new Float32Array(near);
+    const c = realm.cells(fi);
+    f.share = c.count / discCells;
+    f.lx = c.count ? c.x : f.x; f.ly = c.count ? c.y : f.y;
+    f.rim = realm.rim(fi, f.x, f.y);
     const mine = systems.filter((s) => s.owner === f.id);
     f.systems = mine.length;
     f.planets = mine.reduce((a, s) => a + s.planets.length, 0);
@@ -416,137 +265,9 @@ FACTIONS.forEach((f, fi) => {
 });
 
 // ==== painted galaxies (once each, into textures covering [-E, E] at Veyra's scale) ===========
-function sprite(rgb, soft = 0.35) {
-    const s = document.createElement('canvas');
-    s.width = s.height = 64;
-    const q = s.getContext('2d');
-    const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.4, `rgba(${rgb},${soft})`); gr.addColorStop(1, `rgba(${rgb},0)`);
-    q.fillStyle = gr; q.fillRect(0, 0, 64, 64);
-    return s;
-}
-const PALETTES = {
-    classic: {warm: '255,212,165', white: '205,218,255', blue: '130,165,255', hii: ['255,90,170', '185,110,255', '90,220,205'],
-        tints: ['255,240,220', '255,214,170', '210,225,255', '170,195,255', '255,190,150'], core: '255,220,170'},
-    ember: {warm: '255,180,120', white: '255,215,180', blue: '255,170,140', hii: ['255,110,90', '255,150,80', '255,90,140'],
-        tints: ['255,225,190', '255,190,140', '255,210,170', '255,160,120', '255,240,210'], core: '255,200,140'},
-    ice: {warm: '220,230,255', white: '200,225,255', blue: '110,170,255', hii: ['120,200,255', '90,230,220', '170,140,255'],
-        tints: ['220,235,255', '180,210,255', '150,190,255', '235,240,255', '200,220,255'], core: '220,235,255'},
-    gold: {warm: '255,214,150', white: '255,236,200', blue: '255,220,170', hii: ['255,200,140'],
-        tints: ['255,230,190', '255,214,160', '255,240,215', '255,200,150', '250,225,190'], core: '255,225,170'}
-};
-/**
- * spec: {size (px), seed, kind: 'spiral' | 'elliptical' | 'irregular' | 'lens', arms, wind, r0, bar (angle or null),
- * palette, density (1 = Veyra), ratio (elliptical squash)}. Lengths are in Veyra light years; the texture maps
- * [-E, E]², so a galaxy drawn at another size is just scaled.
- */
-function paintGalaxy(spec) {
-    const N = spec.size, K = N / (2 * E), dens = spec.density ?? 1;
-    const pal = PALETTES[spec.palette ?? 'classic'];
-    const arms = spec.arms ?? [], wind = spec.wind ?? WIND, r0 = spec.r0 ?? R0, bar = spec.bar ?? null;
-    const c = document.createElement('canvas');
-    c.width = c.height = N;
-    const g = c.getContext('2d');
-    const pr = mulberry(spec.seed);
-    const X = (x) => (x + E) * K;
-    const blob = (spr, x, y, ly, alpha) => { const d = Math.max(1.5, ly * K * 2); g.globalAlpha = alpha; g.drawImage(spr, X(x) - d / 2, X(y) - d / 2, d, d); };
-    const aAngle = (r, arm) => arm.t0 + wind * Math.log(Math.max(r, r0) / r0);
-    const aPoint = (r, arm, spread) => {
-        const a = aAngle(r, arm) + gauss(pr) * spread;
-        const rr = r + gauss(pr) * (500 + r * 0.045);
-        return [Math.cos(a) * rr, Math.sin(a) * rr];
-    };
-    const armPick = () => pick(pr, arms.map((a) => [a, a.w]));
-    const radial = (stops, radius, sx = 1, sy = 1, rot = 0) => {
-        g.save();
-        g.translate(N / 2, N / 2); g.rotate(rot); g.scale(sx, sy);
-        const gr = g.createRadialGradient(0, 0, 0, 0, 0, radius * K);
-        for (const [o, col] of stops) gr.addColorStop(o, col);
-        g.fillStyle = gr; g.fillRect(-radius * K, -radius * K, radius * K * 2, radius * K * 2);
-        g.restore();
-    };
-    const warm = sprite(pal.warm), white = sprite(pal.white), blue = sprite(pal.blue), dark = sprite('3,3,8', 0.6);
-    const hii = pal.hii.map((rgb) => sprite(rgb, 0.45));
-    const star = (x, y, rgb, a, sz) => { g.fillStyle = `rgba(${rgb},${a})`; g.fillRect(X(x), X(y), sz, sz); };
-    const px = Math.max(0.8, Math.min(1.1, N / 2048 * 1.1));
-    g.globalCompositeOperation = 'lighter';
-
-    if (spec.kind === 'elliptical') {
-        // smooth light, no dust, old yellow stars
-        radial([[0, `rgba(${pal.core},0.95)`], [0.06, `rgba(${pal.core},0.55)`], [0.25, `rgba(${pal.warm},0.2)`], [0.6, `rgba(${pal.warm},0.05)`], [1, 'rgba(0,0,0,0)']], R);
-        for (let i = 0; i < 9000 * dens; i++) {
-            const r = Math.abs(gauss(pr)) * 15000 * (pr() < 0.2 ? 2 : 1), a = pr() * Math.PI * 2;
-            star(Math.cos(a) * r, Math.sin(a) * r, pal.tints[Math.floor(pr() * 2)], 0.2 + pr() * 0.5, px);
-        }
-        return c;
-    }
-    if (spec.kind === 'irregular') {
-        // a few lumpy star clouds with bright young regions
-        const clumps = Array.from({length: 5 + Math.floor(pr() * 4)}, () => ({x: gauss(pr) * 14000, y: gauss(pr) * 10000, r: 5000 + pr() * 9000}));
-        for (const cl of clumps) {
-            for (let i = 0; i < 260 * dens; i++) blob(pr() < 0.5 ? white : blue, cl.x + gauss(pr) * cl.r, cl.y + gauss(pr) * cl.r * 0.8, 2000 + pr() * 3000, 0.06);
-            for (let i = 0; i < 1400 * dens; i++) star(cl.x + gauss(pr) * cl.r, cl.y + gauss(pr) * cl.r, pal.tints[2 + Math.floor(pr() * 3)], 0.3 + pr() * 0.6, px);
-            for (let i = 0; i < 6; i++) blob(hii[Math.floor(pr() * hii.length)], cl.x + gauss(pr) * cl.r * 0.7, cl.y + gauss(pr) * cl.r * 0.7, 1500 + pr() * 2500, 0.25);
-        }
-        return c;
-    }
-
-    radial([[0, `rgba(${pal.warm},0.55)`], [0.08, `rgba(${pal.warm},0.28)`], [0.3, `rgba(${pal.blue},0.10)`], [0.7, `rgba(${pal.blue},0.04)`], [1, 'rgba(0,0,0,0)']], R * 1.12);
-    if (arms.length) {
-        for (let i = 0; i < 7500 * dens; i++) {
-            const arm = armPick();
-            const r = r0 + (R - r0) * Math.pow(pr(), 1.1);
-            const [x, y] = aPoint(r, arm, 0.2);
-            const spr = r < 11000 ? warm : pr() < 0.5 ? white : blue;
-            blob(spr, x, y, 700 + pr() * 1700, (0.05 + pr() * 0.05) * arm.w * (r < 9000 ? 1.3 : 1));
-        }
-    }
-    for (let i = 0; i < (spec.kind === 'lens' ? 4000 : 1800) * dens; i++) {
-        const a = pr() * Math.PI * 2, r = -Math.log(1 - pr() * 0.97) * (spec.kind === 'lens' ? 11000 : 13000);
-        blob(pr() < (spec.kind === 'lens' ? 0.8 : 0.4) ? warm : blue, Math.cos(a) * r, Math.sin(a) * r, 1500 + pr() * 2500, 0.025);
-    }
-    if (spec.kind === 'lens') {
-        // a dusty ring instead of arms
-        g.globalCompositeOperation = 'source-over';
-        for (let i = 0; i < 900 * dens; i++) { const a = pr() * Math.PI * 2, r = 26000 + gauss(pr) * 1800; blob(dark, Math.cos(a) * r, Math.sin(a) * r, 900 + pr() * 900, 0.18); }
-        g.globalCompositeOperation = 'lighter';
-    } else {
-        g.globalCompositeOperation = 'source-over';
-        for (let i = 0; i < 3200 * dens; i++) {
-            const arm = arms[pr() < 0.75 ? Math.floor(pr() * Math.min(2, arms.length)) : Math.floor(pr() * arms.length)];
-            const r = 5000 + 40000 * Math.pow(pr(), 1.2);
-            const a = aAngle(r, arm) - 0.13 + gauss(pr) * 0.05;
-            blob(dark, Math.cos(a) * r, Math.sin(a) * r, 500 + pr() * 900, 0.16 * arm.w * clamp((r - 5000) / 7000, 0.3, 1));
-        }
-        g.globalCompositeOperation = 'lighter';
-    }
-    for (let i = 0; i < 65000 * dens; i++) {
-        let x, y;
-        const k = pr();
-        if (k < 0.62 && arms.length) {
-            [x, y] = aPoint(r0 + (R - r0) * Math.pow(pr(), 1.05), armPick(), 0.12);
-        } else if (k < 0.85) {
-            const a = pr() * Math.PI * 2, r = -Math.log(1 - pr() * 0.98) * 14000;
-            x = Math.cos(a) * r; y = Math.sin(a) * r;
-        } else {
-            const ba = bar ?? 0, bx = gauss(pr) * (bar === null ? 2600 : 4400), by = gauss(pr) * (bar === null ? 2600 : 1800);
-            x = bx * Math.cos(ba) - by * Math.sin(ba); y = bx * Math.sin(ba) + by * Math.cos(ba);
-        }
-        const rr = Math.hypot(x, y);
-        star(x, y, pal.tints[rr < 9000 ? (pr() < 0.6 ? 1 : 0) : Math.floor(pr() * pal.tints.length)], 0.25 + pr() * 0.6, pr() < 0.04 ? px * 1.8 : px);
-    }
-    if (arms.length) {
-        for (let i = 0; i < 190 * dens; i++) {
-            const [x, y] = aPoint(9000 + 38000 * pr(), armPick(), 0.09);
-            blob(hii[pr() < 0.6 ? 0 : Math.floor(pr() * hii.length)], x, y, 500 + pr() * 1400, 0.16 + pr() * 0.2);
-            blob(white, x, y, 160 + pr() * 200, 0.5);
-        }
-    }
-    if (bar !== null) radial([[0, `rgba(${pal.core},0.5)`], [0.5, `rgba(${pal.core},0.16)`], [1, 'rgba(0,0,0,0)']], 9000, 1, 0.4, bar);
-    radial([[0, 'rgba(255,248,230,0.85)'], [0.25, `rgba(${pal.core},0.45)`], [1, 'rgba(0,0,0,0)']], spec.kind === 'lens' ? 6500 : 4200);
-    return c;
-}
-const ARMS2 = (t0) => [{t0, w: 1}, {t0: t0 + Math.PI, w: 1}];
+const painter = new GalaxyPainter();
+const paintGalaxy = (spec) => painter.paint({radius: R, extent: E, ...spec});
+const ARMS2 = (t0) => SpiralArms.pair(t0);
 const TEXTURES = {
     veyra: paintGalaxy({size: 2048, seed: 77, kind: 'spiral', arms: ARMS, bar: BAR}),
     halden: paintGalaxy({size: 1024, seed: 11, kind: 'spiral', arms: ARMS2(0.3), wind: 2.4, r0: 2600, density: 0.6}),
@@ -927,7 +648,7 @@ function drawVeyraDetail(ctx) {
     ctx.transform(T.a, T.b, T.c, T.d, T.e, T.f);
     if (layers.territory) {
         ctx.save();
-        ctx.transform(STEP, 0, 0, STEP, -E, -E);
+        ctx.transform(...realm.imageTransform());
         ctx.imageSmoothingEnabled = true;
         ctx.globalAlpha = focusFaction === null ? 1 : 0.5;
         ctx.drawImage(territory, 0, 0);

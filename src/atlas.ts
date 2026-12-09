@@ -1,0 +1,18 @@
+/**
+ * jsngraph/atlas — building blocks for star maps and other plane atlases:
+ * SpiralArms (log-spiral arm model + seeded scatter), PlanarLanes (local,
+ * crossing-free lane networks over scattered points) with LaneNetwork
+ * (shortest paths, load per lane, pieces), InfluenceTerritory (realms from
+ * influence discs on a grid: owner lookup, marching-squares borders, label
+ * rims, fill image) and GalaxyPainter (procedural galaxy textures with
+ * protected paint stages and a palette registry). Importing this subpath
+ * alone keeps the other parts out of a bundle.
+ */
+export { SpiralArms } from './atlas/SpiralArms';
+export type { SpiralArm, SpiralArmsOptions } from './atlas/SpiralArms';
+export { PlanarLanes, LaneNetwork } from './atlas/PlanarLanes';
+export type { LanePoint, Lane, LanePath, PlanarLanesOptions } from './atlas/PlanarLanes';
+export { InfluenceTerritory } from './atlas/InfluenceTerritory';
+export type { InfluenceSource, InfluenceTerritoryOptions, TerritoryPixelsOptions } from './atlas/InfluenceTerritory';
+export { GalaxyPainter } from './atlas/GalaxyPainter';
+export type { GalaxyKind, GalaxyPalette, GalaxySpec, GalaxyPaintContext, GalaxyPainterOptions } from './atlas/GalaxyPainter';

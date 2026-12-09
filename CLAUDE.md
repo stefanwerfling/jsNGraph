@@ -473,6 +473,19 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   lights (unknown light = CSS colour). `VfxGraph.compile(doc, {params, sources})`: WorkflowEditor effect graph → effects
   (disabled modules/delays bypassed, disabled sources dropped; layers carry `nodes`/`conns`). `test/Vfx.test.ts`.
 
+- `atlas/` — building blocks for star maps / plane atlases (subpath `jsngraph/atlas`), all pure except the painter:
+  `SpiralArms` (log spiral angle = t0 + wind·ln(r/r0), `point` = Gaussian scatter with a seeded source, `pickArm` by
+  weight, `armDistance`, statics `pair`/`four`/`gauss`/`pick`); `PlanarLanes.build(points, {maxLength, maxDegree (number or
+  per point), join})` = pairs shortest first, kept when no end is full and nothing is crossed, then pieces joined by the
+  shortest lane (`long`); `LaneNetwork` (Dijkstra on a binary heap with an optional cost, `load(pairs)` = trips per lane,
+  `components`, `neighbours`); `InfluenceTerritory(sources {x, y, reach, owner}, owners, {bounds, cells, margin})` = strongest
+  positive reach − distance per grid point, `ownerAt`/`strengthAt`/`leadAt`, `borders(owner)` = marching squares on the lead
+  over the runner-up (neighbours share one line), `piece` (flood fill), `rim` (border points of one piece, for labels),
+  `cells` (count + centroid), `pixels`/`toCanvas` + `imageTransform` (fill fading in from the border); `GalaxyPainter`
+  (seeded textures: spiral/lens/elliptical/irregular, every stage protected — halo, armHaze, bulgeHaze, dustRing, dustLanes,
+  stars, nebulae, bar, core —, palette registry, lengths scale with `radius`). `test/Atlas.test.ts`. Used by
+  `examples/galaxy-atlas.js`.
+
 - `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `Camera3D` +
   `Camera3DControls` (z up, mm; the renderer gets a `Camera3DFrame`). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,
   `depth`, `ports` groups count/rows/group/from/to/kind, `label`/`sublabel`, `portNames`, shelf devices `on` + `x` +
@@ -595,16 +608,16 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
 - `examples/galaxy.html`: an invented barred spiral ("Veyra Spiral") as a star atlas. Orthographic tilt (yaw/pitch/zoom/pan
   in the page, the affine from an orthographic `Camera3D`), so the whole plane maps through one affine transform: the disc is painted once into a 2048² texture
   (arm haze, dust lanes, 65k stars, star-forming blobs, bar + core) and drawn with `ctx.transform` in an 'under' overlay;
-  six powers' territories = influence discs on a grid (fill = the grid as a tiny smoothed image, borders = marching
-  squares, names over the capital's flood-filled piece). 236 systems are `setPositions` nodes, hyperlanes (greedy
-  shortest-first, no crossings, then joined) are edges, trade = traffic dots on the capital-to-capital paths; quadrant
+  six powers' territories = `InfluenceTerritory` (fill = the grid as a tiny smoothed image, borders = marching
+  squares, names over the capital's `rim`). 236 systems are `setPositions` nodes, hyperlanes (`PlanarLanes`, routes and trade
+  load via `LaneNetwork`) are edges, trade = traffic dots on the capital-to-capital paths; quadrant
   rings/cross, sector numbers printed flat on the floor, drop lines, cursor readout. Course plotting (Dijkstra, a gate
   pair) with a stop timeline and a ship flying it; double-click / "Open system" swaps the same NGraph to the star and
   its planets on tilted orbits (belt, rings, moons, day/night shading in overlays). `?select=`, `?open=`, `?route=`.
   Note for rAF loops: clamp `dt` at 0 — the first rAF timestamp can lie before `performance.now()` at script time, and
   a negative blend made the camera easing diverge.
   The page code lives in `examples/galaxy-atlas.js` + `galaxy-atlas.css`, shared with `examples/universe.html`
-  (`window.ATLAS_START = 'universe'`): one level up, the invented "Halden Group" of 28 galaxies (`paintGalaxy(spec)`
+  (`window.ATLAS_START = 'universe'`): one level up, the invented "Halden Group" of 28 galaxies (`GalaxyPainter`
   paints spiral/barred/lens/elliptical/irregular textures; each disc is drawn through the affine map of its two 3D basis
   vectors, ellipticals as billboards, depth-sorted) with Veyra at the origin, so group and map share one camera and one
   continuous zoom (eased in log space). `T.u` (0 = map, 1 = group; from zoom, or from panning away from Veyra) fades

@@ -68,6 +68,11 @@
       "types": "./dist/vfx.d.ts",
       "import": "./dist/vfx.js",
       "require": "./dist/vfx.cjs"
+    },
+    "./atlas": {
+      "types": "./dist/atlas.d.ts",
+      "import": "./dist/atlas.js",
+      "require": "./dist/atlas.cjs"
     }
   },
   "files": [
