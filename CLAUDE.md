@@ -340,6 +340,15 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `fitDistance`, `lerp`, `boxFaces`, `inPolygon`, `polylineDistance`, `along`; `test/Holo.test.ts`). Example:
   `examples/smartcity.html` (made-up city Veldmark: energy ridges, traffic arteries by congestion + junction counters, a
   motorway, district incidents with pins, turbines/solar/storage, an hour slider driving every panel, fly-to buttons).
+  `examples/rack.html` reuses only `HoloGeometry` (frame/project/lerp/hit tests) for a page-drawn 3D network cabinet
+  (invented hotel, MDF 24U + 6U wall cabinet): own box faces incl. bottom, polygons clipped at the near plane, painter
+  order = cabinet inside → devices topologically by separating axis plane (eye side last; centre distance misorders boxes
+  of different depth, a shelf is two parts plate + lip) → cable parts behind the front plane (split exactly at y = −4) →
+  front frame/near panels → cable parts in front; plugs are boxes (clear body + latch + boot in the cable colour, the cable
+  starts behind the boot) sorted with the same separating-plane order; ports per device from layout specs, centripetal Catmull-Rom cables
+  (uniform overshoots into loops), side channel in the gap beside the 19" faces, exit cables up into the roof, X-ray = transparent boxes + additive glow +
+  flow dots away from the internet, BFS path-to-internet (flagged loop links ignored), port list, Place into the first free U.
+  `?rack=desk&select=sw01&xray=1&view=front&theme=dark`.
 
   `EncounterRose` (canvas, `jsngraph/chart`): many movement tracks (`EncounterData.fixes` = t/x/y metres, `dive` legs)
   moved to one common start in the centre and turned to a shared up (`align` north | `reference` bearing per encounter |

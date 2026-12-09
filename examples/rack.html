@@ -1,0 +1,1406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — rack view</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root {
+        --rk-bg: #f3f5f8; --rk-panel: #ffffff; --rk-line: #e3e8ee; --rk-text: #1b2431; --rk-dim: #677387;
+        --rk-faint: #9aa5b5; --rk-accent: #1f7ae0; --rk-sel: #e4effd; --rk-hover: #f2f5f9;
+        --rk-ok: #1d8f4e; --rk-ok-bg: #e2f5e9; --rk-warn: #b86e00; --rk-warn-bg: #fcf0da;
+        --rk-bad: #d23434; --rk-bad-bg: #fde5e5; --rk-poe: #f59e0b; --rk-used: #22c55e;
+        --rk-glass: rgba(255, 255, 255, 0.92);
+    }
+    body[data-theme="dark"] {
+        --rk-bg: #0e131b; --rk-panel: #151c27; --rk-line: #253042; --rk-text: #dbe4f0; --rk-dim: #8b98ad;
+        --rk-faint: #5f6d82; --rk-accent: #5aa2ff; --rk-sel: #1c2a40; --rk-hover: #1a2331;
+        --rk-ok: #4ad386; --rk-ok-bg: #12301f; --rk-warn: #f5b041; --rk-warn-bg: #352812;
+        --rk-bad: #ff6b6b; --rk-bad-bg: #3a1719; --rk-glass: rgba(21, 28, 39, 0.92);
+    }
+    html, body { background: var(--rk-bg); color: var(--rk-text); }
+    body { display: flex; flex-direction: column; height: 100vh; }
+    #app { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr) 340px; }
+    aside { background: var(--rk-panel); overflow: auto; font-size: 13px; }
+    #left { border-right: 1px solid var(--rk-line); padding: 14px 12px; }
+    #right { border-left: 1px solid var(--rk-line); display: flex; flex-direction: column; }
+    small, .dim { color: var(--rk-dim); }
+    .lbl { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--rk-faint);
+        margin: 18px 0 8px; display: flex; justify-content: space-between; }
+    .site .code { font: 600 11px ui-monospace, monospace; color: var(--rk-accent); letter-spacing: .08em; }
+    .site h1 { font-size: 16px; margin: 4px 0; line-height: 1.25; }
+    .site p { margin: 0; color: var(--rk-dim); font-size: 12px; }
+    .room { color: var(--rk-dim); font-size: 12px; margin: 10px 4px 4px; }
+    .rack-item { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; cursor: pointer;
+        background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 8px; color: inherit; font: inherit; }
+    .rack-item:hover { background: var(--rk-hover); }
+    .rack-item.on { background: var(--rk-sel); border-color: color-mix(in srgb, var(--rk-accent) 45%, transparent); }
+    .rack-item b { display: block; font-weight: 600; }
+    .rack-ico { width: 14px; height: 18px; border: 2px solid var(--rk-faint); border-radius: 2px; flex: none;
+        background: repeating-linear-gradient(var(--rk-faint) 0 2px, transparent 2px 5px); background-clip: content-box; padding: 2px; }
+    .loose { display: flex; align-items: center; gap: 8px; padding: 7px 4px; }
+    .loose div { flex: 1; min-width: 0; }
+    .loose b { display: block; font-weight: 600; }
+    .btn { background: var(--rk-panel); color: var(--rk-text); border: 1px solid var(--rk-line); border-radius: 7px;
+        padding: 5px 11px; font: 500 12px system-ui, sans-serif; cursor: pointer; }
+    .btn:hover { border-color: var(--rk-accent); }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .btn.primary { background: var(--rk-accent); border-color: var(--rk-accent); color: #fff; }
+    .btn.on { background: var(--rk-sel); border-color: var(--rk-accent); color: var(--rk-accent); }
+
+    #stage { position: relative; min-width: 0; overflow: hidden; user-select: none; }
+    #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    .float { position: absolute; z-index: 5; background: var(--rk-glass); border: 1px solid var(--rk-line);
+        border-radius: 9px; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+    #title-box { top: 12px; left: 12px; padding: 7px 12px; }
+    #title-box b { display: block; font-size: 14px; }
+    #title-box small { font-size: 11px; }
+    #tools { top: 12px; left: 190px; padding: 5px; display: flex; gap: 4px; flex-wrap: wrap; }
+    #tools .btn { border-color: transparent; background: none; }
+    #tools .btn.on { background: var(--rk-sel); border-color: var(--rk-accent); }
+    #legend { left: 12px; bottom: 12px; padding: 6px 12px; font-size: 11.5px; color: var(--rk-dim); display: flex;
+        gap: 12px; flex-wrap: wrap; align-items: center; max-width: calc(100% - 24px); }
+    #legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+    #path-box { left: 12px; bottom: 52px; padding: 10px 14px 10px; min-width: 210px; max-width: 290px; display: none; font-size: 12px; }
+    #path-box .t { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--rk-faint); margin-bottom: 6px; }
+    #path-box ol { list-style: none; margin: 0; padding: 0; }
+    #path-box li { position: relative; padding: 2px 0 6px 18px; cursor: default; }
+    #path-box li::before { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 7px; border-radius: 50%;
+        background: var(--rk-text); }
+    #path-box li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 13px; bottom: -4px; width: 1px;
+        background: var(--rk-faint); }
+    #path-box li.me { font-weight: 650; }
+    #path-box li.me::before { background: var(--rk-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rk-accent) 25%, transparent); }
+    #path-box li.net { color: var(--rk-accent); }
+    #path-box li.net::before { background: none; border: 1.5px solid var(--rk-accent); }
+    #path-box li small { display: block; font-size: 11px; }
+    #path-box .f { color: var(--rk-dim); font-size: 11px; margin-top: 2px; }
+    body.xray #path-box, body.xray #legend, body.xray #title-box, body.xray #tools {
+        --rk-glass: rgba(12, 26, 56, 0.82); --rk-line: #24406e; --rk-text: #dbe8ff; --rk-dim: #93a9cc; --rk-faint: #6c86b0;
+        --rk-accent: #6cb4ff; --rk-sel: #18315c; --rk-panel: transparent; color: var(--rk-text); }
+    #tip { position: absolute; z-index: 9; pointer-events: none; display: none; max-width: 300px; padding: 6px 9px;
+        border-radius: 7px; background: rgba(15, 20, 30, .94); color: #e9eef6; font-size: 12px; line-height: 1.4;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+    #tip small { color: #9fb0c8; }
+
+    .rp-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--rk-line); }
+    .rp-head h2 { font-size: 16px; margin: 0 0 3px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .rp-head .back { margin-top: 8px; }
+    .rp-body { flex: 1; overflow: auto; padding: 4px 16px 16px; }
+    .bar { height: 6px; border-radius: 3px; background: var(--rk-line); overflow: hidden; margin: 2px 0 7px; }
+    .bar i { display: block; height: 100%; background: var(--rk-accent); border-radius: 3px; }
+    .bar.green i { background: var(--rk-ok); }
+    .bar.poe i { background: var(--rk-poe); }
+    .chip { font-size: 11px; font-weight: 600; border-radius: 6px; padding: 2px 7px; white-space: nowrap; flex: none; }
+    .chip.ok { color: var(--rk-ok); background: var(--rk-ok-bg); }
+    .chip.check { color: var(--rk-warn); background: var(--rk-warn-bg); }
+    .chip.flag { color: var(--rk-bad); background: var(--rk-bad-bg); }
+    ul.equip, ul.ports { list-style: none; margin: 0; padding: 0; }
+    ul.equip li { display: flex; gap: 10px; align-items: center; padding: 7px 6px; border-radius: 7px; cursor: pointer; }
+    ul.equip li:hover, ul.equip li.hot { background: var(--rk-hover); }
+    ul.equip .u { font: 11px ui-monospace, monospace; color: var(--rk-faint); width: 30px; flex: none; }
+    ul.equip li > span:nth-child(2) { flex: 1; min-width: 0; }
+    ul.equip b { display: block; font-weight: 600; }
+    ul.equip small { display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    ul.ports li { display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-bottom: 1px solid var(--rk-line); border-radius: 4px; }
+    ul.ports li.link { cursor: pointer; }
+    ul.ports li:hover, ul.ports li.hot { background: var(--rk-hover); }
+    ul.ports .d { width: 7px; height: 7px; border-radius: 50%; background: var(--rk-line); flex: none; transform: translateY(-1px); }
+    ul.ports .d.used { background: var(--rk-used); }
+    ul.ports .n { width: 22px; text-align: right; font: 11.5px ui-monospace, monospace; color: var(--rk-dim); flex: none; }
+    ul.ports .l { flex: 1; min-width: 0; }
+    ul.ports .l small { display: block; font-size: 11px; }
+    ul.ports .p { width: 7px; height: 7px; border-radius: 50%; background: var(--rk-poe); flex: none; transform: translateY(-1px); }
+    .note { margin-top: 10px; padding: 8px 10px; border-radius: 7px; background: var(--rk-bad-bg); color: var(--rk-bad); font-size: 12px; }
+    .credit { color: var(--rk-faint); font-size: 11px; margin-top: 18px; line-height: 1.4; }
+
+    @media (max-width: 900px) {
+        body { height: auto; }
+        #app { grid-template-columns: 1fr; }
+        #stage { height: 64vh; min-height: 420px; order: 1; }
+        #right { order: 2; border-left: 0; border-top: 1px solid var(--rk-line); max-height: none; }
+        #left { order: 3; border-right: 0; border-top: 1px solid var(--rk-line); }
+        #tools { left: 12px; top: 64px; }
+        #path-box { display: none !important; }
+        #legend .kb { display: none; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="iso.html">Iso editor</a>
+    <a href="smartcity.html">Smart city</a>
+    <a href="rack.html" class="active">Rack view</a>
+</nav>
+
+<div id="app">
+    <aside id="left"></aside>
+    <section id="stage">
+        <canvas id="cv"></canvas>
+        <div id="title-box" class="float"></div>
+        <div id="tools" class="float">
+            <button class="btn" data-view="angle">Angle</button>
+            <button class="btn" data-view="front">Front</button>
+            <button class="btn" id="full">⛶ Full screen</button>
+            <button class="btn" id="xray">X-ray</button>
+            <button class="btn" id="theme" title="Light / dark">◐</button>
+        </div>
+        <div id="path-box" class="float"></div>
+        <div id="legend" class="float"></div>
+        <div id="tip"></div>
+    </section>
+    <aside id="right"></aside>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {HoloGeometry: HG} = window.JSNGraph;
+    const RU = 44.45, FOV = 40;
+    const qs = new URLSearchParams(location.search);
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const hash = (s) => {
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return ((h >>> 0) % 100003) / 100003;
+    };
+    const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    /** f < 1 darkens, f > 1 lightens towards white. */
+    const shade = (hex, f, a = 1) => {
+        let [r, g, b] = rgbOf(hex);
+        if (f <= 1) { r *= f; g *= f; b *= f; } else { const t = Math.min(1, f - 1); r += (255 - r) * t; g += (255 - g) * t; b += (255 - b) * t; }
+        return `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+    };
+    const luma = (hex) => { const [r, g, b] = rgbOf(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+
+    // ---- data: an invented hotel, Harbour View Inn ----------------------------------------------------
+    const racks = [
+        {id: 'mdf', name: 'MDF Rack', room: 'MDF', kind: 'Floor rack / cabinet', units: 24, width: 600, depth: 800, base: 90},
+        {id: 'desk', name: 'Front Desk Cabinet', room: 'Front Desk', kind: 'Wall cabinet', units: 6, width: 560, depth: 450, base: 0}
+    ];
+    const rackById = Object.fromEntries(racks.map((r) => [r.id, r]));
+    const L = (n, rows, group, from, to, kind) => ({n, rows, group, from, to, kind: kind || 'rj'});
+    const STATUS = {ok: 'Confirmed', check: 'To confirm', flag: 'Flagged'};
+
+    const devices = [
+        {id: 'ppa', rack: 'mdf', u: 24, h: 1, name: 'Patch Panel A', model: '24-port Cat6 patch panel', type: 'Patch panel', status: 'ok',
+            look: 'patch', face: '#1b1e23', depth: 110, ports: [L(24, 1, 6, 0.1, 0.92)],
+            rear: ['Room 101', 'Room 102', 'Room 103', 'Room 104', 'Room 105', 'Room 106', 'Lobby desk', 'Lobby kiosk',
+                'Office 1', 'Office 2', 'Office 3', 'Office 4', 'Housekeeping', 'Kitchen', 'Bar', 'Gym',
+                'Pool house', 'Spare', 'Spare', 'Spare', 'Conference A', 'Conference B', 'Spare', 'Spare']},
+        {id: 'sw01', rack: 'mdf', u: 23, h: 1, name: 'Core Switch SW01', model: 'Corvane CX-48P', type: 'Switch', brand: 'CORVANE',
+            sub: 'CX-48P  PoE+', status: 'ok', look: 'switch', face: '#d7dbe0', depth: 400,
+            ports: [L(48, 2, 12, 0.24, 0.86), L(4, 2, 2, 0.885, 0.965, 'sfp')], poe: 370},
+        {id: 'cm1', rack: 'mdf', u: 22, h: 1, name: 'Brush Panel', model: '1U brush cable manager', type: 'Cable manager', status: 'ok',
+            look: 'brush', face: '#16191e', depth: 60, ports: []},
+        {id: 'sw02', rack: 'mdf', u: 21, h: 1, name: 'Office Switch SW02', model: 'Halyard 2520-24', type: 'Switch', brand: 'HALYARD',
+            sub: '2520-24', status: 'ok', look: 'switch', face: '#c3c9d0', depth: 320, ports: [L(24, 2, 12, 0.34, 0.84), L(2, 1, 2, 0.88, 0.96, 'sfp')]},
+        {id: 'gw', rack: 'mdf', u: 20, h: 1, name: 'Guest Wi-Fi Gateway', model: 'Lanterra GX-8 gateway', type: 'Gateway', brand: 'LANTERRA',
+            sub: 'GUEST GATEWAY', status: 'check', look: 'appliance', face: '#2a2f37', depth: 300, ports: [L(8, 1, 4, 0.52, 0.9)],
+            names: {1: 'WAN', 5: 'LAN'}},
+        {id: 'bond', rack: 'mdf', u: 19, h: 1, name: 'WAN Bonding Appliance', model: 'Tidewire Bond 8', type: 'Router', brand: 'TIDEWIRE',
+            sub: 'BOND 8', status: 'check', look: 'appliance', face: '#363c46', depth: 300, ports: [L(8, 1, 4, 0.52, 0.9)],
+            names: {1: 'WAN 1', 2: 'WAN 2', 5: 'LAN 1', 6: 'LAN 2', 7: 'LAN 3'}},
+        {id: 'isp', rack: 'mdf', u: 18, h: 1, name: 'ISP Router', model: 'Fibreline FR-5 (provider-owned)', type: 'Router', brand: 'FIBRELINE',
+            sub: 'FR-5', status: 'ok', look: 'light', face: '#eceef1', depth: 260, ports: [L(1, 1, 1, 0.56, 0.6, 'sfp'), L(4, 1, 4, 0.66, 0.9)],
+            names: {1: 'WAN (fiber)', 2: 'LAN 1', 3: 'LAN 2', 4: 'LAN 3', 5: 'LAN 4'}},
+        {id: 'shelfA', rack: 'mdf', u: 16, h: 2, name: 'Shelf A', model: '2U cantilever shelf', type: 'Shelf', status: 'ok',
+            look: 'shelf', face: '#262b33', depth: 400, ports: []},
+        {id: 'sw03', rack: 'mdf', on: 'shelfA', x: [-222, -122], hmm: 27, name: '5-Port Switch SW03', model: 'Pebble 5G', type: 'Switch',
+            status: 'ok', look: 'box', face: '#3a4351', depth: 100, ports: [L(5, 1, 5, 0.1, 0.9)], short: 'PEBBLE'},
+        {id: 'bor', rack: 'mdf', on: 'shelfA', x: [-104, 30], hmm: 31, name: 'Back-Office Router', model: 'Pebble R5 (5-port)', type: 'Router',
+            status: 'ok', look: 'box', face: '#e2e5e8', depth: 120, ports: [L(5, 1, 5, 0.12, 0.9)], short: 'PEBBLE R5', names: {1: 'WAN'}},
+        {id: 'fw', rack: 'mdf', on: 'shelfA', x: [52, 222], hmm: 38, name: 'PMS Firewall', model: 'Bastion 60 (desktop)', type: 'Firewall',
+            status: 'ok', look: 'box', face: '#9b2c31', depth: 180, ports: [L(2, 1, 2, 0.08, 0.28), L(6, 1, 6, 0.36, 0.94)], short: 'BASTION 60',
+            names: {1: 'WAN 1', 2: 'WAN 2', 3: 'LAN 1', 4: 'LAN 2'}},
+        {id: 'shelfB', rack: 'mdf', u: 14, h: 2, name: 'Shelf B', model: '2U cantilever shelf', type: 'Shelf', status: 'ok',
+            look: 'shelf', face: '#262b33', depth: 400, ports: []},
+        {id: 'kvm1', rack: 'mdf', on: 'shelfB', x: [-222, -152], hmm: 24, name: 'Remote KVM 1', model: 'Keyhole KVM-1', type: 'KVM',
+            status: 'ok', look: 'box', face: '#2b3039', depth: 90, ports: [L(1, 1, 1, 0.3, 0.62)], short: 'KVM'},
+        {id: 'kvm2', rack: 'mdf', on: 'shelfB', x: [-138, -68], hmm: 24, name: 'Remote KVM 2', model: 'Keyhole KVM-1', type: 'KVM',
+            status: 'ok', look: 'box', face: '#2b3039', depth: 90, ports: [L(1, 1, 1, 0.3, 0.62)], short: 'KVM'},
+        {id: 'bkr', rack: 'mdf', on: 'shelfB', x: [-36, 112], hmm: 29, name: 'Backup Router', model: 'Pebble ER-5', type: 'Router',
+            status: 'flag', look: 'box', face: '#1f2227', depth: 140, ports: [L(5, 1, 5, 0.1, 0.9)], short: 'ER-5',
+            names: {1: 'WAN (LTE)', 2: 'LAN 1'},
+            note: 'Port 5 bridges back into SW02 while SW02 also uplinks through the firewall — a loop. Unplug or confirm.'},
+        {id: 'dvr', rack: 'mdf', u: 12, h: 2, name: 'DVR 1', model: 'Watchpost 16-ch recorder', type: 'Recorder', brand: 'WATCHPOST',
+            sub: '16 CH', status: 'ok', look: 'dvr', face: '#23272e', depth: 420, ports: [L(2, 1, 2, 0.82, 0.92)], names: {1: 'LAN', 2: 'Cameras'}},
+        {id: 'pbx', rack: 'mdf', u: 11, h: 1, name: 'Phone System (PBX)', model: 'Callbay 8 IP-PBX', type: 'PBX', brand: 'CALLBAY',
+            sub: 'IP-PBX', status: 'ok', look: 'appliance', face: '#3b4049', depth: 280, ports: [L(8, 1, 8, 0.5, 0.9)], names: {1: 'LAN'}},
+        {id: 'pdu', rack: 'mdf', u: 3, h: 1, name: 'PDU', model: '8-outlet rack PDU', type: 'Power', status: 'ok',
+            look: 'pdu', face: '#14171b', depth: 200, ports: []},
+        {id: 'ups', rack: 'mdf', u: 1, h: 2, name: 'UPS', model: 'Steadyline 1500 VA', type: 'Power', brand: 'STEADYLINE',
+            status: 'ok', look: 'ups', face: '#1a1d22', depth: 480, ports: [L(1, 1, 1, 0.86, 0.9)], names: {1: 'Network card'}},
+
+        {id: 'ppb', rack: 'desk', u: 6, h: 1, name: 'Patch Panel B', model: '12-port Cat6 patch panel', type: 'Patch panel', status: 'ok',
+            look: 'patch', face: '#1b1e23', depth: 110, ports: [L(12, 1, 6, 0.22, 0.8)],
+            rear: ['Desk 1', 'Desk 2', 'Desk 3', 'Back office', 'Concierge', 'Luggage room', 'Lobby AP', 'Lobby TV', 'Spare', 'Spare', 'Spare', 'Spare']},
+        {id: 'cm2', rack: 'desk', u: 5, h: 1, name: 'Brush Panel', model: '1U brush cable manager', type: 'Cable manager', status: 'ok',
+            look: 'brush', face: '#16191e', depth: 60, ports: []},
+        {id: 'sw04', rack: 'desk', u: 4, h: 1, name: 'Front Desk Switch SW04', model: 'Corvane CX-8P', type: 'Switch', brand: 'CORVANE',
+            sub: 'CX-8P  PoE+', status: 'ok', look: 'switch', face: '#d7dbe0', depth: 250, ports: [L(8, 1, 8, 0.42, 0.84), L(2, 1, 2, 0.88, 0.96, 'sfp')], poe: 124},
+        {id: 'shelfC', rack: 'desk', u: 1, h: 2, name: 'Shelf C', model: '2U cantilever shelf', type: 'Shelf', status: 'ok',
+            look: 'shelf', face: '#262b33', depth: 360, ports: []},
+        {id: 'hub', rack: 'desk', on: 'shelfC', x: [-210, -60], hmm: 32, name: 'Card Terminal Hub', model: 'Tallypay Base 2', type: 'Payments',
+            status: 'check', look: 'box', face: '#e8eaed', depth: 140, ports: [L(2, 1, 2, 0.2, 0.5)], short: 'TALLYPAY'},
+        {id: 'enc', rack: 'desk', on: 'shelfC', x: [-30, 140], hmm: 40, name: 'Key Card Encoder', model: 'Doorline E1', type: 'Access control',
+            status: 'ok', look: 'box', face: '#2d3440', depth: 160, ports: [L(1, 1, 1, 0.12, 0.24)], short: 'DOORLINE'},
+
+        {id: 'pc', rack: null, u: 0, h: 1, name: 'GM Office PC', model: 'No model yet', type: 'Endpoint', status: 'check',
+            look: 'appliance', face: '#30363f', depth: 300, ports: [L(1, 1, 1, 0.84, 0.88)], brand: 'MINI PC', sub: 'GM OFFICE', names: {1: 'NIC'}},
+        {id: 'ont', rack: null, u: 0, h: 1, name: 'Fiber ONT', model: 'No model yet', type: 'Provider', status: 'check', internet: true,
+            look: 'light', face: '#f1f2f4', depth: 200, ports: [L(1, 1, 1, 0.6, 0.64, 'sfp'), L(1, 1, 1, 0.72, 0.76)], brand: 'ONT', sub: 'GPON',
+            names: {1: 'LAN', 2: 'PON'}},
+        {id: 'pool', rack: null, u: 0, h: 1, name: 'Pool Controller', model: 'No model yet', type: 'Endpoint', status: 'check',
+            look: 'appliance', face: '#2f4a5a', depth: 220, ports: [L(1, 1, 1, 0.84, 0.88)], brand: 'POOL', sub: 'CONTROL', names: {1: 'LAN'}}
+    ];
+    const byId = Object.fromEntries(devices.map((d) => [d.id, d]));
+
+    const links = [];
+    const link = (a, pa, b, pb, o = {}) => links.push({id: `${a}.${pa}-${b}.${pb}`, a: {d: a, p: pa}, b: {d: b, p: pb}, ...o});
+    const ext = (a, pa, label, o = {}) => links.push({id: `${a}.${pa}-x`, a: {d: a, p: pa}, b: {label, sub: o.sub}, ...o});
+
+    const apPoe = [7.2, 6.8, 7.9, 6.1, 8.4, 7.0, 6.6, 7.7, 6.9, 7.3];
+    apPoe.forEach((w, i) => ext('sw01', i + 1, 'Hallway access points', {poe: w, sub: `AP ${String(i + 1).padStart(2, '0')}`}));
+    link('sw01', 11, 'pc', 1, {sub: 'GM Office'});
+    link('sw01', 12, 'dvr', 1);
+    link('sw01', 13, 'pbx', 1);
+    link('sw01', 14, 'kvm1', 1);
+    link('sw01', 15, 'kvm2', 1);
+    link('sw01', 16, 'sw03', 1);
+    for (let i = 0; i < 8; i++) link('sw01', 17 + i, 'ppa', 1 + i, {kind: 'patch', poe: i < 6 ? 0 : 3.1});
+    ['Lobby', 'Entrance', 'Car park', 'Pool deck', 'Kitchen door', 'Back stairs'].forEach((c, i) =>
+        ext('sw01', 25 + i, `IP camera — ${c}`, {poe: 4.6 + (i % 3) * 0.7}));
+    ['Room phones, floor 1', 'Room phones, floor 2'].forEach((c, i) => ext('sw01', 31 + i, c, {sub: 'Trunk to floor switch'}));
+    link('sw01', 40, 'ups', 1, {kind: 'mgmt'});
+    link('sw01', 43, 'sw02', 23, {flag: true, note: 'SW02 already reaches the core through the firewall — this second path loops.'});
+    link('sw01', 45, 'bond', 5, {kind: 'uplink'});
+    link('sw01', 46, 'gw', 5);
+    link('sw01', 49, 'sw04', 9, {kind: 'fiber', sub: 'Fiber trunk'});
+    for (let i = 0; i < 8; i++) link('sw02', 1 + i, 'ppa', 9 + i, {kind: 'patch'});
+    for (let i = 0; i < 4; i++) ext('sw02', 9 + i, 'Back-office desks', {sub: `Desk ${i + 1}`});
+    link('sw02', 13, 'pool', 1);
+    ext('sw02', 14, 'Housekeeping printer');
+    link('sw02', 24, 'fw', 3, {kind: 'uplink'});
+    link('fw', 1, 'bond', 6, {kind: 'wan'});
+    link('gw', 1, 'bond', 7, {kind: 'wan'});
+    link('bond', 1, 'isp', 2, {kind: 'wan'});
+    link('bond', 2, 'bkr', 2, {kind: 'wan'});
+    link('isp', 1, 'ont', 1, {kind: 'fiber', sub: 'Provider hand-off'});
+    ext('bkr', 1, 'LTE modem (ceiling)', {kind: 'wan'});
+    link('bkr', 5, 'sw02', 22, {flag: true, note: 'Backup router LAN bridged into SW02 — loops with the firewall uplink.'});
+    link('sw03', 2, 'bor', 1);
+    ext('sw03', 3, 'Back-office NAS');
+    ext('bor', 2, 'Back-office printer');
+    ext('dvr', 2, 'Camera network (16 cameras)', {sub: 'Own PoE switch in the ceiling'});
+    for (let i = 0; i < 4; i++) ext('pbx', 2 + i, 'Front desk phones', {sub: `Extension ${201 + i}`});
+    for (let i = 0; i < 6; i++) link('sw04', 1 + i, 'ppb', 1 + i, {kind: 'patch', poe: [0, 0, 0, 0, 0, 6.2][i]});
+    link('sw04', 7, 'enc', 1);
+    link('sw04', 8, 'hub', 1);
+    ext('hub', 2, 'Card terminals (3)', {sub: 'Desk 1–3'});
+
+    const portLink = new Map();
+    for (const l of links) {
+        portLink.set(`${l.a.d}:${l.a.p}`, l);
+        if (l.b.d) portLink.set(`${l.b.d}:${l.b.p}`, l);
+    }
+    const KIND_COLOR = {data: '#2f6fd6', patch: '#3b82f6', uplink: '#8b95a5', wan: '#f2c230', fiber: '#f08a1c', mgmt: '#22b35e'};
+    const portName = (d, p) => d.names?.[p] ?? `Port ${p}`;
+    const endLabel = (e) => e.d ? `${byId[e.d].name} · ${portName(byId[e.d], e.p)}` : e.label;
+    const otherEnd = (l, id, p) => (l.a.d === id && l.a.p === p) ? l.b : l.a;
+    const touches = (l, id) => l.a.d === id || l.b.d === id;
+
+    // ---- network: shortest path of every device to the internet hand-off (flagged links ignored) ------
+    const net = (() => {
+        const adj = new Map(devices.map((d) => [d.id, []]));
+        for (const l of links) {
+            if (!l.b.d || l.flag) continue;
+            adj.get(l.a.d).push({to: l.b.d, l});
+            adj.get(l.b.d).push({to: l.a.d, l});
+        }
+        const dist = new Map(), parent = new Map(), queue = [];
+        for (const d of devices) if (d.internet) { dist.set(d.id, 0); queue.push(d.id); }
+        while (queue.length) {
+            const id = queue.shift();
+            for (const e of adj.get(id)) {
+                if (dist.has(e.to)) continue;
+                dist.set(e.to, dist.get(id) + 1);
+                parent.set(e.to, {id, l: e.l});
+                queue.push(e.to);
+            }
+        }
+        return {dist, parent};
+    })();
+    const pathOf = (id) => {
+        if (!net.dist.has(id)) return null;
+        const hops = [{id, l: null}];
+        let cur = id;
+        while (net.parent.has(cur)) { const p = net.parent.get(cur); hops.push({id: p.id, l: p.l}); cur = p.id; }
+        return hops;
+    };
+    const downstream = (id) => devices.filter((d) => d.id !== id && (pathOf(d.id) ?? []).some((h) => h.id === id)).length;
+
+    // ---- state -----------------------------------------------------------------------------------------
+    const state = {
+        rack: rackById[qs.get('rack')] ? qs.get('rack') : 'mdf',
+        sel: null, xray: qs.get('xray') === '1', hover: {}, trace: {links: new Set(), devs: new Set()},
+        theme: qs.get('theme') === 'dark' ? 'dark' : 'light'
+    };
+    const view = {yaw: 30, pitch: 13, distance: 3000, tx: 0, ty: 300, tz: 600};
+    let fly = null, userMoved = false, cables = [], cablesDirty = true;
+
+    // ---- geometry --------------------------------------------------------------------------------------
+    const dims = (r) => {
+        const z0 = r.base + 34, top = z0 + r.units * RU + 10;
+        return {W: r.width, D: r.depth, base: r.base, z0, top, H: top + 64};
+    };
+    const animOff = (d) => d.anim ? -620 * (1 - ease(clamp((performance.now() - d.anim) / 750, 0, 1))) : 0;
+    const geo = (d) => {
+        const m = dims(rackById[d.rack]);
+        if (d.on) {
+            const s = byId[d.on], z = m.z0 + (s.u - 1) * RU + 6;
+            return {x0: d.x[0], x1: d.x[1], y0: 50, y1: 50 + d.depth, z0: z, z1: z + d.hmm};
+        }
+        if (d.look === 'shelf') {
+            const z = m.z0 + (d.u - 1) * RU;
+            return {x0: -241.3, x1: 241.3, y0: 38, y1: 38 + d.depth, z0: z, z1: z + 6};
+        }
+        const z0 = m.z0 + (d.u - 1) * RU + 0.6, dy = animOff(d);
+        return {x0: -241.3, x1: 241.3, y0: 38 + dy, y1: 38 + d.depth + dy, z0, z1: z0 + d.h * RU - 1.2};
+    };
+    const portsOf = (d) => {
+        const g = geo(d), W = g.x1 - g.x0, Hh = g.z1 - g.z0, zc = (g.z0 + g.z1) / 2;
+        const out = [];
+        let n = 1;
+        for (const s of d.ports) {
+            const cols = Math.ceil(s.n / s.rows), gc = Math.max(1, Math.round(s.group / s.rows));
+            const ng = Math.ceil(cols / gc), pitch = (s.to - s.from) * W / (cols + (ng - 1) * 0.6);
+            const pw = Math.min(s.kind === 'sfp' ? 13.5 : 12.5, pitch * 0.84);
+            const ph = s.kind === 'sfp' ? Math.min(9, Hh * 0.3) : Math.min(10.5, Hh * 0.3);
+            const gap = Math.min(ph + 3, Hh * 0.4);
+            for (let i = 0; i < s.n; i++) {
+                const col = s.rows > 1 ? Math.floor(i / s.rows) : i, row = s.rows > 1 ? i % s.rows : 0;
+                const x = g.x0 + s.from * W + (col + Math.floor(col / gc) * 0.6 + 0.5) * pitch;
+                const z = s.rows > 1 ? zc + (row === 0 ? gap / 2 : -gap / 2) - 1 : zc - 1 - (d.look === 'patch' ? 3 : 0);
+                out.push({n: n++, x, z, w: pw, h: ph, kind: s.kind, y: g.y0});
+            }
+        }
+        return out;
+    };
+    const portPos = (d, n) => portsOf(d)[n - 1];
+    const inRack = (r) => devices.filter((d) => d.rack === r);
+    const topU = (d) => d.on ? byId[d.on].u + byId[d.on].h - 1 : d.u + d.h - 1;
+
+    /** Centripetal Catmull-Rom through the control points (no loops or cusps when spacing is uneven). */
+    const spline = (ctrl) => {
+        const pts = [ctrl[0]];
+        const ext = (a, b) => [0, 1, 2].map((k) => 2 * a[k] - b[k]);
+        const dist = (a, b) => Math.max(1e-3, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])));
+        const mix = (a, b, ta, tb, t) => a.map((v, k) => (v * (tb - t) + b[k] * (t - ta)) / (tb - ta));
+        for (let i = 0; i < ctrl.length - 1; i++) {
+            const p1 = ctrl[i], p2 = ctrl[i + 1];
+            const p0 = i > 0 ? ctrl[i - 1] : ext(p1, p2), p3 = i + 2 < ctrl.length ? ctrl[i + 2] : ext(p2, p1);
+            const t0 = 0, t1 = t0 + dist(p0, p1), t2 = t1 + dist(p1, p2), t3 = t2 + dist(p2, p3);
+            const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]);
+            const n = Math.max(2, Math.ceil(len / 14));
+            for (let s = 1; s <= n; s++) {
+                const t = t1 + (t2 - t1) * s / n;
+                const a1 = mix(p0, p1, t0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
+                const b1 = mix(a1, a2, t0, t2, t), b2 = mix(a2, a3, t1, t3, t);
+                pts.push(mix(b1, b2, t1, t2, t));
+            }
+        }
+        return pts;
+    };
+    const routeInternal = (a, b, h, h2) => {
+        const A = [a.x, a.y, a.z], B = [b.x, b.y, b.z], bootA = [a.x, a.y - 26, a.z], bootB = [b.x, b.y - 26, b.z];
+        const dz = Math.abs(a.z - b.z), dx = Math.abs(a.x - b.x), fy = -40 - h * 26;
+        if (dz < 2.3 * RU) {
+            // neighbouring units: a short U-shaped sag in front of both devices
+            const low = Math.min(a.z, b.z) - 22 - dx * 0.05 - h * 14;
+            return [A, bootA, [lerp(a.x, b.x, 0.2), fy + 6, lerp(a.z, low, 0.75)], [lerp(a.x, b.x, 0.5), fy, low],
+                [lerp(a.x, b.x, 0.8), fy + 6, lerp(b.z, low, 0.75)], bootB, B];
+        }
+        const side = ((a.x + b.x) / 2 + (h2 - 0.5) * 140) < 0 ? -1 : 1, sx = side * (247 + h * 15);
+        const [lo, hi] = a.z < b.z ? [a, b] : [b, a];
+        // down from the upper port to the side channel, along it, then over to the lower port
+        return [[hi.x, hi.y, hi.z], [hi.x, hi.y - 26, hi.z], [lerp(hi.x, sx, 0.6), fy, hi.z - 16],
+            [sx, fy, hi.z - 40], [sx, fy, lo.z + 10], [lerp(lo.x, sx, 0.6), fy, lo.z - 18 - h2 * 10],
+            [lo.x, lo.y - 26, lo.z], [lo.x, lo.y, lo.z]];
+    };
+    const routeExit = (a, h, h2, m) => {
+        const side = a.x < (h2 - 0.5) * 220 ? -1 : 1, sx = side * (247 + h * 15), fy = -38 - h * 26;
+        const pts = [[a.x, a.y, a.z], [a.x, a.y - 24, a.z], [lerp(a.x, sx, 0.6), fy, a.z - 10 - h * 8]];
+        if (m.top - a.z > 90) pts.push([sx, fy, a.z + 20], [sx, fy, m.top - 30]);
+        // under the top beam, back into the roof space above the highest unit
+        pts.push([sx * 0.98, -18, m.top - 3], [sx * 0.96, 30, m.top], [sx * 0.93, 130, m.top + 32]);
+        return pts;
+    };
+    /** Plug length in front of the jack: a clear body (PLUG_BODY) and a boot in the cable colour. */
+    const PLUG = 30, PLUG_BODY = 14;
+    const buildCables = () => {
+        const r = rackById[state.rack], m = dims(r);
+        cables = [];
+        for (const l of links) {
+            const A = byId[l.a.d], B = l.b.d ? byId[l.b.d] : null;
+            const inA = A.rack === r.id, inB = !!B && B.rack === r.id;
+            if (!inA && !inB) continue;
+            const pa = inA ? portPos(A, l.a.p) : null, pb = inB ? portPos(B, l.b.p) : null;
+            if ((inA && !pa) || (inB && !pb)) continue;
+            const h = hash(l.id), h2 = hash(l.id + '#');
+            // the cable leaves from the back of the plug (body + boot = PLUG mm in front of the jack)
+            const out = (q) => q && {...q, y: q.y - PLUG};
+            const qa = out(pa), qb = out(pb);
+            let ctrl = qa && qb ? routeInternal(qa, qb, h, h2) : routeExit(qa || qb, h, h2, m);
+            const start = qa || qb;
+            if (ctrl[0][0] !== start.x || ctrl[0][2] !== start.z) ctrl = ctrl.reverse();
+            const pts = spline(ctrl);
+            const cum = [0];
+            for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(...[0, 1, 2].map((k) => pts[i][k] - pts[i - 1][k])));
+            // dots flow away from the internet: start at the end nearer to it
+            const da = net.dist.get(l.a.d) ?? 99, db = l.b.d ? (net.dist.get(l.b.d) ?? 99) : 100;
+            const startIsA = da <= db, firstIsA = !!pa;
+            cables.push({l, pts, cum, len: cum[cum.length - 1], dir: startIsA === firstIsA ? 1 : -1,
+                plugs: [pa, pb].filter(Boolean),
+                color: KIND_COLOR[l.kind || 'data'], speed: 120 + h * 110, w: l.kind === 'fiber' ? 3.6 : 5.4});
+        }
+        cablesDirty = false;
+    };
+
+    // ---- canvas + projection ---------------------------------------------------------------------------
+    const stage = document.getElementById('stage'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    const tip = document.getElementById('tip');
+    let cw = 1, ch = 1, dpr = 1, fr = null, eyeW = [0, 0, 0], hits = {devs: [], cables: []};
+    const P = (x, y, z) => HG.project(fr, x, y, z - view.tz);
+    const NEAR = 30;
+    /** Projects a polygon, clipped at the near plane (Sutherland–Hodgman on view depth); null when nothing is left. */
+    const projAll = (pts) => {
+        const s = pts.map((p) => P(p[0], p[1], p[2]));
+        if (s.every((q) => q.depth >= NEAR)) return s;
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+            const j = (i + 1) % pts.length, a = s[i], b = s[j];
+            if (a.depth >= NEAR) out.push(a);
+            if ((a.depth >= NEAR) !== (b.depth >= NEAR)) {
+                const t = (NEAR - a.depth) / (b.depth - a.depth);
+                out.push(P(lerp(pts[i][0], pts[j][0], t), lerp(pts[i][1], pts[j][1], t), lerp(pts[i][2], pts[j][2], t)));
+            }
+        }
+        return out.length >= 3 ? out : null;
+    };
+    const path = (s) => { ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); for (let i = 1; i < s.length; i++) ctx.lineTo(s[i].x, s[i].y); ctx.closePath(); };
+    const quad = (x0, z0, x1, z1, y) => projAll([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]);
+    const fillQuad = (x0, z0, x1, z1, y, fill, stroke) => {
+        const s = quad(x0, z0, x1, z1, y);
+        if (!s) return null;
+        path(s);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+        return s;
+    };
+    const FACE = {front: 1, top: 1.16, bottom: 0.55, left: 0.74, right: 0.68, back: 0.6};
+    const boxFaces = (b) => {
+        const e = eyeW, f = [];
+        const {x0, x1, y0, y1, z0, z1} = b;
+        if (e[1] < y0) f.push({t: 'front', p: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]});
+        if (e[1] > y1) f.push({t: 'back', p: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]});
+        if (e[0] < x0) f.push({t: 'left', p: [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]]});
+        if (e[0] > x1) f.push({t: 'right', p: [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]});
+        if (e[2] > z1) f.push({t: 'top', p: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]});
+        if (e[2] < z0) f.push({t: 'bottom', p: [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]});
+        return f;
+    };
+    /** Draws a box; returns its projected faces (for hit tests). */
+    const drawBox = (b, col, o = {}) => {
+        const out = [];
+        for (const f of boxFaces(b)) {
+            if (o.only && !o.only.includes(f.t)) continue;
+            const s = projAll(f.p);
+            if (!s) continue;
+            path(s);
+            if (state.xray) {
+                ctx.fillStyle = o.xfill ?? 'rgba(80,150,255,0.05)';
+                ctx.fill();
+                ctx.strokeStyle = o.xstroke ?? 'rgba(120,180,255,0.4)';
+                ctx.lineWidth = o.xwidth ?? 1;
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = shade(col, (o.inner ? 0.8 : 1) * FACE[f.t]);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+                ctx.lineWidth = 0.6;
+                ctx.stroke();
+            }
+            out.push({t: f.t, s});
+        }
+        return out;
+    };
+    /** Text printed on a plane of constant y (a front face), in mm. */
+    const faceText = (str, x, y, z, size, color, o = {}) => {
+        const O = P(x, y, z), A = P(x + 1, y, z), C = P(x, y, z + 1);
+        if (O.depth < 20 || Math.hypot(A.x - O.x, A.y - O.y) * size < 3) return;
+        ctx.setTransform(dpr * (A.x - O.x), dpr * (A.y - O.y), -dpr * (C.x - O.x), -dpr * (C.y - O.y), dpr * O.x, dpr * O.y);
+        ctx.font = `${o.weight ?? 700} ${size}px system-ui, sans-serif`;
+        ctx.textAlign = o.align ?? 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = color;
+        if (o.spacing) ctx.letterSpacing = `${o.spacing}px`;
+        ctx.fillText(str, 0, 0);
+        if (o.spacing) ctx.letterSpacing = '0px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const scene = () => state.xray
+        ? {top: '#0e2550', bottom: '#061129', grid: [90, 150, 255], gridA: 0.22}
+        : state.theme === 'dark'
+            ? {top: '#161d29', bottom: '#0a0e15', grid: [140, 170, 210], gridA: 0.14}
+            : {top: '#eef2f7', bottom: '#d3dce8', grid: [90, 110, 140], gridA: 0.28};
+
+    const drawFloor = (m) => {
+        const sc = scene(), step = 250, ext = 2500;
+        const buckets = [[], [], [], []];
+        const seg = (a, b) => {
+            const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - m.D / 2;
+            const fade = 1 - Math.hypot(mx, my) / (ext * 1.05);
+            if (fade <= 0) return;
+            const pa = P(a[0], a[1], 0), pb = P(b[0], b[1], 0);
+            if (pa.depth < 30 || pb.depth < 30) return;
+            buckets[Math.min(3, Math.floor(fade * 4))].push(pa, pb);
+        };
+        for (let v = -ext; v <= ext; v += step) {
+            for (let u = -ext; u < ext; u += step) {
+                seg([v, u + m.D / 2], [v, u + step + m.D / 2]);
+                seg([u, v + m.D / 2], [u + step, v + m.D / 2]);
+            }
+        }
+        ctx.lineWidth = 1;
+        buckets.forEach((b, i) => {
+            if (!b.length) return;
+            ctx.strokeStyle = `rgba(${sc.grid.join(',')},${sc.gridA * (i + 1) / 4})`;
+            ctx.beginPath();
+            for (let k = 0; k < b.length; k += 2) { ctx.moveTo(b[k].x, b[k].y); ctx.lineTo(b[k + 1].x, b[k + 1].y); }
+            ctx.stroke();
+        });
+        // soft shadow under the cabinet
+        const s = projAll([[-m.W / 2 - 40, -40, 0], [m.W / 2 + 40, -40, 0], [m.W / 2 + 40, m.D + 40, 0], [-m.W / 2 - 40, m.D + 40, 0]]);
+        if (s) {
+            ctx.save();
+            ctx.filter = 'blur(14px)';
+            path(s);
+            ctx.fillStyle = state.xray ? 'rgba(60,130,255,0.18)' : 'rgba(10,20,40,0.28)';
+            ctx.fill();
+            ctx.restore();
+        }
+    };
+
+    // ---- cabinet ---------------------------------------------------------------------------------------
+    const CAB = '#1b2433', INNER = '#0f141c', RAIL = '#485160';
+    const cabinetParts = (m) => {
+        const {W, D, base, z0, top, H} = m, t = 14;
+        return {
+            plinth: {x0: -W / 2 + 24, x1: W / 2 - 24, y0: 24, y1: D - 24, z0: 0, z1: base},
+            floor: {x0: -W / 2, x1: W / 2, y0: 0, y1: D, z0: base, z1: base + 14},
+            back: {x0: -W / 2, x1: W / 2, y0: D - t, y1: D, z0: base, z1: H},
+            left: {x0: -W / 2, x1: -W / 2 + t, y0: 0, y1: D, z0: base, z1: H},
+            right: {x0: W / 2 - t, x1: W / 2, y0: 0, y1: D, z0: base, z1: H},
+            roof: {x0: -W / 2, x1: W / 2, y0: 0, y1: D, z0: H - t, z1: H},
+            stileL: {x0: -W / 2, x1: -W / 2 + 34, y0: -4, y1: 28, z0: base, z1: H},
+            stileR: {x0: W / 2 - 34, x1: W / 2, y0: -4, y1: 28, z0: base, z1: H},
+            beamT: {x0: -W / 2 + 34, x1: W / 2 - 34, y0: -4, y1: 28, z0: top + 4, z1: H},
+            beamB: {x0: -W / 2 + 34, x1: W / 2 - 34, y0: -4, y1: 28, z0: base, z1: z0 - 6},
+            rails: [-1, 1].map((sg) => ({x0: sg < 0 ? -262 : 225, x1: sg < 0 ? -225 : 262, y0: 40, y1: 48, z0: z0 - 6, z1: top + 2})),
+            rear: [-1, 1].map((sg) => ({x0: sg < 0 ? -262 : 225, x1: sg < 0 ? -225 : 262, y0: D - 130, y1: D - 122, z0: z0 - 6, z1: top + 2}))
+        };
+    };
+    const cabinetEarly = (m, c) => {
+        const xo = {xfill: 'rgba(60,120,255,0.035)', xstroke: 'rgba(110,170,255,0.28)'};
+        drawBox(c.plinth, '#0b0e13', xo);
+        drawBox(c.back, INNER, {...xo, inner: true});
+        if (eyeW[0] > c.left.x1) drawBox(c.left, INNER, {...xo, inner: true});
+        if (eyeW[0] < c.right.x0) drawBox(c.right, INNER, {...xo, inner: true});
+        if (eyeW[2] < c.roof.z0) drawBox(c.roof, INNER, {...xo, inner: true});
+        drawBox(c.floor, INNER, xo);
+        for (const r of c.rear) drawBox(r, '#2a313c', xo);
+        for (const r of c.rails) drawBox(r, RAIL, {...xo, xstroke: 'rgba(120,180,255,0.35)'});
+        // rail holes + unit numbers on the left rail
+        const used = new Set();
+        for (const d of inRack(state.rack)) if (!d.on) for (let u = d.u; u < d.u + d.h; u++) used.add(u);
+        const k = P(0, 40, m.z0).k;
+        if (k * 9 < 1.4) return;
+        for (let u = 1; u <= rackById[state.rack].units; u++) {
+            const zb = m.z0 + (u - 1) * RU;
+            if (!used.has(u)) {
+                for (const sg of [-1, 1]) for (const off of [6.35, 22.2, 38.1]) {
+                    fillQuad(sg * 232.5 - 4.5, zb + off - 4.5, sg * 232.5 + 4.5, zb + off + 4.5, 39.5,
+                        state.xray ? null : '#0c0f14', state.xray ? 'rgba(130,190,255,0.35)' : null);
+                }
+            }
+            faceText(String(u), -252, 39.5, zb + RU / 2, 8, state.xray ? 'rgba(150,200,255,0.75)' : 'rgba(225,232,242,0.75)',
+                {align: 'center', weight: 600});
+        }
+    };
+    const cabinetLate = (m, c) => {
+        const xo = {xfill: 'rgba(60,120,255,0.03)', xstroke: 'rgba(110,170,255,0.45)'};
+        if (eyeW[0] < c.left.x0) drawBox(c.left, CAB, xo);
+        if (eyeW[0] > c.right.x1) drawBox(c.right, CAB, xo);
+        if (eyeW[2] > c.roof.z1) drawBox(c.roof, CAB, xo);
+        for (const k of ['beamB', 'beamT', 'stileL', 'stileR']) drawBox(c[k], CAB, xo);
+        if (!state.xray) {
+            // a hint of a logo plate on the bottom beam
+            fillQuad(-40, m.base + 8, 40, m.base + 20, -4.5, '#2b3547');
+        }
+    };
+
+    // ---- devices ---------------------------------------------------------------------------------------
+    const XRAY = {fill: 'rgba(80,150,255,0.07)', stroke: 'rgba(130,190,255,0.55)', hot: 'rgba(170,215,255,0.95)'};
+    const drawPorts = (d, g, xr) => {
+        const ports = portsOf(d), k = P(g.x0, g.y0, g.z0).k, small = k * 10 < 2.2;
+        const out = [];
+        for (const p of ports) {
+            const used = portLink.has(`${d.id}:${p.n}`);
+            const l = portLink.get(`${d.id}:${p.n}`);
+            const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.h / 2, z1 = p.z + p.h / 2, y = g.y0 - 0.3;
+            let s;
+            if (xr) {
+                s = quad(x0, z0, x1, z1, y);
+                if (!s) continue;
+                path(s);
+                ctx.fillStyle = used ? 'rgba(90,255,170,0.25)' : 'rgba(120,180,255,0.06)';
+                ctx.fill();
+                ctx.strokeStyle = used ? 'rgba(120,255,190,0.85)' : 'rgba(140,195,255,0.45)';
+                ctx.lineWidth = 0.8;
+                ctx.stroke();
+            } else {
+                s = fillQuad(x0, z0, x1, z1, y, p.kind === 'sfp' ? '#97a1ac' : (d.look === 'patch' ? '#2f343b' : '#14171b'));
+                if (!s) continue;
+                if (!small) {
+                    if (p.kind === 'sfp') fillQuad(x0 + 1.6, z0 + 1.6, x1 - 1.6, z1 - 1.6, y - 0.1, '#1a1d21');
+                    else fillQuad(x0 + 1.2, z0 + 1.2, x1 - 1.2, z1 - 2.6, y - 0.1, '#07080a');
+                    if (used && p.kind !== 'sfp') {
+                        fillQuad(x0 + 0.8, z1 - 2.3, x0 + 3, z1 - 0.6, y - 0.2, d.look === 'patch' ? '#7d8794' : '#34d36b');
+                        if (l.poe && d.poe) fillQuad(x1 - 3, z1 - 2.3, x1 - 0.8, z1 - 0.6, y - 0.2, '#f59e0b');
+                    }
+                }
+            }
+            if (d.look === 'patch' && !small) faceText(String(p.n), p.x, y - 0.2, z1 + 4.2, 4.4, xr ? 'rgba(160,205,255,0.8)' : '#d7dce3', {align: 'center', weight: 600});
+            out.push({n: p.n, s});
+        }
+        return out;
+    };
+    const drawDetails = (d, g, xr) => {
+        const W = g.x1 - g.x0, zc = (g.z0 + g.z1) / 2, y = g.y0 - 0.25;
+        const light = luma(d.face) > 0.55;
+        const ink = xr ? 'rgba(170,215,255,0.9)' : light ? '#2b333f' : '#d9dee6';
+        const dimInk = xr ? 'rgba(140,190,255,0.6)' : light ? '#6b7584' : '#8f99a8';
+        const q = (x0, z0, x1, z1, fill, stroke) => xr
+            ? fillQuad(x0, z0, x1, z1, y, null, stroke ?? 'rgba(130,190,255,0.4)')
+            : fillQuad(x0, z0, x1, z1, y, fill);
+        const rackMount = !d.on && d.look !== 'shelf';
+        if (rackMount && !xr) for (const x of [g.x0 + 7, g.x1 - 7]) for (let u = 0; u < d.h; u++) {
+            const z = g.z0 + RU * u + RU / 2;
+            q(x - 2.5, z - 2.5, x + 2.5, z + 2.5, '#8a939f');
+        }
+        switch (d.look) {
+            case 'switch':
+            case 'appliance':
+            case 'light':
+                faceText(d.brand, g.x0 + 18, y, zc + 5, 7.6, ink, {spacing: 0.6, weight: 800});
+                faceText(d.sub, g.x0 + 18, y, zc - 6, 4.4, dimInk, {weight: 600, spacing: 0.3});
+                for (let i = 0; i < 3; i++) q(g.x0 + 100 + i * 7, zc - 1.6, g.x0 + 103.5 + i * 7, zc + 1.6, i === 1 ? '#f5b041' : '#34d36b', 'rgba(120,255,190,0.7)');
+                if (d.look !== 'switch') for (let i = 0; i < 12; i++) q(g.x0 + 0.27 * W + i * 6.5, zc - 9, g.x0 + 0.27 * W + i * 6.5 + 2.6, zc + 9, shade(d.face, 0.55));
+                break;
+            case 'patch':
+                faceText(d.name.replace('Patch Panel ', ''), g.x0 + 22, y, zc - 3, 10, ink, {weight: 800, align: 'center'});
+                break;
+            case 'brush':
+                q(g.x0 + 24, zc - 8, g.x1 - 24, zc + 8, '#050608');
+                if (!xr && P(0, y, zc).k * 10 > 2.5) {
+                    ctx.strokeStyle = 'rgba(70,78,90,0.9)';
+                    ctx.lineWidth = 0.7;
+                    ctx.beginPath();
+                    for (let x = g.x0 + 28; x < g.x1 - 26; x += 4) {
+                        for (const [za, zb] of [[zc + 8, zc + 0.8], [zc - 8, zc - 0.8]]) {
+                            const a = P(x, y - 0.2, za), b = P(x + 1.2, y - 0.2, zb);
+                            ctx.moveTo(a.x, a.y);
+                            ctx.lineTo(b.x, b.y);
+                        }
+                    }
+                    ctx.stroke();
+                }
+                break;
+            case 'shelf':
+                break;
+            case 'dvr':
+                faceText(d.brand, g.x0 + 18, y, zc + 14, 8, ink, {spacing: 0.8, weight: 800});
+                faceText(d.sub, g.x0 + 18, y, zc + 3, 4.8, dimInk);
+                for (let i = 0; i < 4; i++) {
+                    const x = g.x0 + 0.3 * W + i * 0.115 * W;
+                    q(x, zc - 30, x + 0.1 * W, zc + 30, '#30353d');
+                    q(x + 5, zc + 22, x + 0.1 * W - 5, zc + 25, '#596170');
+                    q(x + 0.05 * W - 1.5, zc - 26, x + 0.05 * W + 1.5, zc - 23, '#34d36b', 'rgba(120,255,190,0.7)');
+                }
+                break;
+            case 'ups':
+                faceText(d.brand, g.x0 + 18, y, zc + 26, 6.4, ink, {spacing: 0.8, weight: 800});
+                q(g.x0 + 0.12 * W, zc - 13, g.x0 + 0.3 * W, zc + 13, '#24352a', 'rgba(120,255,190,0.6)');
+                faceText('230V  LOAD 38%', g.x0 + 0.21 * W, y - 0.1, zc + 4, 4.6, xr ? 'rgba(140,255,200,0.9)' : '#8ff0a8', {align: 'center', weight: 600});
+                faceText('BATT 100%', g.x0 + 0.21 * W, y - 0.1, zc - 5, 4.6, xr ? 'rgba(140,255,200,0.9)' : '#8ff0a8', {align: 'center', weight: 600});
+                for (let i = 0; i < 3; i++) q(g.x0 + 0.34 * W + i * 14, zc - 4, g.x0 + 0.34 * W + i * 14 + 8, zc + 4, '#3a414c');
+                for (let r = 0; r < 6; r++) q(g.x0 + 0.5 * W, zc - 30 + r * 11, g.x0 + 0.8 * W, zc - 26 + r * 11, shade(d.face, 0.55));
+                break;
+            case 'pdu':
+                q(g.x0 + 24, zc - 7, g.x0 + 38, zc + 7, '#c0392b', 'rgba(255,120,120,0.7)');
+                for (let i = 0; i < 8; i++) {
+                    const x = g.x0 + 0.16 * W + i * 0.095 * W;
+                    q(x, zc - 11, x + 30, zc + 11, '#2a2f36');
+                    q(x + 9, zc - 2, x + 12, zc + 5, '#050607');
+                    q(x + 18, zc - 2, x + 21, zc + 5, '#050607');
+                }
+                break;
+            case 'box':
+                faceText(d.short, g.x0 + 5, y, g.z1 - 5.5, 4.2, dimInk, {weight: 700, spacing: 0.3});
+                q(g.x1 - 9, g.z1 - 7, g.x1 - 5.5, g.z1 - 4, '#34d36b', 'rgba(120,255,190,0.7)');
+                break;
+        }
+    };
+    const shelfLip = (g) => ({x0: g.x0, x1: g.x1, y0: g.y0 - 4, y1: g.y0, z0: g.z0, z1: g.z0 + 18});
+    const drawDevice = (d, part) => {
+        const g = geo(d), xr = state.xray;
+        const isSel = state.sel === d.id, isHover = state.hover.dev === d.id;
+        const onPath = xr && state.trace.devs.has(d.id);
+        const hit = {d, faces: [], ports: [], front: null};
+        const xo = {
+            xfill: isSel ? 'rgba(110,180,255,0.18)' : onPath ? 'rgba(90,160,255,0.12)' : XRAY.fill,
+            xstroke: isSel || isHover ? XRAY.hot : onPath ? 'rgba(150,205,255,0.85)' : XRAY.stroke,
+            xwidth: isSel ? 1.8 : 1
+        };
+        if (d.look === 'shelf') {
+            const lip = shelfLip(g);
+            hit.faces = drawBox(part === 'lip' ? lip : g, d.face, xo);
+            if (part === 'lip' && !xr && hit.faces.some((f) => f.t === 'front')) {
+                for (let i = 0; i < 16; i++) fillQuad(-150 + i * 19, g.z0 + 6, -144 + i * 19, g.z0 + 12, lip.y0 - 0.2, '#11151a');
+            }
+        } else {
+            hit.faces = drawBox(g, d.face, xo);
+            const front = hit.faces.find((f) => f.t === 'front');
+            if (front) {
+                hit.front = front.s;
+                if (!xr && luma(d.face) > 0.5) {
+                    // a soft top-light on pale faces
+                    const s = quad(g.x0, g.z1 - (g.z1 - g.z0) * 0.25, g.x1, g.z1, g.y0 - 0.1);
+                    if (s) { path(s); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill(); }
+                }
+                drawDetails(d, g, xr);
+                hit.ports = drawPorts(d, g, xr);
+            }
+        }
+        if (!xr && (isSel || isHover) && hit.faces.length) {
+            ctx.lineWidth = isSel ? 2.2 : 1.6;
+            ctx.strokeStyle = isSel ? '#1f7ae0' : 'rgba(31,122,224,0.65)';
+            for (const f of hit.faces) { path(f.s); ctx.stroke(); }
+        }
+        if (state.hover.port && state.hover.port.dev === d.id) {
+            const p = hit.ports.find((q) => q.n === state.hover.port.n);
+            if (p) {
+                path(p.s);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = xr ? '#ffffff' : '#1f7ae0';
+                ctx.stroke();
+            }
+        }
+        return hit;
+    };
+
+    // ---- cables ----------------------------------------------------------------------------------------
+    const cableRole = (c) => {
+        const l = c.l, hv = state.hover;
+        if (hv.link === l || (hv.dev && touches(l, hv.dev))) return 'hot';
+        if (hv.port && portLink.get(`${hv.port.dev}:${hv.port.n}`) === l) return 'hot';
+        if (state.sel) {
+            if (touches(l, state.sel) || (state.xray && state.trace.links.has(l.id))) return 'hot';
+            return 'dim';
+        }
+        return 'normal';
+    };
+    /** Cable parts with y > FRONT_Y lie behind the front frame (drawn before it), the rest in front of it. */
+    const FRONT_Y = -4;
+    const projectCable = (c) => {
+        const scr = c.pts.map((p) => { const q = P(p[0], p[1], p[2]); return q.depth < NEAR ? null : q; });
+        const runs = {inside: [], outside: []};
+        let cur = null, curIn = null;
+        const close = () => { if (cur && cur.length > 1) runs[curIn ? 'inside' : 'outside'].push(cur); cur = null; };
+        for (let i = 0; i < scr.length; i++) {
+            if (!scr[i]) { close(); continue; }
+            const isIn = c.pts[i][1] > FRONT_Y;
+            if (cur && isIn !== curIn) {
+                const a = c.pts[i - 1], b = c.pts[i], t = (FRONT_Y - a[1]) / (b[1] - a[1]);
+                const q = P(lerp(a[0], b[0], t), FRONT_Y, lerp(a[2], b[2], t));
+                cur.push(q);
+                close();
+                cur = [q];
+            }
+            if (!cur) cur = [];
+            curIn = isIn;
+            cur.push(scr[i]);
+        }
+        close();
+        const ok = scr.filter(Boolean);
+        c.scr = scr;
+        c.runs = runs;
+        c.visible = ok.length > 1;
+        c.depth = ok.length ? ok.reduce((a, q) => a + q.depth, 0) / ok.length : 0;
+        c.k = ok.length ? ok.reduce((a, q) => a + q.k, 0) / ok.length : 0;
+    };
+    /** Strokes runs in chunks so the width follows the perspective; `off` shifts towards the top-left light. */
+    const strokePass = (c, runs, width, color, alpha, off = 0) => {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        for (const r of runs) {
+            for (let i = 0; i < r.length - 1; i += 4) {
+                const j = Math.min(r.length - 1, i + 4);
+                let k = 0;
+                for (let q = i; q <= j; q++) k += r[q].k;
+                const w = Math.max(1, c.w * k / (j - i + 1));
+                const o = -off * w;
+                ctx.lineWidth = width(w);
+                ctx.beginPath();
+                ctx.moveTo(r[i].x + o, r[i].y + o);
+                for (let q = i + 1; q <= j; q++) ctx.lineTo(r[q].x + o, r[q].y + o);
+                ctx.stroke();
+            }
+        }
+    };
+    const drawCableRuns = (c, inside, now) => {
+        const role = cableRole(c), xr = state.xray;
+        const runs = inside ? c.runs.inside : c.runs.outside;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const flagged = !!c.l.flag;
+        if (runs.length) {
+            if (xr) {
+                const col = flagged ? '#ff4d5e' : '#3d8bff';
+                const a = role === 'dim' ? 0.18 : role === 'hot' ? 1 : 0.8;
+                ctx.globalCompositeOperation = 'lighter';
+                strokePass(c, runs, (w) => w * 4.2, col, 0.07 * a);
+                strokePass(c, runs, (w) => w * 2, col, 0.2 * a);
+                strokePass(c, runs, (w) => w * 0.9, col, 0.85 * a);
+                strokePass(c, runs, (w) => Math.max(0.6, w * 0.3), '#e8f3ff', (role === 'hot' ? 0.9 : 0.5) * a);
+                ctx.globalCompositeOperation = 'source-over';
+            } else {
+                const a = role === 'dim' ? 0.28 : 1;
+                const col = flagged ? '#e0464f' : c.color;
+                if (role === 'hot') strokePass(c, runs, (w) => w + 6, '#1f7ae0', 0.28);
+                strokePass(c, runs, (w) => w + 1.4, shade(col, 0.5), a);
+                strokePass(c, runs, (w) => w, col, a);
+                strokePass(c, runs, (w) => Math.max(0.5, w * 0.28), 'rgba(255,255,255,0.6)', 0.5 * a, 0.18);
+            }
+        }
+        ctx.globalAlpha = 1;
+        if (!inside && xr && role !== 'dim') {
+            drawDots(c, now, Math.max(1, c.w * c.k));
+        }
+    };
+    /** RJ45 / LC plugs as small boxes: body in the jack, latch on top, boot behind; ordered like the devices. */
+    const drawPlugs = (list) => {
+        const items = [];
+        for (const c of list) {
+            for (const q of c.plugs) {
+                const sfp = q.kind === 'sfp', y0 = q.y - 0.4;
+                const bw = q.w * (sfp ? 0.78 : 0.84), bh = q.h * (sfp ? 0.78 : 0.72), zc = q.z - (sfp ? 0 : q.h * 0.08);
+                const tw = Math.max(c.w * 1.45, bw * 0.66), th = Math.max(c.w * 1.3, bh * 0.8);
+                items.push({c, part: 'body', col: sfp ? '#d9d2bf' : '#cfd8e0',
+                    b: {x0: q.x - bw / 2, x1: q.x + bw / 2, y0: y0 - PLUG_BODY, y1: y0, z0: zc - bh / 2, z1: zc + bh / 2}});
+                if (!sfp) {
+                    items.push({c, part: 'latch', col: '#b7c2cc',
+                        b: {x0: q.x - bw * 0.2, x1: q.x + bw * 0.2, y0: y0 - PLUG_BODY + 2, y1: y0 - 3, z0: zc + bh / 2, z1: zc + bh / 2 + 1.4}});
+                }
+                items.push({c, part: 'boot', col: c.l.flag ? '#e0464f' : c.color,
+                    b: {x0: q.x - tw / 2, x1: q.x + tw / 2, y0: q.y - PLUG - 0.4, y1: y0 - PLUG_BODY, z0: zc - th / 2, z1: zc + th / 2}});
+            }
+        }
+        if (!items.length || P(0, 38, view.tz).k * 8 < 1.2) return;
+        for (const it of paintOrder(items)) {
+            const role = cableRole(it.c);
+            ctx.globalAlpha = role === 'dim' ? 0.3 : 1;
+            const hot = role === 'hot';
+            drawBox(it.b, it.col, {xfill: hot ? 'rgba(160,210,255,0.35)' : 'rgba(140,190,255,0.16)',
+                xstroke: hot ? 'rgba(220,240,255,0.95)' : 'rgba(170,210,255,0.6)', xwidth: 0.8});
+        }
+        ctx.globalAlpha = 1;
+    };
+    const pointAt = (c, dist) => {
+        let lo = 0, hi = c.cum.length - 1;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c.cum[mid] < dist) lo = mid; else hi = mid; }
+        const seg = c.cum[hi] - c.cum[lo], t = seg > 0 ? (dist - c.cum[lo]) / seg : 0;
+        const a = c.pts[lo], b = c.pts[hi];
+        return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+    };
+    const drawDots = (c, now, w) => {
+        const n = Math.max(1, Math.round(c.len / 150));
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < n; i++) {
+            let t = ((now / 1000) * c.speed / c.len + i / n) % 1;
+            if (c.dir < 0) t = 1 - t;
+            const p = pointAt(c, t * c.len), s = P(p[0], p[1], p[2]);
+            if (s.depth < NEAR) continue;
+            const r = Math.max(1.4, w * 0.75);
+            ctx.fillStyle = c.l.flag ? 'rgba(255,90,100,0.35)' : 'rgba(90,170,255,0.35)';
+            ctx.beginPath(); ctx.arc(s.x, s.y, r * 2.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f2f8ff';
+            ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+    };
+
+    // ---- paint order ---------------------------------------------------------------------------------------
+    /**
+     * Rack boxes never intersect, so every pair is split by an axis plane; the box on the eye's side of that
+     * plane is drawn later. true = a before b, false = b before a, null = no plane (overlap).
+     */
+    const before = (a, b) => {
+        const e = eyeW, eps = 0.5;
+        if (a.z1 <= b.z0 + eps) return e[2] > a.z1;
+        if (b.z1 <= a.z0 + eps) return e[2] <= b.z1;
+        if (a.x1 <= b.x0 + eps) return e[0] > a.x1;
+        if (b.x1 <= a.x0 + eps) return e[0] <= b.x1;
+        if (a.y1 <= b.y0 + eps) return e[1] > a.y1;
+        if (b.y1 <= a.y0 + eps) return e[1] <= b.y1;
+        return null;
+    };
+    const paintOrder = (items) => {
+        const n = items.length, indeg = new Array(n).fill(0), next = items.map(() => []), queued = new Array(n).fill(false);
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+                const r = before(items[i].b, items[j].b);
+                if (r === true) { next[i].push(j); indeg[j]++; } else if (r === false) { next[j].push(i); indeg[i]++; }
+            }
+        }
+        const far = items.map(({b}) => Math.hypot((b.x0 + b.x1) / 2 - eyeW[0], (b.y0 + b.y1) / 2 - eyeW[1], (b.z0 + b.z1) / 2 - eyeW[2]));
+        const ready = [], out = [];
+        for (let i = 0; i < n; i++) if (!indeg[i]) { ready.push(i); queued[i] = true; }
+        while (out.length < n) {
+            if (!ready.length) {
+                // a cycle (should not happen for disjoint boxes): break it at the farthest box
+                let pickI = -1;
+                for (let i = 0; i < n; i++) if (!queued[i] && (pickI < 0 || far[i] > far[pickI])) pickI = i;
+                ready.push(pickI);
+                queued[pickI] = true;
+            }
+            ready.sort((a, b) => far[b] - far[a]);
+            const i = ready.shift();
+            out.push(items[i]);
+            for (const j of next[i]) if (--indeg[j] <= 0 && !queued[j]) { ready.push(j); queued[j] = true; }
+        }
+        return out;
+    };
+
+    // ---- frame -----------------------------------------------------------------------------------------
+    let raf = 0;
+    const animating = () => state.xray || fly || devices.some((d) => d.anim);
+    const requestDraw = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    const frame = (now) => {
+        raf = 0;
+        if (fly) {
+            const t = clamp((now - fly.t0) / fly.dur, 0, 1);
+            Object.assign(view, HG.lerp(fly.from, fly.to, t));
+            view.tz = lerp(fly.from.tz, fly.to.tz, ease(t));
+            if (t >= 1) fly = null;
+        }
+        for (const d of devices) if (d.anim && now - d.anim > 760) { d.anim = 0; cablesDirty = true; }
+        if (cablesDirty || devices.some((d) => d.anim)) buildCables();
+        draw(now);
+        if (animating()) requestDraw();
+    };
+    const draw = (now) => {
+        const r = rackById[state.rack], m = dims(r), sc = scene();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const bg = ctx.createLinearGradient(0, 0, 0, ch);
+        bg.addColorStop(0, sc.top);
+        bg.addColorStop(1, sc.bottom);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, cw, ch);
+        fr = HG.frame(view, cw, ch, FOV);
+        eyeW = [fr.eye[0], fr.eye[1], fr.eye[2] + view.tz];
+
+        drawFloor(m);
+        const parts = cabinetParts(m);
+        cabinetEarly(m, parts);
+
+        const items = [];
+        for (const d of inRack(state.rack)) {
+            const g = geo(d);
+            if (d.look === 'shelf') items.push({d, part: 'plate', b: g}, {d, part: 'lip', b: shelfLip(g)});
+            else items.push({d, b: g});
+        }
+        hits = {devs: [], cables: []};
+        for (const it of paintOrder(items)) hits.devs.push(drawDevice(it.d, it.part));
+
+        for (const c of cables) projectCable(c);
+        const roleRank = (c) => ({dim: 0, normal: 1, hot: 2})[cableRole(c)];
+        const order = cables.filter((c) => c.visible).sort((a, b) => roleRank(a) - roleRank(b) || b.depth - a.depth);
+        for (const c of order) drawCableRuns(c, true, now);
+        drawPlugs(order);
+        cabinetLate(m, parts);
+        for (const c of order) drawCableRuns(c, false, now);
+        hits.cables = order;
+    };
+
+    // ---- camera ----------------------------------------------------------------------------------------
+    const preset = (name) => {
+        const m = dims(rackById[state.rack]);
+        const tan = Math.tan(FOV * Math.PI / 360), aspect = cw / Math.max(1, ch);
+        const half = Math.max(m.H * 0.58, (m.W * 0.5 + 230) / aspect);
+        const a = name === 'front' ? {yaw: 0, pitch: 3} : {yaw: 28, pitch: 13};
+        return {...a, distance: half / tan + m.D * (name === 'front' ? 0.15 : 0.45), tx: 0, ty: m.D * 0.4, tz: m.H * 0.5};
+    };
+    let currentPreset = qs.get('view') === 'front' ? 'front' : 'angle';
+    const goTo = (name, animate = true) => {
+        currentPreset = name;
+        userMoved = false;
+        const to = preset(name);
+        if (animate) fly = {from: {...view}, to, t0: performance.now(), dur: 700};
+        else Object.assign(view, to);
+        syncTools();
+        requestDraw();
+    };
+
+    // ---- picking ---------------------------------------------------------------------------------------
+    const pick = (x, y) => {
+        for (let i = hits.cables.length - 1; i >= 0; i--) {
+            const c = hits.cables[i];
+            const tol = Math.max(3, c.w * c.k * 0.5 + 2);
+            if (c.runs.outside.some((r) => HG.polylineDistance(x, y, r) < tol)) return {cable: c};
+        }
+        for (let i = hits.devs.length - 1; i >= 0; i--) {
+            const h = hits.devs[i];
+            if (!h.faces.some((f) => HG.inPolygon(x, y, f.s))) continue;
+            const port = h.ports.find((p) => HG.inPolygon(x, y, p.s));
+            return {dev: h.d.id, port: port ? port.n : null};
+        }
+        return null;
+    };
+
+    // ---- tooltip ---------------------------------------------------------------------------------------
+    const showTip = (html, x, y) => {
+        if (!html) { tip.style.display = 'none'; return; }
+        tip.innerHTML = html;
+        tip.style.display = 'block';
+        const r = stage.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+        tip.style.left = `${clamp(x + 14, 6, r.width - tw - 6)}px`;
+        tip.style.top = `${clamp(y + 16, 6, r.height - th - 6)}px`;
+    };
+    const uText = (d) => {
+        if (!d.rack) return 'not in a rack';
+        const t = topU(d), b = d.on ? byId[d.on].u : d.u;
+        return t === b ? `U${t}` : `U${b}–U${t}`;
+    };
+    const cableTip = (l) => `<b>${esc(endLabel(l.a))}</b><br>↔ ${esc(endLabel(l.b))}` +
+        `${l.b.sub ? ` <small>(${esc(l.b.sub)})</small>` : ''}<br><small>${esc({patch: 'Patch cable', wan: 'WAN link', fiber: 'Fiber',
+        uplink: 'Uplink', mgmt: 'Management'}[l.kind] ?? 'Data cable')}${l.poe ? ` · PoE ${l.poe.toFixed(1)} W` : ''}</small>` +
+        (l.flag ? `<br><span style="color:#ff8a8a">⚑ ${esc(l.note)}</span>` : '');
+    const portTip = (d, n) => {
+        const l = portLink.get(`${d.id}:${n}`);
+        const head = `<b>${esc(d.name)} · ${esc(portName(d, n))}</b>`;
+        if (!l) return `${head}<br><small>free${d.rear ? ` · rear: ${esc(d.rear[n - 1])}` : ''}</small>`;
+        const o = otherEnd(l, d.id, n);
+        return `${head}<br>→ ${esc(endLabel(o))}${o.sub ? ` <small>(${esc(o.sub)})</small>` : ''}` +
+            `${d.rear ? `<br><small>rear: ${esc(d.rear[n - 1])}</small>` : ''}${l.poe ? `<br><small>PoE ${l.poe.toFixed(1)} W</small>` : ''}` +
+            (l.flag ? `<br><span style="color:#ff8a8a">⚑ flagged link</span>` : '');
+    };
+
+    // ---- panels ----------------------------------------------------------------------------------------
+    const left = document.getElementById('left'), right = document.getElementById('right');
+    const titleBox = document.getElementById('title-box'), pathBox = document.getElementById('path-box');
+    const legend = document.getElementById('legend');
+    const countDevices = (r) => inRack(r).filter((d) => d.look !== 'shelf' && d.look !== 'brush').length;
+    const freeU = (rid, h) => {
+        const r = rackById[rid], used = new Set();
+        for (const d of inRack(rid)) if (!d.on) for (let u = d.u; u < d.u + d.h; u++) used.add(u);
+        for (let u = 1; u + h - 1 <= r.units; u++) {
+            let ok = true;
+            for (let k = u; k < u + h; k++) if (used.has(k)) ok = false;
+            if (ok) return u;
+        }
+        return 0;
+    };
+    const renderLeft = () => {
+        const loose = devices.filter((d) => !d.rack);
+        const rooms = [...new Set(racks.map((r) => r.room))];
+        left.innerHTML = `<div class="site"><div class="code">HVI</div><h1>Harbour View Inn (demo)</h1>
+            <p>Invented site — changes are not saved</p></div>
+            <div class="lbl"><span>Racks</span></div>
+            ${rooms.map((room) => `<div class="room">${esc(room)}</div>` + racks.filter((r) => r.room === room).map((r) =>
+                `<button class="rack-item${r.id === state.rack ? ' on' : ''}" data-rack="${r.id}"><i class="rack-ico"></i>
+                <span><b>${esc(r.name)}</b><small>${r.units}U · ${countDevices(r.id)} devices</small></span></button>`).join('')).join('')}
+            <div class="lbl"><span>Not in a rack</span><span>${loose.length}</span></div>
+            ${loose.length ? loose.map((d) => `<div class="loose"><div><b>${esc(d.name)}</b><small>${esc(d.model)}</small></div>
+                <button class="btn" data-place="${d.id}" ${freeU(state.rack, d.h) ? '' : 'disabled title="No free unit in this rack"'}>Place</button></div>`).join('')
+                : '<div class="dim" style="padding:4px">Everything is racked.</div>'}
+            <p class="credit">Harbour View Inn, its equipment, brands and wiring are invented for this demo. Click a device or a
+                port row; X-ray traces the path to the internet.</p>`;
+    };
+    const chip = (s) => `<span class="chip ${s}">${STATUS[s]}</span>`;
+    const renderRight = () => {
+        const r = rackById[state.rack];
+        if (!state.sel) {
+            const list = inRack(r.id).sort((a, b) => topU(b) - topU(a) || (a.x?.[0] ?? 0) - (b.x?.[0] ?? 0));
+            const usedU = inRack(r.id).filter((d) => !d.on).reduce((a, d) => a + d.h, 0);
+            let total = 0, conn = 0;
+            for (const d of inRack(r.id)) for (const p of portsOf(d)) { total++; if (portLink.has(`${d.id}:${p.n}`)) conn++; }
+            right.innerHTML = `<div class="rp-head"><h2>${esc(r.name)}</h2><div class="dim">${esc(r.room)} · ${r.units}U · ${esc(r.kind)}</div></div>
+                <div class="rp-body"><div class="lbl">Space</div><div class="bar"><i style="width:${usedU / r.units * 100}%"></i></div>
+                <div class="dim">${usedU} of ${r.units}U used · ${conn} of ${total} ports connected</div>
+                <div class="lbl">Equipment</div><ul class="equip">${list.map((d) => `<li data-dev="${d.id}">
+                    <span class="u">U${topU(d)}</span><span><b>${esc(d.name)}</b><small>${esc(d.model)}</small></span>${chip(d.status)}</li>`).join('')}</ul></div>`;
+            return;
+        }
+        const d = byId[state.sel], ports = portsOf(d);
+        const used = ports.filter((p) => portLink.has(`${d.id}:${p.n}`)).length;
+        const poe = ports.reduce((a, p) => a + (portLink.get(`${d.id}:${p.n}`)?.poe ?? 0), 0);
+        right.innerHTML = `<div class="rp-head"><h2><span>${esc(d.name)}</span>${chip(d.status)}</h2>
+            <div class="dim">${esc(d.model)} · ${esc(d.type)} · ${uText(d)}</div>
+            <button class="btn back" data-back>← ${esc(r.name)}</button></div>
+            <div class="rp-body">${d.note ? `<div class="note">⚑ ${esc(d.note)}</div>` : ''}
+            ${ports.length ? `<div class="lbl"><span>Ports</span><span>${used}/${ports.length}</span></div>
+            <div class="bar green"><i style="width:${used / ports.length * 100}%"></i></div>
+            ${d.poe ? `<div class="dim">PoE: ${poe.toFixed(1)} W documented of ${d.poe} W budget</div>
+                <div class="bar poe"><i style="width:${poe / d.poe * 100}%"></i></div>` : ''}
+            <ul class="ports">${ports.map((p) => {
+                const l = portLink.get(`${d.id}:${p.n}`), o = l ? otherEnd(l, d.id, p.n) : null;
+                const label = o ? esc(endLabel(o)) : `<span class="dim">free</span>`;
+                const sub = [o?.sub, d.rear ? `rear: ${d.rear[p.n - 1]}` : null, l?.flag ? '⚑ flagged' : null].filter(Boolean).map(esc).join(' · ');
+                return `<li data-port="${p.n}" class="${o?.d ? 'link' : ''}"><i class="d${l ? ' used' : ''}"></i><span class="n">${p.n}</span>
+                    <span class="l">${label}${sub ? `<small>${sub}</small>` : ''}</span>${l?.poe && d.poe ? '<i class="p" title="PoE"></i>' : ''}</li>`;
+            }).join('')}</ul>` : '<p class="dim">No network ports — passive equipment.</p>'}</div>`;
+    };
+    const renderTitle = () => {
+        const r = rackById[state.rack];
+        titleBox.innerHTML = `<b>${esc(r.name)}</b><small class="dim">${esc(r.room)} · ${r.units}U · ${esc(r.kind)}</small>`;
+        legend.innerHTML = state.xray
+            ? `<span><i style="background:#3d8bff"></i>Network flow</span><span><i style="background:#ff4d5e"></i>Flagged or looped</span>
+               <span class="kb">Click a device to trace its path to the internet · X to exit</span>`
+            : `<span><i style="background:#22c55e"></i>In use</span><span><i style="background:#f59e0b"></i>PoE powering</span>
+               <span class="kb">Drag to orbit · scroll to zoom · right-drag to pan · F full screen · X x-ray</span>`;
+    };
+    const renderPath = () => {
+        const d = state.sel && byId[state.sel];
+        state.trace = {links: new Set(), devs: new Set()};
+        if (!d) { pathBox.style.display = 'none'; return; }
+        const hops = pathOf(d.id);
+        pathBox.style.display = 'block';
+        if (!hops) {
+            pathBox.innerHTML = `<div class="t">Path to the internet</div><div class="dim">${d.ports.length
+                ? 'No path — this device is not cabled to the network.' : 'Passive equipment, not on the network.'}</div>`;
+            return;
+        }
+        hops.forEach((h) => { state.trace.devs.add(h.id); if (h.l) state.trace.links.add(h.l.id); });
+        const items = hops.map((h, i) => {
+            const dd = byId[h.id];
+            const via = hops[i + 1]?.l;
+            const sub = !dd.rack ? 'not in a rack' : dd.rack !== state.rack ? rackById[dd.rack].name : via
+                ? `via ${portName(dd, via.a.d === dd.id ? via.a.p : via.b.p)}` : '';
+            return `<li data-dev="${h.id}" class="${i === 0 ? 'me' : ''}">${esc(dd.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</li>`;
+        }).join('');
+        const n = downstream(d.id);
+        pathBox.innerHTML = `<div class="t">Path to the internet</div><ol>${items}<li class="net">Internet — ISP hand-off (fiber)</li></ol>
+            <div class="f">${n ? `Feeds ${n} device${n === 1 ? '' : 's'} downstream` : 'Nothing downstream'}</div>`;
+    };
+    const renderAll = () => { renderLeft(); renderRight(); renderTitle(); renderPath(); };
+
+    const select = (id) => {
+        state.sel = id;
+        state.hover = {};
+        renderRight();
+        renderPath();
+        requestDraw();
+    };
+    const setRack = (id) => {
+        if (state.rack === id) return;
+        state.rack = id;
+        state.sel = null;
+        state.hover = {};
+        cablesDirty = true;
+        renderAll();
+        goTo(currentPreset, false);
+    };
+    const place = (id) => {
+        const d = byId[id], u = freeU(state.rack, d.h);
+        if (!u) return;
+        d.rack = state.rack;
+        d.u = u;
+        d.anim = performance.now();
+        cablesDirty = true;
+        renderLeft();
+        select(id);
+    };
+    const setXray = (on) => {
+        state.xray = on;
+        document.body.classList.toggle('xray', on);
+        syncTools();
+        renderTitle();
+        requestDraw();
+    };
+    const syncTools = () => {
+        document.querySelectorAll('#tools [data-view]').forEach((b) => b.classList.toggle('on', !userMoved && b.dataset.view === currentPreset));
+        document.getElementById('xray').classList.toggle('on', state.xray);
+    };
+
+    left.addEventListener('click', (e) => {
+        const r = e.target.closest('[data-rack]'), p = e.target.closest('[data-place]');
+        if (r) setRack(r.dataset.rack);
+        if (p) place(p.dataset.place);
+    });
+    right.addEventListener('click', (e) => {
+        if (e.target.closest('[data-back]')) return select(null);
+        const li = e.target.closest('[data-dev]');
+        if (li) return select(li.dataset.dev);
+        const pr = e.target.closest('[data-port]');
+        if (pr && state.sel) {
+            const l = portLink.get(`${state.sel}:${pr.dataset.port}`), o = l && otherEnd(l, state.sel, +pr.dataset.port);
+            if (o?.d && byId[o.d].rack) {
+                if (byId[o.d].rack !== state.rack) setRack(byId[o.d].rack);
+                select(o.d);
+            }
+        }
+    });
+    const panelHover = (e) => {
+        const li = e.target.closest('[data-dev], [data-port]');
+        const next = !li ? {} : li.dataset.dev ? {dev: li.dataset.dev} : {port: {dev: state.sel, n: +li.dataset.port}};
+        if (JSON.stringify(next) !== JSON.stringify(state.hover)) { state.hover = next; requestDraw(); }
+    };
+    right.addEventListener('pointerover', panelHover);
+    right.addEventListener('pointerleave', () => { state.hover = {}; requestDraw(); });
+    pathBox.addEventListener('pointerover', panelHover);
+    pathBox.addEventListener('pointerleave', () => { state.hover = {}; requestDraw(); });
+    pathBox.addEventListener('click', (e) => {
+        const li = e.target.closest('[data-dev]');
+        if (li && byId[li.dataset.dev].rack) { if (byId[li.dataset.dev].rack !== state.rack) setRack(byId[li.dataset.dev].rack); select(li.dataset.dev); }
+    });
+
+    document.querySelectorAll('#tools [data-view]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.view)));
+    document.getElementById('xray').addEventListener('click', () => setXray(!state.xray));
+    const toggleFull = () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else stage.requestFullscreen?.();
+    };
+    document.getElementById('full').addEventListener('click', toggleFull);
+    const setTheme = (t) => {
+        state.theme = t;
+        document.body.dataset.theme = t;
+        requestDraw();
+    };
+    document.getElementById('theme').addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
+    addEventListener('keydown', (e) => {
+        if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === 'x' || e.key === 'X') setXray(!state.xray);
+        else if (e.key === 'f' || e.key === 'F') toggleFull();
+        else if (e.key === 'Escape') select(null);
+    });
+
+    // ---- pointer ---------------------------------------------------------------------------------------
+    let drag = null;
+    const local = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('pointerdown', (e) => {
+        const [x, y] = local(e);
+        drag = {x, y, sx: x, sy: y, id: e.pointerId, pan: e.button === 2 || e.shiftKey, moved: false};
+        fly = null;
+    });
+    cv.addEventListener('pointermove', (e) => {
+        const [x, y] = local(e);
+        if (drag && drag.id === e.pointerId) {
+            if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 3) {
+                drag.moved = true;
+                cv.setPointerCapture(e.pointerId);
+                showTip(null);
+            }
+            if (drag.moved) {
+                const dx = x - drag.x, dy = y - drag.y;
+                if (drag.pan) {
+                    const s = view.distance / fr.focal;
+                    view.tx -= dx * s * fr.right[0];
+                    view.ty -= dx * s * fr.right[1];
+                    view.tz = clamp(view.tz + dy * s, -200, 2600);
+                } else {
+                    view.yaw = clamp(view.yaw - dx * 0.35, -85, 85);
+                    view.pitch = clamp(view.pitch + dy * 0.25, 1, 75);
+                }
+                drag.x = x;
+                drag.y = y;
+                userMoved = true;
+                syncTools();
+                requestDraw();
+                return;
+            }
+        }
+        const h = pick(x, y);
+        const next = !h ? {} : h.cable ? {link: h.cable.l} : h.port ? {dev: h.dev, port: {dev: h.dev, n: h.port}} : {dev: h.dev};
+        cv.style.cursor = h ? 'pointer' : 'grab';
+        if (next.link !== state.hover.link || next.dev !== state.hover.dev || next.port?.n !== state.hover.port?.n) {
+            state.hover = next;
+            requestDraw();
+        }
+        if (!h) showTip(null);
+        else if (h.cable) showTip(cableTip(h.cable.l), x, y);
+        else if (h.port) showTip(portTip(byId[h.dev], h.port), x, y);
+        else {
+            const d = byId[h.dev];
+            showTip(`<b>${esc(d.name)}</b><br><small>${esc(d.model)} · ${uText(d)} · ${STATUS[d.status]}</small>`, x, y);
+        }
+    });
+    const endDrag = (e) => {
+        if (!drag || drag.id !== e.pointerId) return;
+        const wasClick = !drag.moved;
+        drag = null;
+        if (!wasClick) return;
+        const [x, y] = local(e), h = pick(x, y);
+        if (h?.dev) select(h.dev === state.sel && !h.port ? null : h.dev);
+        else if (h?.cable) {
+            const l = h.cable.l, inR = [l.a.d, l.b.d].filter((id) => id && byId[id].rack === state.rack);
+            if (inR.length) select(inR.find((id) => id !== state.sel) ?? inR[0]);
+        } else select(null);
+    };
+    cv.addEventListener('pointerup', endDrag);
+    cv.addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) drag = null; });
+    cv.addEventListener('pointerleave', () => { if (!drag) { state.hover = {}; showTip(null); requestDraw(); } });
+    cv.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        fly = null;
+        view.distance = clamp(view.distance * Math.exp(e.deltaY * 0.0012), 350, 12000);
+        userMoved = true;
+        syncTools();
+        requestDraw();
+    }, {passive: false});
+    cv.addEventListener('dblclick', () => goTo(currentPreset));
+
+    const resize = () => {
+        const r = stage.getBoundingClientRect();
+        dpr = Math.min(2, devicePixelRatio || 1);
+        cw = Math.max(1, r.width);
+        ch = Math.max(1, r.height);
+        cv.width = Math.round(cw * dpr);
+        cv.height = Math.round(ch * dpr);
+        if (!userMoved && !fly) Object.assign(view, preset(currentPreset));
+        requestDraw();
+    };
+    new ResizeObserver(resize).observe(stage);
+
+    // ---- start -----------------------------------------------------------------------------------------
+    setTheme(state.theme);
+    document.body.classList.toggle('xray', state.xray);
+    if (qs.get('select') && byId[qs.get('select')]?.rack === state.rack) state.sel = qs.get('select');
+    renderAll();
+    syncTools();
+    resize();
+    window.rackView = {state, view, devices, links, select, setRack, setXray, place};
+})();
+</script>
+</body>
+</html>
