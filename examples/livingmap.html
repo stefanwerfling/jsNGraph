@@ -67,7 +67,7 @@
 
 <script src="../dist/jsngraph.global.js"></script>
 <script>
-    const { NGraph, Theme, Camera3D, Camera3DControls } = window.JSNGraph;
+    const { NGraph, Theme, Graph3D } = window.JSNGraph;
 
     // ---- the agents (fictional) -------------------------------------------------------------
     const AGENTS = [
@@ -198,15 +198,13 @@
         return born === undefined ? 0 : ease((simTime - born - p.k * 0.25) / 0.9);
     }
 
-    // ---- 3D: a coherent deformation field, then yaw/pitch + perspective ---------------------
-    // One orbit camera (y up) on the mesh's unit cube; distance 3.2 = the old fixed perspective, the wheel dollies.
-    const camera = new Camera3D({yaw: -8.6, pitch: 14.3, distance: 3.2}, {up: 'y', smoothing: 6,
-        limits: {pitch: [-68.75, 68.75], distance: [3.2 / 3, 3.2 / 0.5]}});
-    let orbit = true, orbitTime = 0, orbitBase = -8.6, orbitPitch = 14.3;   // the sway centres on where a drag left the view
+    // ---- 3D: a coherent deformation field, then an orbit camera + perspective (Graph3D) ------
+    // The mesh has y pointing down the screen and z towards the viewer; the camera world has y up, so a point is (x, −y, −z).
+    let orbit = true;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) { orbit = false; document.getElementById('orbit').classList.remove('on'); }
     const el = document.getElementById('graph');
-    let W = el.clientWidth, H = el.clientHeight;
+    const toWorld = (p) => [p.x, -p.y, -p.z];
 
     function field(p) {
         let {x, y, z} = p;
@@ -223,22 +221,11 @@
         return {x, y, z};
     }
 
-    const view = [];   // per point: screen x, y, depth z, perspective k
-    function project() {
-        // the mesh has y pointing down the screen and z towards the viewer; the camera has y up, looking along +z
-        camera.setViewport(W, H, {focal: Math.min(W * 0.3, H * 0.4) * 3.2});
-        const f = camera.frame(), d = f.state.distance;
-        for (let i = 0; i < pts.length; i++) {
-            const {x, y, z} = field(pts[i]);
-            const p = f.project(x, -y, -z);
-            view[i] = {x: p.x, y: p.y, z: d - p.depth, k: d / p.depth};
-        }
-    }
-
     // ---- NGraph: static layout, look from style callbacks, glow from an overlay -------------
     const q = (v) => Math.round(v * 50) / 50;   // few distinct opacities → strokes batch per look
     let focus = null;
-    const depthAlpha = (z) => Math.max(0.22, Math.min(1, (z + 1) * 0.62));
+    const V = (i) => g3.view(`n${i}`) ?? {x: 0, y: 0, near: 0, k: 1};
+    const depthAlpha = (near) => Math.max(0.22, Math.min(1, (near + 1) * 0.62));
 
     const graph = new NGraph(el, {
         theme: {...Theme.dark, background: '#040507'},
@@ -249,14 +236,14 @@
             return p.unit === 0 ? `${AGENTS[p.g].name} · region` : `${AGENTS[p.g].name} · result #${p.unit}`;
         },
         styleNode: (n) => {
-            const i = +n.id.slice(1), p = pts[i], v = view[i], amt = amount(p);
+            const i = +n.id.slice(1), p = pts[i], v = V(i), amt = amount(p);
             if (amt < 0.003) return {opacity: 0, radius: 0.01};
             const grown = p.unit > 0;
             const dim = focus !== null && p.g !== focus ? 0.22 : 1;
             return {
                 color: i % 5 === 0 ? '#e5edf3' : AGENTS[p.g].color,
                 radius: (grown ? 1.7 : i % 9 === 0 ? 1.5 : 0.95) * v.k * amt,
-                opacity: q(dim * depthAlpha(v.z) * amt * (grown ? 0.9 : i % 3 === 0 ? 0.7 : 0.42))
+                opacity: q(dim * depthAlpha(v.near) * amt * (grown ? 0.9 : i % 3 === 0 ? 0.7 : 0.42))
             };
         },
         styleEdge: (e) => {
@@ -269,7 +256,7 @@
             return {
                 color: i % 4 === 0 ? '#dce6f0' : AGENTS[g].color,
                 width: grown ? 0.6 : 0.45,
-                opacity: q(dim * depthAlpha((view[a].z + view[b].z) / 2) * amt *
+                opacity: q(dim * depthAlpha((V(a).near + V(b).near) / 2) * amt *
                     (grown ? 0.3 : 0.13 + (agents[g].units / RESULTS) * 0.06))
             };
         }
@@ -301,8 +288,9 @@
                 gctx.beginPath();
                 for (const e of glowEdges) {
                     if (pts[e.a].g !== a.id) continue;
-                    gctx.moveTo(view[e.a].x, view[e.a].y);
-                    gctx.lineTo(view[e.b].x, view[e.b].y);
+                    const va = V(e.a), vb = V(e.b);
+                    gctx.moveTo(va.x, va.y);
+                    gctx.lineTo(vb.x, vb.y);
                 }
                 gctx.stroke();
             }
@@ -322,8 +310,8 @@
                 gctx.lineWidth = width;
                 gctx.globalAlpha = light * alpha;
                 gctx.beginPath();
-                gctx.moveTo(view[a].x, view[a].y);
-                gctx.lineTo(view[b].x, view[b].y);
+                gctx.moveTo(V(a).x, V(a).y);
+                gctx.lineTo(V(b).x, V(b).y);
                 gctx.stroke();
             }
         }
@@ -336,57 +324,43 @@
         return false;   // our own loop below drives the frames
     }});
 
-    project();
+    // One orbit camera on the mesh's unit cube; distance 3.2 = the old fixed perspective, the wheel dollies. Drag turns
+    // (eased); the sway (not a full turn: the mesh is a curved sheet, edge-on it would be a line) centres where a drag left it.
+    const g3 = new Graph3D(graph, el, {
+        camera: {yaw: -8.6, pitch: 14.3, distance: 3.2},
+        cameraOptions: {limits: {pitch: [-68.75, 68.75], distance: [3.2 / 3, 3.2 / 0.5]}},
+        controls: {smooth: true, rotateSpeed: [0.344, -0.344], wheel: 'centre', wheelSpeed: 0.0015, home: null},
+        focal: (w, h) => Math.min(w * 0.3, h * 0.4) * 3.2,
+        sway: {amplitude: [24, 6.9], speed: [0.12, 0.07]},
+        autoStart: false
+    });
+    g3.setPoints(Object.fromEntries(pts.map((p, i) => [`n${i}`, toWorld(p)])));
+    if (!reduced) g3.setDeform((id, w) => toWorld(field({x: w[0], y: -w[1], z: -w[2]})));
+    g3.setSway(orbit);
+    g3.project();
     graph.setData(
         pts.map((p, i) => ({id: `n${i}`, label: AGENTS[p.g].name, shape: 'dot', x: 0, y: 0})),
         edges.map(([a, b], i) => ({id: `e${i}`, source: `n${a}`, target: `n${b}`}))
     );
 
-    // ---- frame loop: simulate, move the camera, project, hand positions to NGraph -----------
-    let last = performance.now();
-    function frame(now) {
-        requestAnimationFrame(frame);
-        const dt = Math.min((now - last) / 1000, 0.1);
-        last = now;
-        if (document.hidden) return;
-        if (!paused) {
-            simTime += dt * speed;
-            stepAgents(dt * speed);
-        }
-        if (orbit && !controls.dragging && !paused) {
-            // Sway instead of a full turn: the mesh is a curved sheet, edge-on it would be a line.
-            orbitTime += dt;
-            camera.setGoal({yaw: orbitBase + Math.sin(orbitTime * 0.12) * 24, pitch: orbitPitch + Math.sin(orbitTime * 0.07) * 6.9});
-        }
-        camera.step(now);
-        W = el.clientWidth;
-        H = el.clientHeight;
-        project();
-        const positions = {};
-        for (let i = 0; i < pts.length; i++) positions[`n${i}`] = view[i];
-        graph.setPositions(positions);
-    }
-    requestAnimationFrame(frame);
+    // ---- frame loop: simulate, then Graph3D sways, eases the camera, projects and hands positions to NGraph ----
+    g3.on('frame', ({dt}) => {
+        if (paused) return;
+        simTime += dt * speed;
+        stepAgents(dt * speed);
+    });
+    g3.start();
 
     // ---- input: turn, zoom, focus -----------------------------------------------------------
-    // drag turns (eased), the wheel dollies; a drag is not a click
-    const controls = new Camera3DControls(el, camera, {smooth: true, rotateSpeed: [0.344, -0.344], wheel: 'centre', wheelSpeed: 0.0015, home: null});
-    let suppressClick = 0;
     el.addEventListener('pointerdown', () => el.classList.add('dragging'));
-    controls.on('release', ({moved}) => {
-        el.classList.remove('dragging');
-        if (!moved) return;
-        suppressClick = performance.now();
-        ({yaw: orbitBase, pitch: orbitPitch} = camera.getGoal());
-        orbitTime = 0;
-    });
+    g3.controls.on('release', () => el.classList.remove('dragging'));
 
     function setFocus(g) {
         focus = focus === g ? null : g;   // the style callbacks dim the other regions
         renderCards();
     }
     graph.on('nodeClick', (n) => {
-        if (performance.now() - suppressClick < 250) return;
+        if (g3.recentlyDragged()) return;
         if (n === null) { if (focus !== null) setFocus(focus); return; }
         setFocus(pts[+n.id.slice(1)].g);
     });
@@ -422,6 +396,7 @@
     $('pause').onclick = () => {
         paused = !paused;
         $('pause').textContent = paused ? '▶ Play' : '❚❚ Pause';
+        g3.setSway(orbit && !paused);
     };
     $('speed').onclick = () => {
         speed = speed >= 8 ? 1 : speed * 2;
@@ -430,8 +405,9 @@
     $('orbit').onclick = () => {
         orbit = !orbit;
         $('orbit').classList.toggle('on', orbit);
+        g3.setSway(orbit && !paused);
     };
-    $('reset').onclick = () => { orbitBase = -8.6; orbitPitch = 14.3; orbitTime = 0; camera.setGoal({yaw: -8.6, pitch: 14.3, distance: 3.2}); };
+    $('reset').onclick = () => { g3.camera.setGoal({yaw: -8.6, pitch: 14.3, distance: 3.2}); g3.recentreSway(); };
 
     renderCards();
     window.graph = graph;

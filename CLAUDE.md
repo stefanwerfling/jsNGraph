@@ -602,7 +602,7 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   px-per-unit `k`, `depth`), `unproject` onto a horizontal plane, `affine`/`groundAffine` (canvas transform of a plane —
   exact for orthographic). Viewport `cx`/`cy`/`focal` override the centre / fov. `view/Camera3DControls.ts`: pointer input
   for it (drag orbit, right/Shift pan 'ground'|'screen', wheel about pointer or 'centre', pinch, double-click home,
-  capture only past 3 px, `change`/`release {moved}` events). Used by RackView and the livingmap, gomera,
+  capture only past 3 px, `change`/`release {moved}` events). Used by RackView, Graph3D and the gomera,
   seabird-radar and galaxy-atlas pages (`test/Camera3D.test.ts`; HoloTable keeps its own `HoloGeometry`, same maths).
 - `view/RenderLoop.ts`: on-demand rAF loop. NGraph's frame returns "keep going" only while the
   layout moves (> 0.05 px/frame), the camera flies, or a visible element animates (traffic dots,
@@ -623,8 +623,16 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `edgeHover` event, hovered edge drawn wider on top. Nodes win over edges; the edge hit-test only runs when a
   tooltip or listener wants it (`wantsEdgeHover`), and not when clustered / below `edgeMinZoom`.
 - Example: `examples/knowledge.html`.
-- `examples/livingmap.html`: a growing agent mesh in 3D — `Camera3D` (y up) + `Camera3DControls`, `setPositions` per frame,
-  depth/growth/focus via style opacities (bucketed for batching), glow via an overlay blurred once per frame.
+- `view/Graph3D.ts`: an `NGraph` (static layout, panZoom off) in 3D — 3D points per node id (`setPoints`/`setPoint`, copied),
+  optional `setDeform(id, p)` bend per frame, a `Camera3D` (default up 'y', smoothing 6) + `Camera3DControls`, own rAF loop
+  (`frame` event with clamped `dt` before projecting, `projected` after; `start`/`stop`/`tick` for host-driven loops), each
+  frame `setPositions` on the graph. Style callbacks read `view(id)` {x, y, depth, near (in front of the target), k
+  (perspective size)} and `depthFade`. Optional `sway` around the pose (paused while dragging, re-centred on drag release /
+  `recentreSway`, off under reduced motion, `setSway`); `recentlyDragged()` to skip the click after a drag.
+  `test/Graph3D.test.ts`.
+- `examples/livingmap.html`: a growing agent mesh in 3D on `Graph3D` (mesh y down / z to the viewer → world (x, −y, −z),
+  the agents' flex field as the deform), depth/growth/focus via style opacities (bucketed for batching), glow via an overlay
+  blurred once per frame.
 - `examples/galaxy.html`: an invented barred spiral ("Veyra Spiral") as a star atlas. Orthographic tilt (yaw/pitch/zoom/pan
   in the page, the affine from an orthographic `Camera3D`), so the whole plane maps through one affine transform: the disc is painted once into a 2048² texture
   (arm haze, dust lanes, 65k stars, star-forming blobs, bar + core) and drawn with `ctx.transform` in an 'under' overlay;
