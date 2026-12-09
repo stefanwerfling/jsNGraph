@@ -19,6 +19,10 @@ export type { WorkflowGroupProxy } from './workflow/WorkflowGroups';
 export { WorkflowRun } from './workflow/WorkflowRun';
 export type { WorkflowRunState } from './workflow/WorkflowRun';
 export { WorkflowReplay } from './workflow/WorkflowReplay';
+export { WorkflowSimulator } from './workflow/WorkflowSimulator';
+export type {
+    WorkflowSimulatorTarget, WorkflowSimInput, WorkflowSimOutcome, WorkflowSimulatorOptions, WorkflowSimResult, WorkflowSimulatorEvents
+} from './workflow/WorkflowSimulator';
 export type { WorkflowReplayOptions, WorkflowReplayEvents } from './workflow/WorkflowReplay';
 export type {
     WorkflowSide,

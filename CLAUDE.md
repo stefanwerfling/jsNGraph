@@ -145,6 +145,14 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   Run replay: `startRecording`/`stopRecording` capture the status calls as timed `WorkflowRunEvent`s;
   `WorkflowReplay` (own file) plays them back through the status API with an optional control bar (scrubber, steps,
   speed); pure state-at-time in `WorkflowRun.ts` (`test/WorkflowRun.test.ts`).
+  Simulated runs: `WorkflowSimulator(editor, options)` drives only the status API (the editor still executes nothing):
+  nodes run one after another in arrival order (waiting → running → success / error), the host's `execute(node, {items,
+  ports})` returns items, an error + message, or `route(conn, produced)` (false / true / item count per wire — an If
+  split, a decision branch); `duration` per node, `isMain` (other wires = sub nodes that light up while their target
+  runs), `tone` per wire, `waitForAllInputs` (a merge waits, released when a branch was not taken), loops back into finished
+  nodes and disabled targets stop, wires re-read after every node (edits during a run), `record` → `events` for
+  `WorkflowReplay`, `setRunPath` at the end, `cancel`, `roots()`, events `nodeStart`/`nodeEnd`/`done`, injectable `wait`
+  (`test/WorkflowSimulator.test.ts`). Used by `workflow.html` and `storyboard.html`.
   Plan + milestones W1–W6: `docs/workflow-editor.md`.
   `WorkflowEditor` is the façade (model, history, selection, events) over internal collaborators: `WorkflowRenderer`
   (stage + node/note/group DOM), `WorkflowConnections` (SVG wires, labels, tools), `WorkflowGestures` (pointer),

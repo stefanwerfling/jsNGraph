@@ -337,7 +337,7 @@
 <script src="../dist/jsngraph.global.js"></script>
 <script>
 (() => {
-    const { WorkflowEditor } = window.JSNGraph;
+    const { WorkflowEditor, WorkflowSimulator } = window.JSNGraph;
     const $ = (id) => document.getElementById(id);
 
     // ---------------------------------------------------------------- icons
@@ -932,63 +932,34 @@
         return `SEQ_01_SHOT_${String(Math.max(0, ...used) + 1).padStart(3, '0')}`;
     }
 
-    // ---- simulated "render" run: walks downstream, the decision node rolls its sensor readings
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    let running = false;
+    // ---- simulated "render" run on WorkflowSimulator: walks downstream, the decision node rolls its sensor readings
+    const sim = new WorkflowSimulator(wf, {
+        items: false, waitForAllInputs: false, record: false,
+        duration: (n) => 500 + (n.meta?.delay ?? 0) * 400,
+        tone: (c) => c.id.startsWith('no-') ? 'error' : 'success',
+        execute: (n) => {
+            if (n.type !== 'decision') return;
+            const stable = Math.random() < 0.55;
+            toast(`${n.label} → readings ${stable ? 'stable: investigate' : 'unstable: retreat'}`);
+            return {route: (c) => c.from.port === (stable ? 'true' : 'false')};
+        }
+    });
+    sim.on('nodeStart', ({node}) => { if (node.type !== 'decision') toast(`Rendering ${node.meta?.code ?? node.id} — ${node.label}`); });
     async function run(fromId) {
-        if (running) return;
+        if (sim.running) return;
         if (!fromId || !wf.getNode(fromId)) return toast('Nothing to run — add a shot first');
-        running = true;
         $('wf-run').disabled = true;
         $('wf-play').disabled = true;
         try {
-            await walk(fromId);
+            const res = await sim.run([fromId]);
+            toast(`Rendered ${res.executed.size} nodes`);
         } catch (err) {
             console.error(err);
             toast('Run stopped');
         } finally {
-            running = false;
             $('wf-run').disabled = false;
             $('wf-play').disabled = false;
         }
-    }
-    async function walk(fromId) {
-        wf.clearStatus();
-        const seen = new Set();
-        const touched = new Set();
-        let queue = [fromId];
-        for (const id of queue) wf.setNodeStatus(id, 'waiting');
-        while (queue.length > 0) {
-            const next = [];
-            for (const id of queue) {
-                if (seen.has(id)) continue;
-                seen.add(id);
-                const n = wf.getNode(id);
-                if (!n) continue;   // deleted while the run was going
-                wf.setNodeStatus(id, 'running');
-                toast(`Rendering ${n.meta?.code ?? id} — ${n.label}`);
-                await sleep(500 + (n.meta?.delay ?? 0) * 400);
-                if (!wf.getNode(id)) continue;
-                // read the wires now: they may have changed while this node ran
-                let outs = wf.getDocument().connections.filter((c) => c.from.node === id);
-                if (n.type === 'decision') {
-                    const stable = Math.random() < 0.55;
-                    outs = outs.filter((c) => c.from.port === (stable ? 'true' : 'false'));
-                    toast(`${n.label} → readings ${stable ? 'stable: investigate' : 'unstable: retreat'}`);
-                }
-                wf.setNodeStatus(id, 'success');
-                for (const c of outs) {
-                    touched.add(c.id);
-                    wf.setConnectionStatus(c.id, {active: true, status: c.id.startsWith('no-') ? 'error' : 'success'});
-                    if (!seen.has(c.to.node)) { wf.setNodeStatus(c.to.node, 'waiting'); next.push(c.to.node); }
-                }
-            }
-            await sleep(350);
-            for (const id of touched) wf.setConnectionStatus(id, {status: id.startsWith('no-') ? 'error' : 'success'});
-            queue = next;
-        }
-        wf.setRunPath(seen, touched);
-        toast(`Rendered ${seen.size} nodes`);
     }
     const firstNode = () => {
         const doc = wf.getDocument();
