@@ -59,10 +59,7 @@
     const JUNK = [',', ' the', ' of', ' and', '.', ' in', ' a', ' to', '\n', ' is'];
 
     // Seeded randomness so a prompt always draws the same picture.
-    function rng(seed) {
-        let s = seed >>> 0;
-        return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-    }
+    const rng = (seed) => JSNGraph.Random.lcg(seed);
     const hash = (str) => [...str].reduce((h, c) => (Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
     const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 * Math.PI * r());
     const sig = (x) => 1 / (1 + Math.exp(-x));

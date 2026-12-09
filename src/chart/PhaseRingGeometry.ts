@@ -94,6 +94,20 @@ export class PhaseRingGeometry {
         return {lit: (1 - c) / 2, waxing, mid: waxing ? c : -c};
     }
 
+    /** Mean synodic month in days. */
+    public static readonly SYNODIC_MONTH = 29.530588853;
+
+    /**
+     * Moon phase (0 = new, 0.5 = full) at a time in ms, from the mean synodic
+     * month since the new moon of 6 Jan 2000 (JD 2451550.26) — good to about
+     * half a day, enough to sort days by the moon. Age in days = phase × SYNODIC_MONTH.
+     */
+    public static moonPhase(ms: number): number {
+        const jd = ms / 86400000 + 2440587.5;
+
+        return (((jd - 2451550.26) / PhaseRingGeometry.SYNODIC_MONTH) % 1 + 1) % 1;
+    }
+
     /** Common name of a moon phase (0 = new, 0.5 = full), in eighths. */
     public static moonName(phase: number): string {
         const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous',

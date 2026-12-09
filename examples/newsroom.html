@@ -102,8 +102,7 @@
     const G = window.JSNGraph;
 
     // ---- deterministic randomness ----------------------------------------
-    let seed = 20261;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const rnd = JSNGraph.Random.parkMiller(20261);
     const normal = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
     const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
     const head = ['Esk', 'Brann', 'Lun', 'Tor', 'Hav', 'Mor', 'Sel', 'Vind', 'Kal', 'Ost', 'Sand', 'Fjell', 'Lyng', 'Stor', 'Ny'];
@@ -264,14 +263,8 @@
         const r = 1 + 0.22 * Math.sin(3 * t + 0.6) + 0.1 * Math.sin(7 * t + 2) + 0.05 * Math.sin(13 * t);
         outline.push([500 + 430 * r * Math.cos(t), 330 + 270 * r * Math.sin(t)]);
     }
-    const inside = (p, poly) => {
-        let c = false;
-        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-            const [xi, yi] = poly[i], [xj, yj] = poly[j];
-            if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c;
-        }
-        return c;
-    };
+    const {Voronoi} = JSNGraph;
+    const inside = Voronoi.inside;
     // cities pull points together (small urban districts), the rest is spread out
     const cities = [[760, 300], [300, 420], [560, 160]];
     const sites = [];
@@ -280,31 +273,10 @@
         const p = city ? [city[0] + normal() * 55, city[1] + normal() * 45] : [80 + rnd() * 840, 20 + rnd() * 620];
         if (inside(p, outline)) sites.push(p);
     }
-    // clip the island by the half-plane closer to site i than to site j (Sutherland–Hodgman)
-    const clip = (poly, a, b) => {
-        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = b[0] - a[0], ny = b[1] - a[1];
-        const side = (p) => (p[0] - mx) * nx + (p[1] - my) * ny;   // < 0: closer to a
-        const out = [];
-        for (let i = 0; i < poly.length; i++) {
-            const p = poly[i], q = poly[(i + 1) % poly.length];
-            const sp = side(p), sq = side(q);
-            if (sp <= 0) out.push(p);
-            if ((sp < 0) !== (sq < 0) && sp !== sq) {
-                const t = sp / (sp - sq);
-                out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
-            }
-        }
-        return out;
-    };
+    // Voronoi cells clipped to the island outline
+    const cells = Voronoi.cells(sites, outline);
     const regions = sites.map((s, i) => {
-        let cell = outline;
-        const others = sites.map((o, j) => [j, Math.hypot(o[0] - s[0], o[1] - s[1])]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]);
-        for (const [j, d] of others) {
-            const reach = Math.max(...cell.map((p) => Math.hypot(p[0] - s[0], p[1] - s[1])));
-            if (d > 2 * reach) break;
-            cell = clip(cell, s, sites[j]);
-            if (cell.length < 3) break;
-        }
+        const cell = cells[i];
         return {id: 'd' + i, name: place() + (rnd() < 0.3 ? ' East' : rnd() < 0.3 ? ' West' : ''), polygons: [[cell]]};
     });
     // lean: harbour towns (east, coast) vs the moors (west, inland); value = Harbour share − Moor share

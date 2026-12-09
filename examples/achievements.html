@@ -569,8 +569,7 @@
         const c = cv.getContext('2d');
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         const W = r.width, H = r.height;
-        let seed = 11;
-        const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+        const rand = JSNGraph.Random.lcg(11);
         const sky = c.createLinearGradient(0, 0, 0, H);
         sky.addColorStop(0, '#120c10'); sky.addColorStop(0.7, '#3a1612'); sky.addColorStop(1, '#5c2414');
         c.fillStyle = sky; c.fillRect(0, 0, W, H);

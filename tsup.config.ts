@@ -19,7 +19,8 @@ export default defineConfig([
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',
             ocean: 'src/ocean.ts',
-            audio: 'src/audio.ts'
+            audio: 'src/audio.ts',
+            util: 'src/util.ts'
         },
         format: ['esm', 'cjs'],
         splitting: true,

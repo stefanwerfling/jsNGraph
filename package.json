@@ -83,6 +83,11 @@
       "types": "./dist/audio.d.ts",
       "import": "./dist/audio.js",
       "require": "./dist/audio.cjs"
+    },
+    "./util": {
+      "types": "./dist/util.d.ts",
+      "import": "./dist/util.js",
+      "require": "./dist/util.cjs"
     }
   },
   "files": [

@@ -530,6 +530,14 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   common/bottlenose/spotted, humpback, fluke, pilot, sperm, shearwater, squid, boat; `DOLPHIN` tones, `BLOW_ANGLE`).
   `test/Ocean.test.ts`.
 
+- `util.ts` (subpath `jsngraph/util`) — small shared helpers: `Random` (seeded; statics `mulberry32` / `parkMiller` /
+  `lcg` return plain `() => number` — the examples use these instead of copying the formulas; an instance adds `range`,
+  `int`, `chance`, `pick`, `normal`, `shuffle`, `fn`; `RectRandom` is now a `Random`, `GalaxyPainter.seeded` /
+  `LineSimulation.seeded` delegate to it), `FFT` (radix-2 for a power-of-two size, in-place `transform`, Hann-windowed
+  `magnitudes`/`db`), `Voronoi` (`cells(sites, outline)` = half-plane clipping nearest first, `clip`, `inside`,
+  `centroid`). `PhaseRingGeometry.moonPhase(ms)` + `SYNODIC_MONTH`. `test/Util.test.ts`. Used by waterfall (FFT),
+  newsroom (Voronoi), moonphase and ~20 pages (Random).
+
 - `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `Camera3D` +
   `Camera3DControls` (z up, mm; the renderer gets a `Camera3DFrame`). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,
   `depth`, `ports` groups count/rows/group/from/to/kind, `label`/`sublabel`, `portNames`, shelf devices `on` + `x` +

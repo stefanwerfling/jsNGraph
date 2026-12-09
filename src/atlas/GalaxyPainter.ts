@@ -1,3 +1,4 @@
+import { Random } from '../util/Random';
 import { SpiralArm, SpiralArms } from './SpiralArms';
 
 export type GalaxyKind = 'spiral' | 'elliptical' | 'irregular' | 'lens';
@@ -94,18 +95,9 @@ export class GalaxyPainter {
         }
     }
 
-    /** Seeded uniform random source (mulberry32). */
+    /** Seeded uniform random source (mulberry32, `Random.mulberry32`). */
     public static seeded(seed: number): () => number {
-        let a = seed | 0;
-
-        return () => {
-            a = (a + 0x6D2B79F5) | 0;
-            let t = Math.imul(a ^ (a >>> 15), 1 | a);
-
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
+        return Random.mulberry32(seed);
     }
 
     /** A 64 px radial sprite: full colour in the middle, `soft` at 40 %, clear at the rim. */

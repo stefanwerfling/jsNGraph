@@ -63,55 +63,13 @@
 <script src="../dist/jsngraph.global.js"></script>
 <script>
 (() => {
-    const {WaterfallChart, LineChart} = window.JSNGraph;
+    const {WaterfallChart, LineChart, FFT} = window.JSNGraph;
 
-    // ---- data: radix-2 FFT of a drifting test signal ------------------------------
-
-    class FFT {
-        constructor(n) {
-            this.n = n;
-            this.rev = new Uint32Array(n);
-            const bits = Math.log2(n);
-            for (let i = 0; i < n; i++) {
-                let r = 0;
-                for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
-                this.rev[i] = r;
-            }
-            this.cos = new Float64Array(n / 2);
-            this.sin = new Float64Array(n / 2);
-            for (let i = 0; i < n / 2; i++) {
-                this.cos[i] = Math.cos(-2 * Math.PI * i / n);
-                this.sin[i] = Math.sin(-2 * Math.PI * i / n);
-            }
-        }
-        /** Magnitudes in dB of the first half of the spectrum. */
-        db(signal) {
-            const {n, rev} = this;
-            const re = new Float64Array(n);
-            const im = new Float64Array(n);
-            for (let i = 0; i < n; i++) re[rev[i]] = signal[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1))); // Hann
-            for (let size = 2; size <= n; size *= 2) {
-                const half = size / 2, step = n / size;
-                for (let start = 0; start < n; start += size) {
-                    for (let k = 0; k < half; k++) {
-                        const c = this.cos[k * step], s = this.sin[k * step];
-                        const a = start + k, b = a + half;
-                        const tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c;
-                        re[b] = re[a] - tr; im[b] = im[a] - ti;
-                        re[a] += tr; im[a] += ti;
-                    }
-                }
-            }
-            const out = new Float64Array(n / 2);
-            for (let i = 0; i < n / 2; i++) out[i] = 20 * Math.log10(Math.hypot(re[i], im[i]) / n + 1e-9);
-            return out;
-        }
-    }
+    // ---- data: radix-2 FFT (jsngraph/util) of a drifting test signal ------------------------------
 
     const SIZE = 1024, BINS = 300;
     const fft = new FFT(SIZE);
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rnd = JSNGraph.Random.lcg(7);
 
     /** Spectrum number `n` (drift parameter `t`). */
     function spectrum(t) {

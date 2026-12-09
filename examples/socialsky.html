@@ -89,8 +89,7 @@
 (() => {
     const {AssociationSky} = window.JSNGraph;
 
-    let seed = 2024;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const rnd = JSNGraph.Random.parkMiller(2024);
     const pick = (a) => a[Math.floor(rnd() * a.length)];
     const DAY = 86400000;
 
@@ -231,8 +230,7 @@
 
     // ---- a dorsal fin drawn from the individual's marks -------------------------------------------------------------------
     function fin(ind, color) {
-        let s = ind.fin || 1;
-        const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+        const r = JSNGraph.Random.parkMiller(ind.fin || 1);
         const tipX = 66 + r() * 16, tipY = 10 + r() * 10, back = 96 + r() * 8;
         const pts = [];
         for (let i = 0; i <= 40; i++) {

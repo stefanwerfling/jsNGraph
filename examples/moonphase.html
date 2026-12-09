@@ -72,11 +72,10 @@
 <script>
 (() => {
     const {PhaseRing, PhaseRingGeometry} = window.JSNGraph;
-    const SYNODIC = 29.530588853, NEW_MOON_JD = 2451550.26, BINS = 30;
-    const moonPhase = (ms) => ((((ms / 86400000 + 2440587.5) - NEW_MOON_JD) / SYNODIC) % 1 + 1) % 1;
+    const SYNODIC = PhaseRingGeometry.SYNODIC_MONTH, BINS = 30;
+    const moonPhase = PhaseRingGeometry.moonPhase;
 
-    let seed = 2026;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const rnd = JSNGraph.Random.parkMiller(2026);
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
     const cos = (x) => Math.cos(2 * Math.PI * x);
     const season = (month, from, to) => (from <= to ? month >= from && month <= to : month >= from || month <= to) ? 1 : 0;

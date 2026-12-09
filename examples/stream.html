@@ -60,8 +60,7 @@
     const x = Array.from({length: N}, (_, i) => i + 1);
 
     // deterministic noise
-    let seed = 7;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const rnd = JSNGraph.Random.parkMiller(7);
     const smoothNoise = (scale) => {
         const raw = x.map(() => rnd());
         return raw.map((_, i) => {

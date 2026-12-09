@@ -3,12 +3,7 @@
 const {NGraph, Theme, Camera3D, SpiralArms, PlanarLanes, LaneNetwork, InfluenceTerritory, GalaxyPainter} = window.JSNGraph;
 
 // ==== small tools ============================================================================
-const mulberry = (a) => () => {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-};
+const mulberry = (a) => window.JSNGraph.Random.mulberry32(a);
 const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const gauss = (r) => { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -251,8 +251,7 @@
     const sim = {t: 6 * 3600, speed: 4, playing: true, changeover: 0, product: 'Apple', truckIn: {due: 6 * 3600 + 20},
         truckOut: {away: 0}, rejectBoost: 0, buckets: [], minute: [], lot: 100};
     // deterministic randomness so every visit starts the same
-    let seed = 7;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const rand = JSNGraph.Random.parkMiller(7);
     const linkById = Object.fromEntries(LINKS.map((l) => [l.id, l]));
     const line = new LineSimulation(STATIONS, LINKS.map((l) => ({id: l.id, from: l.from, to: l.to, travel: 2, mode: l.mode === 'forklift' ? 'shuttle' : 'flow'})), {
         time: sim.t,

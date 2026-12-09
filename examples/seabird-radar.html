@@ -88,8 +88,7 @@
     const box = new OceanBox({bounds: [X0, ZF, X1, ZB], depth: DEPTH, cut: 'south', project: (x, y, z) => P(x, y, z)});
 
     // ---- deterministic noise -------------------------------------------------------
-    let seed = 99;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const rnd = JSNGraph.Random.parkMiller(99);
 
     // ---- groups --------------------------------------------------------------------
     const polar = (bearing, range) => { const p = ScopeGeometry.toPlane(bearing, range); return {x: p.x, z: p.y}; };

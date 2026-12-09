@@ -1,4 +1,5 @@
 import { EventEmitter } from '../util/EventEmitter';
+import { Random } from '../util/Random';
 
 /** machine = works one lot per `cycle`; buffer = stores up to `capacity`; source = only gives (host fills `out`); sink = only takes. */
 export type LineStationKind = 'machine' | 'buffer' | 'source' | 'sink';
@@ -454,11 +455,9 @@ export class LineSimulation {
         return {...s, job: s.job === null ? null : {...s.job}, down: s.down === null ? null : {...s.down}};
     }
 
-    /** Park–Miller generator in [0, 1). */
+    /** Park–Miller generator in [0, 1) (`Random.parkMiller`). */
     public static seeded(seed: number): () => number {
-        let s = Math.max(1, Math.floor(seed)) % 2147483647;
-
-        return () => (s = (s * 16807) % 2147483647) / 2147483647;
+        return Random.parkMiller(seed);
     }
 
 }
