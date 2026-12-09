@@ -78,6 +78,11 @@
       "types": "./dist/ocean.d.ts",
       "import": "./dist/ocean.js",
       "require": "./dist/ocean.cjs"
+    },
+    "./audio": {
+      "types": "./dist/audio.d.ts",
+      "import": "./dist/audio.js",
+      "require": "./dist/audio.cjs"
     }
   },
   "files": [

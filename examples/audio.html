@@ -83,185 +83,20 @@
     // the document it keeps is the single source of truth — this page only turns
     // it into a Web Audio graph (and back into sound or a WAV file).
 
-    const {WorkflowEditor} = JSNGraph;
+    const {WorkflowEditor, AudioPatchEngine, AudioUnits, WavEncoder} = JSNGraph;
 
-    // ---- parameters ----------------------------------------------------------
+    // ---- node types: the units come from jsngraph/audio, the page adds the look ---------
 
-    const pct = (v) => `${Math.round(v)} %`;
-    const hz = (v) => v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} kHz` : `${Math.round(v)} Hz`;
-    const db = (v) => `${v.toFixed(1)} dB`;
-    const ms = (v) => `${Math.round(v)} ms`;
-    const pan = (v) => v === 0 ? 'C' : `${Math.abs(Math.round(v))}${v < 0 ? 'L' : 'R'}`;
-    const range = (key, label, min, max, def, fmt, opts = {}) => ({kind: 'range', key, label, min, max, def, fmt, ...opts});
     const ROW = {range: 30, select: 30, toggle: 30, file: 44, meter: 22};
-
-    // ---- node types: look + parameters + the Web Audio unit they build -------
-
-    const DEFS = [
-        {type: 'osc', label: 'Oscillator', tag: 'OSC', color: '#ff7a45', source: true, params: [
-            {kind: 'select', key: 'wave', def: 'sawtooth', options: ['sine', 'square', 'sawtooth', 'triangle']},
-            range('freq', 'Frequency', 20, 2000, 110, hz, {log: true}),
-            range('detune', 'Detune', -100, 100, 0, (v) => `${Math.round(v)} ct`),
-            range('level', 'Level', 0, 100, 25, pct)
-        ], build(ac) {
-            const out = ac.createGain();
-            let osc = null;
-            const p = {wave: 'sawtooth', freq: 110, detune: 0};
-            return {out,
-                set(k, v) {
-                    if (k === 'level') out.gain.value = v / 100;
-                    else p[k] = v;
-                    if (osc && k === 'wave') osc.type = v;
-                    if (osc && k === 'freq') osc.frequency.value = v;
-                    if (osc && k === 'detune') osc.detune.value = v;
-                },
-                start(at = 0) {
-                    this.stop();
-                    osc = ac.createOscillator();
-                    osc.type = p.wave; osc.frequency.value = p.freq; osc.detune.value = p.detune;
-                    osc.connect(out); osc.start(at);
-                },
-                stop() { if (osc) { try { osc.stop(); } catch (e) { /* not started */ } osc.disconnect(); osc = null; } },
-                end(t) { osc?.stop(t); }
-            };
-        }},
-        {type: 'sample', label: 'Sample', tag: 'SMP', color: '#6c7cff', source: true, params: [
-            {kind: 'file'},
-            {kind: 'toggle', key: 'mode', def: 'loop', options: ['once', 'loop']},
-            range('level', 'Level', 0, 100, 80, pct),
-            range('pitch', 'Pitch', -12, 12, 0, (v) => `${v.toFixed(1)} st`, {step: 0.1})
-        ], build(ac, unit) {
-            const out = ac.createGain();
-            let src = null;
-            const p = {mode: 'loop', pitch: 0};
-            return {out,
-                set(k, v) {
-                    if (k === 'level') out.gain.value = v / 100;
-                    else p[k] = v;
-                    if (src && k === 'pitch') src.playbackRate.value = 2 ** (v / 12);
-                    if (src && k === 'mode') src.loop = v === 'loop';
-                },
-                start(at = 0) {
-                    this.stop();
-                    src = ac.createBufferSource();
-                    src.buffer = sampleBuffer(ac, unit.id);
-                    src.loop = p.mode === 'loop';
-                    src.playbackRate.value = 2 ** (p.pitch / 12);
-                    src.connect(out); src.start(at);
-                },
-                stop() { if (src) { try { src.stop(); } catch (e) { /* not started */ } src.disconnect(); src = null; } },
-                end(t) { src?.stop(t); }
-            };
-        }},
-        {type: 'gain', label: 'Gain', tag: 'AMP', color: '#7bd37b', params: [
-            range('level', 'Level', 0, 200, 100, pct)
-        ], build(ac) {
-            const g = ac.createGain();
-            return {in: g, out: g, set(k, v) { g.gain.value = v / 100; }};
-        }},
-        {type: 'filter', label: 'Filter', tag: 'FLT', color: '#b36bff', params: [
-            {kind: 'select', key: 'shape', def: 'lowpass', options: ['lowpass', 'highpass', 'bandpass', 'notch']},
-            range('freq', 'Cutoff', 20, 18000, 1200, hz, {log: true}),
-            range('q', 'Resonance', 0.1, 20, 1, (v) => v.toFixed(1), {step: 0.1})
-        ], build(ac) {
-            const f = ac.createBiquadFilter();
-            return {in: f, out: f, set(k, v) {
-                if (k === 'shape') f.type = v;
-                if (k === 'freq') f.frequency.value = v;
-                if (k === 'q') f.Q.value = v;
-            }};
-        }},
-        {type: 'eq', label: '3 Band EQ', tag: 'EQ', color: '#ff4fd8', params: [
-            range('f1', 'Band 1 Freq', 20, 1000, 180, hz, {log: true}),
-            range('g1', 'Band 1 Gain', -24, 24, 1, db, {step: 0.5}),
-            range('f2', 'Band 2 Freq', 200, 8000, 1250, hz, {log: true}),
-            range('q2', 'Band 2 Q', 0.1, 10, 2, (v) => v.toFixed(1), {step: 0.1}),
-            range('g2', 'Band 2 Gain', -24, 24, -1, db, {step: 0.5}),
-            range('f3', 'Band 3 Freq', 1000, 16000, 3500, hz, {log: true}),
-            range('g3', 'Band 3 Gain', -24, 24, 1, db, {step: 0.5})
-        ], build(ac) {
-            const lo = ac.createBiquadFilter(), mid = ac.createBiquadFilter(), hi = ac.createBiquadFilter();
-            lo.type = 'lowshelf'; mid.type = 'peaking'; hi.type = 'highshelf';
-            lo.connect(mid); mid.connect(hi);
-            const map = {f1: lo.frequency, g1: lo.gain, f2: mid.frequency, q2: mid.Q, g2: mid.gain, f3: hi.frequency, g3: hi.gain};
-            return {in: lo, out: hi, set(k, v) { map[k].value = v; }};
-        }},
-        {type: 'comp', label: 'Compressor', tag: 'CMP', color: '#ffa53a', params: [
-            range('threshold', 'Threshold', -60, 0, -30, (v) => `${Math.round(v)} dB`),
-            range('knee', 'Knee', 0, 40, 30, (v) => `${Math.round(v)} dB`),
-            range('ratio', 'Ratio', 1, 20, 4.5, (v) => `${v.toFixed(1)} :1`, {step: 0.5}),
-            range('attack', 'Attack', 0, 500, 15, ms),
-            range('release', 'Release', 10, 1000, 50, ms),
-            {kind: 'meter', label: 'Gain Reduction'}
-        ], build(ac) {
-            const c = ac.createDynamicsCompressor();
-            return {in: c, out: c, comp: c, set(k, v) {
-                c[k].value = k === 'attack' || k === 'release' ? v / 1000 : v;
-            }};
-        }},
-        {type: 'dist', label: 'Distortion', tag: 'DST', color: '#ff5a5a', params: [
-            range('drive', 'Drive', 0, 100, 30, pct),
-            range('tone', 'Tone', 500, 12000, 4000, hz, {log: true}),
-            range('level', 'Level', 0, 100, 60, pct)
-        ], build(ac) {
-            const shaper = ac.createWaveShaper(), tone = ac.createBiquadFilter(), out = ac.createGain();
-            shaper.oversample = '4x';
-            shaper.connect(tone); tone.connect(out);
-            return {in: shaper, out, set(k, v) {
-                if (k === 'drive') shaper.curve = driveCurve(v);
-                if (k === 'tone') tone.frequency.value = v;
-                if (k === 'level') out.gain.value = v / 100;
-            }};
-        }},
-        {type: 'delay', label: 'Delay', tag: 'DLY', color: '#35b6ff', params: [
-            range('time', 'Time', 1, 1000, 250, ms),
-            range('feedback', 'Feedback', 0, 95, 30, pct),
-            range('wet', 'Wet', 0, 100, 35, pct),
-            range('dry', 'Dry', 0, 100, 100, pct)
-        ], build(ac) {
-            const inp = ac.createGain(), d = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain(), dry = ac.createGain(), out = ac.createGain();
-            inp.connect(dry); dry.connect(out);
-            inp.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(out);
-            return {in: inp, out, set(k, v) {
-                if (k === 'time') d.delayTime.value = v / 1000;
-                if (k === 'feedback') fb.gain.value = v / 100;
-                if (k === 'wet') wet.gain.value = v / 100;
-                if (k === 'dry') dry.gain.value = v / 100;
-            }};
-        }},
-        {type: 'reverb', label: 'Reverb', tag: 'RVB', color: '#f5c542', params: [
-            range('decay', 'Decay', 0.2, 6, 2, (v) => `${v.toFixed(1)} s`, {step: 0.1}),
-            range('wet', 'Wet', 0, 100, 35, pct),
-            range('dry', 'Dry', 0, 100, 100, pct)
-        ], build(ac) {
-            const inp = ac.createGain(), conv = ac.createConvolver(), wet = ac.createGain(), dry = ac.createGain(), out = ac.createGain();
-            inp.connect(dry); dry.connect(out); inp.connect(conv); conv.connect(wet); wet.connect(out);
-            let decay = 0;
-            return {in: inp, out, set(k, v) {
-                if (k === 'decay' && v !== decay) { decay = v; conv.buffer = impulse(ac, v); }
-                if (k === 'wet') wet.gain.value = v / 100;
-                if (k === 'dry') dry.gain.value = v / 100;
-            }};
-        }},
-        {type: 'pan', label: 'Panner', tag: 'PAN', color: '#2ec4a6', params: [
-            range('pan', 'Pan', -100, 100, 0, pan)
-        ], build(ac) {
-            const p = ac.createStereoPanner();
-            return {in: p, out: p, set(k, v) { p.pan.value = v / 100; }};
-        }},
-        {type: 'output', label: 'Output', tag: 'OUT', color: '#ff4f8b', sink: true, params: [
-            range('level', 'Level', 0, 100, 80, pct),
-            {kind: 'meter', label: 'Level'}
-        ], build(ac) {
-            const g = ac.createGain(), meter = ac.createAnalyser();
-            meter.fftSize = 512;
-            g.connect(meter);
-            return {in: g, out: g, analyser: meter, set(k, v) { g.gain.value = v / 100; }};
-        }}
-    ];
+    const units = new AudioUnits();
+    const LOOK = {
+        osc: ['OSC', '#ff7a45'], sample: ['SMP', '#6c7cff'], gain: ['AMP', '#7bd37b'], filter: ['FLT', '#b36bff'],
+        eq: ['EQ', '#ff4fd8'], comp: ['CMP', '#ffa53a'], dist: ['DST', '#ff5a5a'], delay: ['DLY', '#35b6ff'],
+        reverb: ['RVB', '#f5c542'], pan: ['PAN', '#2ec4a6'], output: ['OUT', '#ff4f8b']
+    };
+    const DEFS = units.list().map((d) => ({...d, tag: LOOK[d.type]?.[0] ?? d.type.toUpperCase(), color: LOOK[d.type]?.[1] ?? '#8f9bb6'}));
     const DEF = Object.fromEntries(DEFS.map((d) => [d.type, d]));
-
-    const defaults = (def) => Object.fromEntries(def.params.filter((p) => p.key).map((p) => [p.key, p.def]));
+    const defaults = (def) => units.defaults(def.type);
 
     // ---- node bodies ----------------------------------------------------------
 
@@ -288,14 +123,14 @@
             for (const p of def.params) {
                 if (p.kind === 'range') {
                     const row = el('div', 'au-row');
-                    const value = el('span', '', p.fmt(meta[p.key]));
+                    const value = el('span', '', p.format(meta[p.key]));
                     const input = el('input');
                     input.type = 'range';
                     input.min = p.log ? 0 : p.min; input.max = p.log ? 1000 : p.max;
                     input.step = p.log ? 1 : p.step ?? 1;
                     input.value = toSlider(p, meta[p.key]);
                     // live while dragging (no undo step), committed on release
-                    const read = () => { meta[p.key] = fromSlider(p, input.value); value.textContent = p.fmt(meta[p.key]); };
+                    const read = () => { meta[p.key] = fromSlider(p, input.value); value.textContent = p.format(meta[p.key]); };
                     input.oninput = () => { read(); engine?.set(node.id, p.key, meta[p.key]); ctx.update({meta: {...meta}}, {live: true}); };
                     input.onchange = () => { read(); ctx.update({meta: {...meta}}); };
                     row.append(el('span', '', p.label), value, input);
@@ -402,89 +237,9 @@
         document.getElementById('palette').appendChild(item);
     }
 
-    // ---- sound material (generated, no audio files in the repo) -----------
+    // ---- sound material: loaded files by node id; the rest play the generated loop (AudioMaterial) ----
 
-    const SR = 44100;
     const loaded = new Map();          // node id → AudioBuffer of a loaded file (not in the document)
-    let loop = null;                   // the generated default loop, [L, R]
-
-    function makeLoop() {
-        const beat = 0.5, len = Math.round(SR * beat * 8);
-        const L = new Float32Array(len), R = new Float32Array(len);
-        const add = (i, l, r = l) => { if (i >= 0 && i < len) { L[i] += l; R[i] += r; } };
-        let seed = 7;
-        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-
-        for (let b = 0; b < 8; b++) {
-            const t0 = Math.round(b * beat * SR);
-            // kick
-            for (let i = 0, ph = 0; i < SR * 0.35; i++) {
-                const t = i / SR;
-                ph += 2 * Math.PI * (45 + 90 * Math.exp(-t * 28)) / SR;
-                add(t0 + i, Math.sin(ph) * Math.exp(-t * 9) * 0.9);
-            }
-            // snare on 2 and 4
-            if (b % 2 === 1) {
-                for (let i = 0; i < SR * 0.2; i++) {
-                    const t = i / SR;
-                    add(t0 + i, (rnd() * 0.5 + Math.sin(2 * Math.PI * 190 * t) * 0.3) * Math.exp(-t * 22));
-                }
-            }
-            // hats on eighths
-            for (const off of [0, beat / 2]) {
-                let prev = 0;
-                for (let i = 0; i < SR * 0.05; i++) {
-                    const n = rnd(), h = (n - prev) * 0.12 * Math.exp(-i / SR * 80);
-                    prev = n;
-                    add(t0 + Math.round(off * SR) + i, h * 0.7, h);
-                }
-            }
-            // bass (A A C G), plus a minor stab off the beat
-            const f = [55, 55, 65.41, 49][b % 4];
-            for (let i = 0, lp = 0; i < SR * beat * 0.9; i++) {
-                const t = i / SR, saw = 2 * ((t * f) % 1) - 1;
-                lp += (saw - lp) * 0.08;
-                add(t0 + i, lp * 0.35 * Math.min(1, t * 200) * Math.exp(-t * 2));
-            }
-            for (const [k, n] of [[0, 220], [1, 261.63], [2, 329.63]].entries()) {
-                for (let i = 0; i < SR * 0.18; i++) {
-                    const t = i / SR, s = Math.sin(2 * Math.PI * n[1] * t) * 0.07 * Math.exp(-t * 14);
-                    add(t0 + Math.round(beat / 2 * SR) + i, s * (1 - k * 0.3), s * (0.4 + k * 0.3));
-                }
-            }
-        }
-        let peak = 0;
-        for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-        for (let i = 0; i < len; i++) { L[i] *= 0.85 / peak; R[i] *= 0.85 / peak; }
-        return [L, R];
-    }
-
-    function sampleBuffer(ac, id) {
-        if (loaded.has(id)) return loaded.get(id);
-        loop = loop ?? makeLoop();
-        const buf = ac.createBuffer(2, loop[0].length, SR);
-        buf.copyToChannel(loop[0], 0);
-        buf.copyToChannel(loop[1], 1);
-        return buf;
-    }
-
-    function impulse(ac, seconds) {
-        const len = Math.round(ac.sampleRate * seconds), buf = ac.createBuffer(2, len, ac.sampleRate);
-        for (let c = 0; c < 2; c++) {
-            const d = buf.getChannelData(c);
-            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
-        }
-        return buf;
-    }
-
-    function driveCurve(amount) {
-        const k = amount * 0.6, n = 1024, curve = new Float32Array(n);
-        for (let i = 0; i < n; i++) {
-            const x = i * 2 / n - 1;
-            curve[i] = (1 + k) * x / (1 + k * Math.abs(x));
-        }
-        return curve;
-    }
 
     function loadFile(id, ctx, meta) {
         const input = el('input');
@@ -494,90 +249,17 @@
             const file = input.files[0];
             if (!file) return;
             try {
-                const ac = audio() ?? new OfflineAudioContext(2, 1, SR);
+                const ac = audio() ?? new OfflineAudioContext(2, 1, 44100);
                 loaded.set(id, await ac.decodeAudioData(await file.arrayBuffer()));
                 ctx.update({meta: {...meta, file: file.name}});
                 editor.updateNode(id, {}, {commit: false});    // re-render the body with the new name
                 status(`loaded ${file.name}`);
-                engine?.restart(id);
+                engine?.setBuffer(id, loaded.get(id));
             } catch (e) {
                 status(`could not decode ${file.name}`);
             }
         };
         input.click();
-    }
-
-    // ---- the engine: document → Web Audio graph ----------------------------
-
-    /** One placed node as Web Audio: input → (unit | bypass) → output. */
-    class Unit {
-        constructor(ac, node) {
-            this.id = node.id;
-            this.type = node.type;
-            this.def = DEF[node.type];
-            this.input = this.def.source ? null : ac.createGain();
-            this.output = ac.createGain();
-            this.fx = this.def.build(ac, this);
-            this.fx.out.connect(this.output);
-            this.bypassed = null;
-        }
-        apply(node) {
-            const meta = {...defaults(this.def), ...(node.meta ?? {})};
-            for (const p of this.def.params) if (p.key) this.fx.set(p.key, meta[p.key]);
-            this.setBypass(node.disabled === true);
-        }
-        setBypass(off) {
-            if (off === this.bypassed) return;
-            this.bypassed = off;
-            if (this.input) {
-                this.input.disconnect();
-                this.input.connect(off ? this.output : this.fx.in);
-            } else {
-                this.output.gain.value = off ? 0 : 1;
-            }
-        }
-        dispose() { this.fx.stop?.(); this.output.disconnect(); this.input?.disconnect(); }
-    }
-
-    /**
-     * Keeps a Web Audio graph in step with the document. `sync` reuses the
-     * units that still exist (sources keep playing), creates new ones, drops
-     * removed ones, re-applies parameters and re-wires every connection.
-     */
-    class Engine {
-        constructor(ac, destination) {
-            this.ac = ac;
-            this.destination = destination;
-            this.units = new Map();
-            this.playing = false;
-        }
-        sync(doc) {
-            const ids = new Set(doc.nodes.map((n) => n.id));
-            for (const [id, u] of this.units) {
-                if (!ids.has(id)) { u.dispose(); this.units.delete(id); }
-            }
-            for (const n of doc.nodes) {
-                if (!DEF[n.type]) continue;
-                let u = this.units.get(n.id);
-                if (!u || u.type !== n.type) {
-                    u?.dispose();
-                    u = new Unit(this.ac, n);
-                    this.units.set(n.id, u);
-                    if (this.playing) u.fx.start?.();
-                }
-                u.apply(n);
-            }
-            for (const u of this.units.values()) u.output.disconnect();
-            for (const c of doc.connections) {
-                const a = this.units.get(c.from.node), b = this.units.get(c.to.node);
-                if (a && b?.input) a.output.connect(b.input);
-            }
-            for (const u of this.units.values()) if (u.def.sink) u.output.connect(this.destination);
-        }
-        set(id, key, value) { this.units.get(id)?.fx.set(key, value); }
-        start(at) { this.playing = true; for (const u of this.units.values()) u.fx.start?.(at); }
-        stop() { this.playing = false; for (const u of this.units.values()) u.fx.stop?.(); }
-        restart(id) { if (this.playing) this.units.get(id)?.fx.start?.(); }
     }
 
     // ---- transport -----------------------------------------------------------
@@ -599,7 +281,7 @@
             master = ac.createGain();
             master.gain.value = $('master').value / 100;
             master.connect(ac.destination);
-            engine = new Engine(ac, master);
+            engine = new AudioPatchEngine(ac, master, {units, buffers: loaded});
             engine.sync(editor.getDocument());
         }
         if (engine.playing) {
@@ -626,20 +308,10 @@
             document.querySelectorAll('[data-meter]').forEach((m) => { m.style.width = '0'; });
             return;
         }
-        const data = new Float32Array(512);
-        for (const u of engine.units.values()) {
-            const bar = editor.element.querySelector(`[data-meter="${u.id}"]`);
-            if (!bar) continue;
-            let v = 0;
-            if (u.fx.analyser) {
-                u.fx.analyser.getFloatTimeDomainData(data);
-                let sum = 0;
-                for (const s of data) sum += s * s;
-                v = Math.min(1, Math.sqrt(sum / data.length) * 3);
-            } else if (u.fx.comp) {
-                v = Math.min(1, -u.fx.comp.reduction / 20);
-            }
-            bar.style.width = `${Math.round(v * 100)}%`;
+        for (const id of engine.unitIds()) {
+            const bar = editor.element.querySelector(`[data-meter="${id}"]`);
+            const v = engine.meter(id);
+            if (bar && v !== null) bar.style.width = `${Math.round(v * 100)}%`;
         }
         requestAnimationFrame(meters);
     }
@@ -661,45 +333,18 @@
 
     $('bounce').onclick = async () => {
         const doc = editor.getDocument();
-        const sampleIds = doc.nodes.filter((n) => n.type === 'sample').map((n) => n.id);
-        const base = Math.max(4, ...sampleIds.map((id) => loaded.get(id)?.duration ?? 0));
-        const seconds = base + ($('tail').checked ? 3 : 0);
+        const buffers = new Map(doc.nodes.filter((n) => n.type === 'sample' && loaded.has(n.id)).map((n) => [n.id, loaded.get(n.id)]));
         status('bouncing…');
-
-        const off = new OfflineAudioContext(2, Math.ceil(SR * seconds), SR);
-        const out = off.createGain();
-        out.gain.value = $('master').value / 100;
-        out.connect(off.destination);
-        const offline = new Engine(off, out);
-        offline.sync(doc);
-        offline.start(0);
         // sources end with the material, so delay and reverb tails ring out after it
-        for (const u of offline.units.values()) u.fx.end?.(base);
-        const rendered = await off.startRendering();
+        const rendered = await AudioPatchEngine.bounce(doc, {units, buffers, tail: $('tail').checked ? 3 : 0, gain: $('master').value / 100});
 
         const a = el('a');
-        a.href = URL.createObjectURL(new Blob([wav(rendered)], {type: 'audio/wav'}));
+        a.href = URL.createObjectURL(WavEncoder.blob(rendered));
         a.download = 'patch.wav';
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        status(`bounced ${seconds.toFixed(1)} s to patch.wav`);
+        status(`bounced ${rendered.duration.toFixed(1)} s to patch.wav`);
     };
-
-    /** 16-bit PCM WAV of an AudioBuffer. */
-    function wav(buf) {
-        const ch = buf.numberOfChannels, n = buf.length, bytes = 44 + n * ch * 2;
-        const v = new DataView(new ArrayBuffer(bytes));
-        const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-        str(0, 'RIFF'); v.setUint32(4, bytes - 8, true); str(8, 'WAVE'); str(12, 'fmt ');
-        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
-        v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true);
-        v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * ch * 2, true);
-        const data = [...Array(ch)].map((_, c) => buf.getChannelData(c));
-        for (let i = 0, o = 44; i < n; i++) {
-            for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, Math.max(-1, Math.min(1, data[c][i])) * 0x7fff, true);
-        }
-        return v.buffer;
-    }
 </script>
 </body>
 </html>

@@ -169,8 +169,8 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `disabled`). Dropping onto a wire keeps the drop spot only when free, else `insertNode` places it beside the source;
   an inserted node joins the group both wire ends share (`WorkflowModel.addToGroup`).
   Example: `examples/audio.html` — a Web Audio patch editor (11 unit types, live sliders, bypass/collapse, groups,
-  generated drum loop + reverb impulse, Save/Load via localStorage, offline WAV bounce); the page keeps an `Engine`
-  that `sync`s the document into a Web Audio graph (units persist across syncs so sources keep playing).
+  generated drum loop + reverb impulse, Save/Load via localStorage, offline WAV bounce), built on `jsngraph/audio`
+  (below); the page keeps the look (tag + colour per unit type), the node bodies, the patch and the transport.
   Example: `examples/storyboard.html` — an invented film storyboard in two views (tabs) over two editors that share node
   ids and keep label + meta in sync: glowing cards + a diamond decision node (transparent `.wf-node` via `:has()`, the
   body draws the rotated square), details panel bound to `meta`, simulated run; and an infinite canvas of shot cards with
@@ -440,6 +440,17 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   clear), `produce: true` shows "+" on the hovered row, values ≤ 0 are alerts, `RecordIcons` (15 line glyphs or a
   drawer), `RecordTheme` light/dark, Camera pan/zoom/fit. `test/Records.test.ts`. Example: `examples/records.html`
   (made-up bike supply chain with a recycling loop).
+
+- `audio/` — patch documents as Web Audio (subpath `jsngraph/audio`). `AudioPatchEngine(ctx, destination, {units,
+  buffers})`: `sync(doc)` keeps a graph in step with a WorkflowEditor document whose node types are audio units (units
+  persist across syncs so sources keep playing; new ones start when playing; removed ones are disposed; `disabled` =
+  bypass: input straight to output, sources muted), `set(id, key, value)` live, `start`/`stop`/`end(t)`, `setBuffer`
+  (restarts that source), `meter(id)` 0…1, static `bounce(doc, {seconds, tail, gain, sampleRate})` via
+  OfflineAudioContext. `AudioUnits`: registry (`register`/`get`/`list`/`defaults`) with eleven built-ins (osc, sample,
+  gain, filter, eq, comp, dist, delay, reverb, pan, output), each `params` (`AudioParamSpec` range/select/toggle/file/meter
+  with `format`) + `build(ctx, host)` → `AudioUnitFx` {in, out, set, start/stop/end, meter}; static formats `pct`/`hz`/
+  `db`/`ms`/`pan`. `AudioMaterial`: seeded `drumLoop(sr, bpm)`, `impulse`, `driveCurve`, `toBuffer`. `WavEncoder`:
+  `encode`/`blob` (16-bit PCM). `test/Audio.test.ts` (engine against a fake AudioContext).
 
 - `iso/` — `IsoEditor` (subpath `jsngraph/iso`): isometric architecture diagrams, plan + milestones I1–I6 in
   `docs/iso-editor.md` (status I1–I3 = editor with connectors). DOM + SVG on one stage moved by `view/Camera` (CSS transform): the floor is

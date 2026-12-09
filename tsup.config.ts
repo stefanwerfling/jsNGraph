@@ -18,7 +18,8 @@ export default defineConfig([
             rack: 'src/rack.ts',
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',
-            ocean: 'src/ocean.ts'
+            ocean: 'src/ocean.ts',
+            audio: 'src/audio.ts'
         },
         format: ['esm', 'cjs'],
         splitting: true,
