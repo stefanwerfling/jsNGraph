@@ -27,7 +27,7 @@
     #presets button:hover, #controls button:hover { border-color: #3b4566; }
     #presets button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, #11151f); }
     #stageWrap { position: relative; flex: 1; min-height: 0; }
-    #stage { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; display: block; }
+    #stage { position: absolute; inset: 0; }
     #hint { position: absolute; left: 12px; right: 270px; top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 12px system-ui, sans-serif; color: #8791ab; pointer-events: none;
         text-shadow: 0 1px 2px #000; }
     #stats { position: absolute; right: 12px; top: 10px; font: 12px ui-monospace, monospace; color: #8791ab; pointer-events: none;
@@ -100,7 +100,7 @@
     <section id="view">
         <div id="presets"></div>
         <div id="stageWrap">
-            <canvas id="stage"></canvas>
+            <div id="stage"></div>
             <div id="hint">Click the floor to cast the effect there</div>
             <div id="stats"></div>
         </div>
@@ -121,216 +121,17 @@
     // A visual-effects graph: emitters feed motion modules, a Render node turns
     // particles into a layer, layers (plus lightning, flashes, shockwaves, shakes
     // and decals) meet in the Effect node. jsNGraph's WorkflowEditor draws and
-    // edits the graph; this page compiles the document into layers and plays them
-    // on a 2D canvas with sprites it paints itself (no image files).
+    // edits the graph; VfxGraph compiles the document into effects and a VfxStage
+    // plays them on a 2.5D canvas with procedural sprites (no image files).
 
-    const {WorkflowEditor} = JSNGraph;
+    const {WorkflowEditor, VfxStage, VfxGraph, VfxPalette, VfxSprites, VfxNoise} = JSNGraph;
     const $ = (id) => document.getElementById(id);
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
 
-    // ---- colours ------------------------------------------------------------
-
-    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    const GRADS = {
-        fire: ['#fff6d2', '#ffd56a', '#ff8a1e', '#d2380c', '#5a1206'],
-        ember: ['#fff4c8', '#ffbe4d', '#ff6a1a', '#8f1a06'],
-        smoke: ['#6a5f58', '#45403d', '#2d2b2d', '#1c1c20'],
-        'hot smoke': ['#ffb050', '#7a5040', '#403a3a', '#252427'],
-        blood: ['#d0182a', '#9c0d1a', '#62060e'],
-        mist: ['#e04050', '#a01828', '#5a0c14'],
-        electric: ['#ffffff', '#d4ecff', '#6abaff', '#3550ff'],
-        fog: ['#a7b6c8', '#8395aa', '#68798f'],
-        spirit: ['#f0fffb', '#86ffe4', '#5ec8ff', '#8d5fff', '#3a1a80'],
-        toxic: ['#f0ffb8', '#a6ff3e', '#33c24e', '#0d4a22'],
-        debris: ['#5a4838', '#3a2e25', '#241d18'],
-        white: ['#ffffff', '#ffffff']
-    };
-    const GRAD_RGB = Object.fromEntries(Object.entries(GRADS).map(([k, v]) => [k, v.map(hex)]));
-    const LIGHTS = {cold: '#8fd0ff', warm: '#ffb24a', red: '#ff3b3b', violet: '#b07bff', green: '#8dff6a', white: '#ffffff'};
-
-    /** Colour of a gradient at t (0…1) in 16 steps, as a CSS string — few distinct
-     *  values, so tinted sprites can be cached per step. */
-    const GRAD_STEPS = Object.fromEntries(Object.entries(GRAD_RGB).map(([name, stops]) => [name, [...Array(16)].map((_, s) => {
-        const f = s / 15 * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(f)), u = f - i;
-        const c = stops[i].map((v, k) => Math.round(lerp(v, stops[i + 1][k], u)));
-        return `rgb(${c[0]},${c[1]},${c[2]})`;
-    })]));
-    function gradStep(name, t) {
-        return (GRAD_STEPS[name] ?? GRAD_STEPS.white)[Math.min(15, Math.floor(clamp(t) * 16))];
-    }
-
-    // ---- noise ------------------------------------------------------------
-
-    function hash2(x, y) {
-        let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
-        h = Math.imul(h ^ (h >>> 13), 1274126177);
-        return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-    }
-    function vnoise(x, y) {
-        const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-        const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-        const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
-        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-    }
-    const fbm = (x, y) => (vnoise(x, y) + vnoise(x * 2, y * 2) / 2 + vnoise(x * 4, y * 4) / 4 + vnoise(x * 8, y * 8) / 8) / 1.875;
-
-    // ---- sprites: grey masks painted once, tinted on demand -----------------
-
-    const S = 96;
-    function canvas(w = S, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-    /** Per-pixel mask: fn(u, v) in −1…1 returns alpha or [lum, alpha]. */
-    function pixels(fn) {
-        const c = canvas(), g = c.getContext('2d'), img = g.createImageData(S, S);
-        for (let y = 0; y < S; y++) {
-            for (let x = 0; x < S; x++) {
-                const r = fn((x + 0.5) / S * 2 - 1, (y + 0.5) / S * 2 - 1);
-                const [l, a] = Array.isArray(r) ? r : [1, r];
-                const i = (y * S + x) * 4;
-                img.data[i] = img.data[i + 1] = img.data[i + 2] = clamp(l) * 255;
-                img.data[i + 3] = clamp(a) * 255;
-            }
-        }
-        g.putImageData(img, 0, 0);
-        return c;
-    }
-    function drawn(paint) { const c = canvas(); paint(c.getContext('2d')); return c; }
-
-    const MASKS = {
-        glow: pixels((u, v) => Math.max(0, 1 - Math.hypot(u, v)) ** 2.4),
-        spark: pixels((u, v) => Math.exp(-(u * u * 3 + v * v * 110)) + 0.25 * Math.exp(-(u * u * 6 + v * v * 20))),
-        ember: pixels((u, v) => { const r = Math.hypot(u, v); return Math.exp(-r * r * 22) + 0.3 * Math.max(0, 1 - r) ** 4; }),
-        puff: pixels((u, v) => {
-            const r = Math.hypot(u, v), n = fbm(u * 2.2 + 3, v * 2.2 + 7);
-            const rr = r / (0.62 + 0.38 * n);
-            return [0.72 + 0.28 * clamp(0.5 - v * 0.5), Math.max(0, 1 - rr) ** 1.2 * (0.55 + 0.45 * fbm(u * 4 + 1, v * 4 + 2))];
-        }),
-        smoke: pixels((u, v) => {
-            const r = Math.hypot(u, v), n = fbm(u * 2.6 + 11, v * 2.6 + 5);
-            return [0.65 + 0.35 * n, clamp((n - 0.28) * 2.4) * Math.max(0, 1 - r) ** 1.1];
-        }),
-        droplet: drawn((g) => {
-            g.fillStyle = '#d8d8d8';
-            g.beginPath();
-            g.arc(S * 0.64, S / 2, S * 0.2, -Math.PI / 2, Math.PI / 2);
-            g.quadraticCurveTo(S * 0.36, S * 0.66, S * 0.08, S / 2);
-            g.quadraticCurveTo(S * 0.36, S * 0.34, S * 0.64, S * 0.3);
-            g.fill();
-            g.fillStyle = '#ffffff';
-            g.beginPath();
-            g.ellipse(S * 0.68, S * 0.42, S * 0.07, S * 0.04, -0.4, 0, Math.PI * 2);
-            g.fill();
-        }),
-        shard: drawn((g) => {
-            const pts = [...Array(7)].map((_, i) => {
-                const a = i / 7 * Math.PI * 2 + hash2(i, 3) * 0.5, r = S * (0.22 + 0.24 * hash2(i, 9));
-                return [S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r];
-            });
-            pts.forEach((p, i) => {
-                const q = pts[(i + 1) % pts.length];
-                const l = Math.round(110 + 145 * hash2(i, 21));
-                g.fillStyle = `rgb(${l},${l},${l})`;
-                g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.closePath(); g.fill();
-            });
-        }),
-        wisp: pixels((u, v) => {
-            const r = Math.hypot(u, v), a = Math.atan2(v, u);
-            const t = (a + Math.PI * 0.85) / (Math.PI * 1.3);
-            const taper = t > 0 && t < 1 ? Math.sin(Math.PI * t) ** 1.5 : 0;
-            return Math.exp(-(((r - 0.58) / 0.12) ** 2)) * taper + 0.18 * Math.max(0, 1 - r) ** 2;
-        }),
-        // decals
-        splat: (() => {
-            const drops = [...Array(9)].map((_, i) => {
-                const a = hash2(i, 41) * Math.PI * 2, d = 0.62 + 0.3 * hash2(i, 42);
-                return [Math.cos(a) * d, Math.sin(a) * d, 0.035 + 0.06 * hash2(i, 43)];
-            });
-            return pixels((u, v) => {
-                const r = Math.hypot(u, v), a = Math.atan2(v, u);
-                const edge = 0.36 + 0.16 * fbm(Math.cos(a) * 1.5 + 5, Math.sin(a) * 1.5 + 5)
-                    + 0.3 * Math.max(0, vnoise(a * 2.6 + 10, 1.7) - 0.62) * 2.6;
-                let al = clamp((edge - r) * 30);
-                for (const [x, y, s] of drops) al = Math.max(al, clamp((s - Math.hypot(u - x, v - y)) * 60));
-                return [0.75 + 0.25 * fbm(u * 5, v * 5), al * 0.95];
-            });
-        })(),
-        scorch: pixels((u, v) => {
-            const r = Math.hypot(u, v), n = fbm(u * 3 + 20, v * 3 + 20);
-            return [0.4 + 0.3 * n, clamp(1 - r / (0.55 + 0.45 * n)) ** 0.8 * 0.95];
-        }),
-        frost: drawn((g) => {
-            g.translate(S / 2, S / 2);
-            g.strokeStyle = '#fff';
-            g.lineCap = 'round';
-            g.shadowColor = '#fff';
-            g.shadowBlur = 5;
-            for (let i = 0; i < 7; i++) {
-                g.save();
-                g.rotate(i / 7 * Math.PI * 2 + hash2(i, 5) * 0.3);
-                const len = S * (0.3 + 0.15 * hash2(i, 6));
-                g.lineWidth = 2.2;
-                g.beginPath(); g.moveTo(0, 0); g.lineTo(len, 0); g.stroke();
-                g.lineWidth = 1.3;
-                for (let k = 1; k < 4; k++) {
-                    const x = len * k / 4, b = len * 0.22 * (1 - k / 5);
-                    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + b * 0.6, -b); g.moveTo(x, 0); g.lineTo(x + b * 0.6, b); g.stroke();
-                }
-                g.restore();
-            }
-        }),
-        rune: drawn((g) => {
-            g.translate(S / 2, S / 2);
-            g.strokeStyle = '#fff';
-            g.shadowColor = '#fff';
-            g.shadowBlur = 4;
-            g.lineWidth = 1.6;
-            g.beginPath(); g.arc(0, 0, S * 0.44, 0, Math.PI * 2); g.stroke();
-            g.beginPath(); g.arc(0, 0, S * 0.35, 0, Math.PI * 2); g.stroke();
-            for (const off of [0, Math.PI]) {
-                g.beginPath();
-                for (let i = 0; i <= 3; i++) {
-                    const a = off + i / 3 * Math.PI * 2 - Math.PI / 2;
-                    g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * S * 0.35, Math.sin(a) * S * 0.35);
-                }
-                g.stroke();
-            }
-            g.lineWidth = 1.3;
-            for (let i = 0; i < 12; i++) {
-                const a = i / 12 * Math.PI * 2;
-                g.save(); g.rotate(a); g.translate(S * 0.395, 0);
-                g.beginPath(); g.moveTo(-3, -3); g.lineTo(3, 0); g.lineTo(-3, 3);
-                if (i % 3 === 0) { g.moveTo(0, -4); g.lineTo(0, 4); }
-                g.stroke(); g.restore();
-            }
-        })
-    };
-    const SPRITES = ['glow', 'spark', 'ember', 'puff', 'smoke', 'droplet', 'shard', 'wisp'];
-
-    /** A mask tinted with one colour; grey shading of the mask survives (multiply). */
-    const tints = new Map();
-    const TINT_CAP = 400;                   // ~15 MB of 96×96 canvases
-    function tint(mask, color) {
-        const key = `${mask}|${color}`;
-        let c = tints.get(key);
-        if (c) {
-            // least recently used order: a hit moves to the end
-            tints.delete(key);
-        } else {
-            c = canvas();
-            const g = c.getContext('2d');
-            g.drawImage(MASKS[mask], 0, 0);
-            g.globalCompositeOperation = 'multiply';
-            g.fillStyle = color;
-            g.fillRect(0, 0, S, S);
-            g.globalCompositeOperation = 'destination-in';
-            g.drawImage(MASKS[mask], 0, 0);
-        }
-        tints.set(key, c);
-        if (tints.size > TINT_CAP) tints.delete(tints.keys().next().value);
-        return c;
-    }
+    // Simulation, drawing, sprites and gradients live in jsngraph/vfx; the page owns the node types, their
+    // bodies, the presets, the arena art and the wiring.
+    const palette = new VfxPalette();
+    const GRADS = palette.gradientNames(), LIGHTS = palette.lightNames(), SPRITES = VfxSprites.PARTICLES;
 
     // ---- node types -----------------------------------------------------------
 
@@ -368,20 +169,20 @@
             range('bounce', 'Bounce', 0, 100, 30, fmt.pct), toggle('splat', 'Splat', ['off', 'on'], 'off'),
             range('splatSize', 'Splat size', 2, 60, 14, fmt.px)]},
         {type: 'sprite', label: 'Render', tag: 'DRAW', color: '#b57bff', in: 'p', out: 'l', params: [
-            select('sprite', 'Sprite', SPRITES, 'glow'), select('grad', 'Colour', Object.keys(GRADS), 'fire'),
+            select('sprite', 'Sprite', SPRITES, 'glow'), select('grad', 'Colour', GRADS, 'fire'),
             toggle('blend', 'Blend', ['add', 'alpha'], 'add'), range('size', 'Size start', 1, 400, 30, fmt.px),
             range('end', 'Size end', 0, 500, 10, fmt.px), range('opacity', 'Opacity', 0, 100, 90, fmt.pct),
             range('stretch', 'Stretch', 0, 40, 0, fmt.x10)]},
         {type: 'bolt', label: 'Lightning', tag: 'BOLT', color: '#ffd166', out: 'l', params: [
             range('strikes', 'Strikes', 1, 8, 3, fmt.n), range('branches', 'Branches', 0, 10, 4, fmt.n),
             range('jitter', 'Jitter', 0, 100, 55, fmt.pct), range('height', 'Height', 80, 440, 360, fmt.px),
-            select('color', 'Colour', Object.keys(LIGHTS), 'cold')]},
+            select('color', 'Colour', LIGHTS, 'cold')]},
         {type: 'flash', label: 'Flash', tag: 'LIGHT', color: '#ffd166', out: 'l', params: [
-            select('color', 'Colour', Object.keys(LIGHTS), 'warm'), range('radius', 'Radius', 20, 600, 260, fmt.px),
+            select('color', 'Colour', LIGHTS, 'warm'), range('radius', 'Radius', 20, 600, 260, fmt.px),
             range('intensity', 'Intensity', 0, 100, 80, fmt.pct), range('duration', 'Duration', 50, 10000, 400, fmt.ms, {log: true}),
             range('hold', 'Hold', 0, 100, 0, fmt.pct), range('flicker', 'Flicker', 0, 100, 0, fmt.pct)]},
         {type: 'wave', label: 'Shockwave', tag: 'WAVE', color: '#ffd166', out: 'l', params: [
-            select('color', 'Colour', Object.keys(LIGHTS), 'warm'), range('radius', 'Radius', 20, 500, 200, fmt.px),
+            select('color', 'Colour', LIGHTS, 'warm'), range('radius', 'Radius', 20, 500, 200, fmt.px),
             range('duration', 'Duration', 100, 2000, 500, fmt.ms), range('thickness', 'Thickness', 1, 40, 8, fmt.px)]},
         {type: 'shake', label: 'Shake', tag: 'SHAKE', color: '#ffd166', out: 'l', params: [
             range('amount', 'Amount', 0, 40, 10, fmt.px), range('duration', 'Duration', 50, 2000, 400, fmt.ms)]},
@@ -622,91 +423,18 @@
         return {nodes, connections};
     }
 
-    // ---- compile: document → layers ---------------------------------------------
-
-    let outputs = [];                     // [{id, repeat, layers}]
-    const current = new Map();            // layer key → layer, so running effects follow slider moves
-    const LAYER_SOURCES = new Set(['bolt', 'flash', 'wave', 'shake', 'mark']);
-    const MODULES = new Set(['motion', 'noise', 'collide']);
+    // ---- compile: document → effects (VfxGraph), played by a VfxStage ------------------
 
     function compile() {
-        const doc = editor.getDocument();
-        const nodes = new Map(doc.nodes.map((n) => [n.id, n]));
-        const into = new Map();
-        for (const c of doc.connections) {
-            if (!into.has(c.to.node)) into.set(c.to.node, []);
-            into.get(c.to.node).push(c);
-        }
-
-        // particle chains upstream of a Render node: emitter + the modules after it
-        const chains = (id, conns, seen) => {
-            const n = nodes.get(id);
-            if (!n || seen.has(id)) return [];
-            seen = new Set(seen).add(id);
-            if (n.type === 'burst' || n.type === 'stream') {
-                return n.disabled ? [] : [{emit: {type: n.type, ...metaOf(n)}, mods: {}, nodes: [id], conns}];
-            }
-            if (!MODULES.has(n.type)) return [];
-            return (into.get(id) ?? []).flatMap((c) => chains(c.from.node, [c.id, ...conns], seen).map((ch) => ({
-                ...ch, nodes: [...ch.nodes, id], mods: n.disabled ? ch.mods : {...ch.mods, [n.type]: metaOf(n)}
-            })));
-        };
-        const layers = (id, delay, conns, path, seen) => {
-            const n = nodes.get(id);
-            if (!n || seen.has(id)) return [];
-            seen = new Set(seen).add(id);
-            path = [id, ...path];
-            const m = metaOf(n);
-            if (n.type === 'delay') {
-                const d = delay + (n.disabled ? 0 : m.delay / 1000);
-                return (into.get(id) ?? []).flatMap((c) => layers(c.from.node, d, [c.id, ...conns], path, seen));
-            }
-            if (n.disabled) return [];
-            if (LAYER_SOURCES.has(n.type)) return [{key: path.join('>'), kind: n.type, p: m, delay, conns, nodes: path}];
-            if (n.type !== 'sprite') return [];
-            return (into.get(id) ?? []).flatMap((c) => chains(c.from.node, [c.id], seen).map((ch) => ({
-                key: [...ch.nodes, ...path].join('>'), kind: 'particles', delay, look: m, emit: ch.emit, mods: ch.mods,
-                conns: [...ch.conns, ...conns], nodes: [...ch.nodes, ...path]
-            })));
-        };
-
-        outputs = doc.nodes.filter((n) => n.type === 'effect' && !n.disabled).map((o) => ({
-            id: o.id,
-            repeat: metaOf(o).repeat,
-            layers: (into.get(o.id) ?? []).flatMap((c) => layers(c.from.node, 0, [c.id], [o.id], new Set()))
-        }));
-        current.clear();
-        for (const o of outputs) for (const l of o.layers) current.set(l.key, l);
-        markUsedSprites(doc);
+        stage.setEffects(VfxGraph.compile(editor.getDocument(), {params: metaOf}));
+        markUsedSprites(editor.getDocument());
     }
 
-    // ---- the arena: projection, background ------------------------------------
-
-    const stage = $('stage'), g = stage.getContext('2d');
-    const SQ = 0.45;                        // floor squash (z → screen y)
-    const view = {w: 0, h: 0, dpr: 1, k: 1, ox: 0, oy: 0};
-    let bg = null;
-    const sx = (x) => view.ox + x * view.k;
-    const sy = (y, z) => view.oy + (z * SQ - y) * view.k;
-
-    function resize() {
-        const r = stage.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2) return;
-        view.dpr = Math.min(2, devicePixelRatio || 1);
-        view.w = r.width; view.h = r.height;
-        stage.width = Math.round(r.width * view.dpr);
-        stage.height = Math.round(r.height * view.dpr);
-        view.k = Math.min(r.width / 960, r.height / 610);
-        view.ox = r.width / 2;
-        view.oy = r.height - 150 * view.k;
-        bg = paintBackground();
-    }
-
-    function paintBackground() {
-        const c = canvas(stage.width, stage.height), b = c.getContext('2d');
-        b.scale(view.dpr, view.dpr);
-        const {w, h, k} = view;
-        const horizon = sy(0, -280);
+    // the arena art: night sky, broken pillars on the horizon, a stone floor, a faint casting circle, haze
+    const {hash2} = VfxNoise;
+    function paintArena(b, view, P) {
+        const {width: w, height: h, k, squash} = view;
+        const horizon = P.y(0, -280);
         const sky = b.createLinearGradient(0, 0, 0, horizon);
         sky.addColorStop(0, '#04040a');
         sky.addColorStop(1, '#151226');
@@ -717,10 +445,9 @@
             b.fillStyle = `rgba(200,210,255,${0.15 + 0.5 * hash2(i, 3) ** 3})`;
             b.fillRect(x, y, 1.2, 1.2);
         }
-        // broken pillars on the horizon
         b.fillStyle = '#0b0a14';
         for (let i = 0; i < 9; i++) {
-            const x = sx(-520 + i * 130 + 40 * hash2(i, 7)), pw = (14 + 10 * hash2(i, 8)) * k;
+            const x = P.x(-520 + i * 130 + 40 * hash2(i, 7)), pw = (14 + 10 * hash2(i, 8)) * k;
             const ph = (60 + 120 * hash2(i, 9)) * k;
             b.beginPath();
             b.moveTo(x - pw / 2, horizon + 2);
@@ -730,7 +457,6 @@
             b.lineTo(x + pw / 2, horizon + 2);
             b.fill();
         }
-        // stone floor
         const X = 480, Z = 280, T = 60;
         b.fillStyle = '#121119';
         b.fillRect(0, horizon, w, h - horizon);
@@ -740,21 +466,19 @@
                 b.fillStyle = `rgb(${l},${l - 1},${l + 5})`;
                 const j = 2;
                 b.beginPath();
-                b.moveTo(sx(x + j), sy(0, z + j)); b.lineTo(sx(x + T - j), sy(0, z + j));
-                b.lineTo(sx(x + T - j), sy(0, z + T - j)); b.lineTo(sx(x + j), sy(0, z + T - j));
+                b.moveTo(P.x(x + j), P.y(0, z + j)); b.lineTo(P.x(x + T - j), P.y(0, z + j));
+                b.lineTo(P.x(x + T - j), P.y(0, z + T - j)); b.lineTo(P.x(x + j), P.y(0, z + T - j));
                 b.fill();
             }
         }
-        // faint casting circle
         b.save();
-        b.translate(sx(0), sy(0, 0));
-        b.scale(1, SQ);
+        b.translate(P.x(0), P.y(0, 0));
+        b.scale(1, squash);
         b.strokeStyle = 'rgba(150,140,200,0.10)';
         b.lineWidth = 2 * k;
         b.beginPath(); b.arc(0, 0, 150 * k, 0, Math.PI * 2); b.stroke();
         b.beginPath(); b.arc(0, 0, 136 * k, 0, Math.PI * 2); b.stroke();
         b.restore();
-        // distance haze and vignette
         const haze = b.createLinearGradient(0, horizon - 40 * k, 0, horizon + 90 * k);
         haze.addColorStop(0, 'rgba(40,34,70,0)');
         haze.addColorStop(0.5, 'rgba(40,34,70,0.35)');
@@ -766,432 +490,49 @@
         v.addColorStop(1, 'rgba(0,0,0,0.7)');
         b.fillStyle = v;
         b.fillRect(0, 0, w, h);
-        return c;
     }
 
-    // ---- simulation ----------------------------------------------------------
-
-    const MAX_PARTICLES = 7000;
-    let live = [];                          // running effect instances
-    let decals = [];
-    let simTime = 0, total = 0;
-    let origin = {x: 0, z: 0};
-    const nextAt = new Map();               // output id → sim time of the next repeat
-
-    function cast(out, at = origin) {
-        live.push({out: out.id, ox: at.x, oz: at.z, t: 0, layers: out.layers.map((def) => ({
-            key: def.key, def, ps: [], fired: false, carry: 0, done: false, strike: -1, bolt: null, seed: Math.random() * 1000
-        }))});
-    }
-    function castAll(at = origin) {
-        paused = false;                     // ?at= froze the first cast; any cast plays again
-        for (const o of outputs) {
-            cast(o, at);
-            nextAt.set(o.id, simTime + o.repeat);
-        }
-    }
-
-    function randDir() {
-        const z = rand(-1, 1), a = rand(0, Math.PI * 2), r = Math.sqrt(1 - z * z);
-        return [Math.cos(a) * r, z, Math.sin(a) * r];
-    }
-    function spawn(L, inst, def) {
-        if (total >= MAX_PARTICLES) return;
-        const e = def.emit, mo = def.mods.motion;
-        let pos, out;
-        const R = e.radius, H = e.height;
-        if (e.shape === 'ring') {
-            const a = rand(0, Math.PI * 2);
-            pos = [Math.cos(a) * R, H, Math.sin(a) * R]; out = [Math.cos(a), 0, Math.sin(a)];
-        } else if (e.shape === 'disc') {
-            const a = rand(0, Math.PI * 2), r = R * Math.sqrt(Math.random());
-            pos = [Math.cos(a) * r, H, Math.sin(a) * r]; out = [Math.cos(a) * 0.9, 0.44, Math.sin(a) * 0.9];
-        } else if (e.shape === 'area') {
-            const a = rand(0, Math.PI * 2);
-            pos = [rand(-R, R), H * Math.random(), rand(-R, R) * 0.6]; out = [Math.cos(a), 0, Math.sin(a)];
-        } else if (e.shape === 'column') {
-            const a = rand(0, Math.PI * 2);
-            pos = [0, H + R * Math.random(), 0]; out = [Math.cos(a), 0, Math.sin(a)];
-        } else {
-            const d = randDir(), r = R * Math.cbrt(Math.random());
-            pos = [d[0] * r, H + d[1] * r, d[2] * r]; out = d;
-        }
-        let v = [0, 0, 0];
-        if (mo) {
-            const dir = mo.dir === 'up' ? [0, 1, 0] : mo.dir === 'random' ? randDir() : out;
-            const s = mo.spread / 100, rd = randDir();
-            const d = [dir[0] + rd[0] * s * 1.2, dir[1] + rd[1] * s * 1.2, dir[2] + rd[2] * s * 1.2];
-            const len = Math.hypot(...d) || 1, sp = mo.speed * (1 - s * 0.5 * Math.random());
-            v = d.map((c) => c / len * sp);
-        }
-        L.ps.push({x: pos[0], y: pos[1], z: pos[2], vx: v[0], vy: v[1], vz: v[2], age: 0,
-            life: e.life * rand(0.7, 1.3), sz: rand(0.75, 1.25), rot: rand(0, 6.283), rs: rand(-1.5, 1.5), splat: false});
-        total++;
-    }
-
-    function stepParticles(L, inst, def, lt, dt) {
-        const e = def.emit;
-        if (e.type === 'burst') {
-            if (!L.fired) { L.fired = true; for (let i = 0; i < e.count; i++) spawn(L, inst, def); }
-        } else if (lt < e.duration) {
-            L.carry += e.rate * dt;
-            while (L.carry >= 1) { L.carry--; spawn(L, inst, def); }
-        }
-        const mo = def.mods.motion, no = def.mods.noise, co = def.mods.collide;
-        const grav = mo?.gravity ?? 0, drag = Math.exp(-(mo?.drag ?? 0) * dt);
-        const f = (no?.scale ?? 10) / 1000, str = no?.strength ?? 0, wind = no?.wind ?? 0;
-        const keep = [];
-        for (const p of L.ps) {
-            p.age += dt;
-            if (p.age >= p.life) { total--; continue; }
-            p.vy -= grav * dt;
-            if (str) {
-                const a = vnoise(p.x * f + L.seed, p.y * f + simTime * 0.35) * Math.PI * 4;
-                p.vx += Math.cos(a) * str * dt;
-                p.vy += Math.sin(a) * str * dt;
-                p.vz += Math.cos(a * 1.3 + 1) * str * 0.5 * dt;
-            }
-            p.vx += wind * dt;
-            p.vx *= drag; p.vy *= drag; p.vz *= drag;
-            p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-            if (co && p.y < 0 && p.vy < 0) {
-                const hit = -p.vy;
-                p.y = 0;
-                if (co.splat === 'on' && !p.splat && hit > 60) {
-                    p.splat = true;
-                    const t = p.age / p.life;
-                    // streak along the way the drop travelled, darker than the drop itself
-                    const along = Math.hypot(p.vx, p.vz);
-                    addDecal(inst.ox + p.x, inst.oz + p.z, co.splatSize * rand(0.6, 1.4) * p.sz, 'splat',
-                        gradStep(def.look.grad, Math.min(1, t + rand(0.3, 0.7))), false, 18,
-                        Math.atan2(p.vz, p.vx), Math.min(2.4, 1 + along / 260));
-                    if (co.bounce < 5) { total--; continue; }
-                }
-                p.vy = hit * co.bounce / 100;
-                p.vx *= 0.7; p.vz *= 0.7;
-                if (p.vy < 25) p.vy = 0;
-            }
-            keep.push(p);
-        }
-        L.ps = keep;
-        const emitting = e.type === 'burst' ? !L.fired : lt < e.duration;
-        L.done = !emitting && L.ps.length === 0;
-    }
-
-    function addDecal(x, z, r, mask, color, glow, fade, rot = rand(0, 6.283), stretch = 1) {
-        // a repeated mark on the same spot refreshes instead of piling up
-        const same = decals.find((d) => d.mask === mask && d.color === color && Math.hypot(d.x - x, d.z - z) < 4 && Math.abs(d.r - r) < 2);
-        if (same) { same.born = simTime; return; }      // fade-out restarts, fade-in (appear) does not
-        decals.push({x, z, r, mask, color, glow, fade, born: simTime, appear: simTime, rot, stretch});
-        if (decals.length > 600) decals.splice(0, decals.length - 600);
-    }
-    const MARKS = {
-        scorch: {mask: 'scorch', color: '#0b0706', glow: false},
-        blood: {mask: 'splat', color: '#6a0812', glow: false},
-        frost: {mask: 'frost', color: '#bfe8ff', glow: true},
-        rune: {mask: 'rune', color: '#9d7bff', glow: true}
-    };
-
-    /** Duration of a non-particle layer in seconds. */
-    const span = (def) => def.kind === 'bolt' ? 0.2 + def.p.strikes * 0.15 : def.kind === 'mark' ? 0 : def.p.duration / 1000;
-
-    function step(dt) {
-        simTime += dt;
-        for (const inst of live) {
-            inst.t += dt;
-            for (const L of inst.layers) {
-                if (L.done) continue;
-                const def = current.get(L.key) ?? L.def;
-                L.def = def;
-                const lt = inst.t - def.delay;
-                if (lt < 0) continue;
-                if (def.kind === 'particles') {
-                    stepParticles(L, inst, def, lt, dt);
-                } else if (def.kind === 'mark') {
-                    const m = MARKS[def.p.kind];
-                    addDecal(inst.ox, inst.oz, def.p.size, m.mask, m.color, m.glow, def.p.fade);
-                    L.done = true;
-                } else {
-                    L.done = lt > span(def);
-                }
-            }
-        }
-        live = live.filter((inst) => {
-            if (inst.layers.every((L) => L.done)) return false;
-            return true;
-        });
-        decals = decals.filter((d) => simTime - d.born < d.fade + 6);
-        if ($('auto').checked) {
-            for (const o of outputs) {
-                const at = nextAt.get(o.id);
-                if (at === undefined || at > simTime + o.repeat) nextAt.set(o.id, simTime + (at === undefined ? 0 : o.repeat));
-                if (simTime >= nextAt.get(o.id)) { cast(o); nextAt.set(o.id, simTime + o.repeat); }
-            }
-        }
-    }
-
-    // ---- drawing ---------------------------------------------------------------
-
-    function drawParticles(L, inst, def) {
-        const {k, dpr} = view, look = def.look;
-        const add = look.blend === 'add';
-        g.globalCompositeOperation = add ? 'lighter' : 'source-over';
-        const ps = add ? L.ps : [...L.ps].sort((a, b) => a.z - b.z);
-        const stretch = look.stretch / 10;
-        for (const p of ps) {
-            const t = p.age / p.life;
-            const a = look.opacity / 100 * clamp(t / 0.08) * (1 - clamp((t - 0.55) / 0.45) ** 2);
-            if (a <= 0.004) continue;
-            const size = Math.max(0.5, lerp(look.size, look.end, t) * p.sz * k);
-            const img = tint(look.sprite, gradStep(look.grad, t));
-            const x = sx(inst.ox + p.x) + shake.x, y = sy(p.y, inst.oz + p.z) + shake.y;
-            let c, s, lx = size, ly = size;
-            if (stretch > 0) {
-                const vx = p.vx, vy = p.vz * SQ - p.vy, sp = Math.hypot(vx, vy);
-                const ang = Math.atan2(vy, vx);
-                c = Math.cos(ang); s = Math.sin(ang);
-                lx = size * (1 + stretch * sp / 300);
-                ly = size * (look.sprite === 'spark' ? 1 : 0.9);
-            } else {
-                const r = p.rot + p.rs * p.age;
-                c = Math.cos(r); s = Math.sin(r);
-            }
-            g.globalAlpha = a;
-            g.setTransform(dpr * c * lx, dpr * s * lx, -dpr * s * ly, dpr * c * ly, dpr * x, dpr * y);
-            g.drawImage(img, -0.5, -0.5, 1, 1);
-        }
-        g.globalAlpha = 1;
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    /** Midpoint displacement between two 3D points. */
-    function crack(a, b, depth, jitter) {
-        if (depth === 0) return [a, b];
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-        const m = [(a[0] + b[0]) / 2 + rand(-1, 1) * len * jitter * 0.5, Math.max(0, (a[1] + b[1]) / 2 + rand(-1, 1) * len * jitter * 0.12),
-            (a[2] + b[2]) / 2 + rand(-1, 1) * len * jitter * 0.3];
-        return [...crack(a, m, depth - 1, jitter).slice(0, -1), ...crack(m, b, depth - 1, jitter)];
-    }
-    function makeBolt(p) {
-        const j = p.jitter / 100;
-        const top = [rand(-80, 80), p.height, rand(-30, 30)];
-        const main = crack(top, [0, 0, 0], 7, j * 0.9);
-        const branches = [];
-        for (let i = 0; i < p.branches; i++) {
-            const at = main[Math.floor(rand(0.12, 0.75) * main.length)];
-            const len = rand(0.25, 0.6) * p.height;
-            const end = [at[0] + rand(-1, 1) * len * 0.8, Math.max(8, at[1] - len * rand(0.4, 0.9)), at[2] + rand(-1, 1) * len * 0.3];
-            branches.push(crack(at, end, 5, j));
-        }
-        return {main, branches};
-    }
-    function drawBolt(L, inst, def, lt) {
-        const p = def.p, per = 0.15;
-        const i = Math.min(p.strikes - 1, Math.floor(lt / per));
-        if (i !== L.strike) { L.strike = i; L.bolt = makeBolt(p); }
-        const u = (lt - i * per) / per;
-        if (u > 1) return;
-        const a = (1 - u) ** 1.4 * rand(0.6, 1);
-        const col = LIGHTS[p.color], k = view.k;
-        g.globalCompositeOperation = 'lighter';
-        g.lineJoin = g.lineCap = 'round';
-        const path = (pts) => {
-            g.beginPath();
-            pts.forEach((q, n) => g[n ? 'lineTo' : 'moveTo'](sx(inst.ox + q[0]) + shake.x, sy(q[1], inst.oz + q[2]) + shake.y));
-        };
-        for (const [pts, w] of [[L.bolt.main, 1], ...L.bolt.branches.map((b) => [b, 0.45])]) {
-            path(pts);
-            for (const [lw, al, c] of [[16, 0.08, col], [6, 0.3, col], [1.8, 0.95, '#ffffff']]) {
-                g.lineWidth = Math.max(0.8, lw * w * k);
-                g.strokeStyle = c;
-                g.globalAlpha = al * a;
-                g.stroke();
-            }
-        }
-        // impact glow on the floor
-        groundGlow(inst, col, 120, 0.7 * a);
-        g.globalAlpha = 1;
-    }
-    function groundGlow(inst, col, radius, alpha) {
-        const k = view.k;
-        g.save();
-        g.globalCompositeOperation = 'lighter';
-        g.translate(sx(inst.ox) + shake.x, sy(0, inst.oz) + shake.y);
-        g.scale(1, SQ);
-        const gr = g.createRadialGradient(0, 0, 0, 0, 0, radius * k);
-        gr.addColorStop(0, col);
-        gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.globalAlpha = clamp(alpha);
-        g.fillStyle = gr;
-        g.beginPath(); g.arc(0, 0, radius * k, 0, Math.PI * 2); g.fill();
-        g.restore();
-    }
-    /** One-shot (hold 0): fast attack, squared decay. Held: smooth fade in and out, each (1 − hold) × duration
-     *  long — a repeat every hold × duration cross-fades into the next one at constant brightness. */
-    function flashEnvelope(p, lt, seed) {
-        const D = p.duration / 1000, hold = p.hold / 100;
-        const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
-        let e;
-        if (hold > 0) {
-            const f = Math.max(0.001, (1 - hold) * D);
-            e = smooth(lt / f) * smooth((D - lt) / f);
-        } else {
-            e = (1 - clamp(lt / D)) ** 2 * clamp(lt / 0.04);
-        }
-        if (p.flicker) e *= 1 - p.flicker / 100 * 0.6 * vnoise(simTime * 14, seed);
-        return clamp(e) * p.intensity / 100;
-    }
-    function drawFlash(L, inst, def, lt) {
-        const p = def.p, e = flashEnvelope(p, lt, L.seed), col = LIGHTS[p.color], k = view.k;
-        if (e <= 0.003) return;
-        g.globalCompositeOperation = 'lighter';
-        const x = sx(inst.ox) + shake.x, y = sy(45, inst.oz) + shake.y;
-        const gr = g.createRadialGradient(x, y, 0, x, y, p.radius * k);
-        gr.addColorStop(0, col);
-        gr.addColorStop(0.35, col + '55');
-        gr.addColorStop(1, col + '00');
-        g.globalAlpha = e * 0.75;
-        g.fillStyle = gr;
-        g.fillRect(x - p.radius * k, y - p.radius * k, p.radius * 2 * k, p.radius * 2 * k);
-        g.globalAlpha = 1;
-        groundGlow(inst, col, p.radius * 1.3, e * 0.55);
-    }
-    function drawWave(L, inst, def, lt) {
-        const p = def.p, u = clamp(lt / (p.duration / 1000)), k = view.k;
-        const r = p.radius * (1 - (1 - u) ** 3);
-        g.save();
-        g.globalCompositeOperation = 'lighter';
-        g.translate(sx(inst.ox) + shake.x, sy(0, inst.oz) + shake.y);
-        g.scale(1, SQ);
-        g.strokeStyle = LIGHTS[p.color];
-        g.globalAlpha = (1 - u) ** 1.5 * 0.85;
-        g.lineWidth = p.thickness * k * (1 - u * 0.6);
-        g.beginPath(); g.arc(0, 0, r * k, 0, Math.PI * 2); g.stroke();
-        g.globalAlpha *= 0.35;
-        g.lineWidth *= 3;
-        g.beginPath(); g.arc(0, 0, r * 0.94 * k, 0, Math.PI * 2); g.stroke();
-        g.restore();
-    }
-    function drawDecals() {
-        const k = view.k;
-        for (const d of decals) {
-            const age = simTime - d.born;
-            let a = 1 - clamp((age - d.fade) / 6);
-            if (d.mask === 'rune') a *= clamp((simTime - d.appear) / 0.4) * (0.75 + 0.25 * Math.sin(simTime * 3));
-            if (a <= 0.01) continue;
-            g.save();
-            g.globalCompositeOperation = d.glow ? 'lighter' : 'source-over';
-            g.globalAlpha = a * (d.glow ? 0.8 : 0.9);
-            g.translate(sx(d.x) + shake.x, sy(0, d.z) + shake.y);
-            g.scale(1, SQ);
-            g.rotate(d.rot);
-            g.scale(d.stretch, 1 / Math.sqrt(d.stretch));
-            const r = d.r * k;
-            g.drawImage(tint(d.mask, d.color), -r, -r, r * 2, r * 2);
-            g.restore();
-        }
-    }
-
-    const shake = {x: 0, y: 0};
-    function draw() {
-        const {dpr, w, h} = view;
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'source-over';
-        g.globalAlpha = 1;
-        // camera shake: sum of the running shake layers
-        let amp = 0;
-        for (const inst of live) {
-            for (const L of inst.layers) {
-                const lt = inst.t - L.def.delay;
-                if (L.def.kind === 'shake' && lt >= 0 && !L.done) amp += L.def.p.amount * (1 - lt / (L.def.p.duration / 1000)) ** 2;
-            }
-        }
-        shake.x = rand(-1, 1) * amp * view.k;
-        shake.y = rand(-1, 1) * amp * view.k;
-        // the shifted background leaves a strip at the edge: fill it instead of keeping the last frame
-        g.fillStyle = '#07060d';
-        g.fillRect(0, 0, stage.width, stage.height);
-        if (bg) g.drawImage(bg, shake.x * dpr, shake.y * dpr);
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawDecals();
-        // origin marker
-        g.save();
-        g.translate(sx(origin.x) + shake.x, sy(0, origin.z) + shake.y);
-        g.scale(1, SQ);
-        g.strokeStyle = 'rgba(180,170,255,0.25)';
-        g.lineWidth = 1.5;
-        g.beginPath(); g.arc(0, 0, 18 * view.k, 0, Math.PI * 2); g.stroke();
-        g.restore();
-        // layers in the order they are wired into the Effect node
-        for (const inst of live) {
-            for (const L of inst.layers) {
-                const def = L.def, lt = inst.t - def.delay;
-                if (lt < 0) continue;
-                if (def.kind === 'particles') drawParticles(L, inst, def);
-                else if (L.done) continue;
-                else if (def.kind === 'bolt') drawBolt(L, inst, def, lt);
-                else if (def.kind === 'flash') drawFlash(L, inst, def, lt);
-                else if (def.kind === 'wave') drawWave(L, inst, def, lt);
-            }
-        }
-        g.globalCompositeOperation = 'source-over';
-        g.globalAlpha = 1;
-    }
-
-    // ---- loop ------------------------------------------------------------------
-
-    let last = performance.now(), frameMs = 0, paused = false, statusAt = 0;
-    function frame(now) {
-        const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
-        const t0 = performance.now();
-        if (!paused) step(dt * ($('slow').checked ? 0.25 : 1));
-        if (view.w) draw();
-        frameMs = lerp(frameMs, performance.now() - t0, 0.1);
-        if (now - statusAt > 250) { statusAt = now; syncStatus(); }
-        requestAnimationFrame(frame);
-    }
+    const stage = new VfxStage($('stage'), {background: paintArena, system: {palette}, auto: $('auto').checked});
+    const sprites = stage.renderer.sprites;
 
     // run state on the wires: dots while a layer plays, particle counts on the last wire
     const wireState = new Map();
     function syncStatus() {
         const active = new Set(), counts = new Map(), perOut = new Map();
-        for (const inst of live) {
-            for (const L of inst.layers) {
-                const def = L.def;
-                if (L.done || inst.t < def.delay) continue;
-                def.conns.forEach((c) => active.add(c));
-                if (def.kind === 'particles') {
-                    const lastWire = def.conns[def.conns.length - 1];
-                    counts.set(lastWire, (counts.get(lastWire) ?? 0) + L.ps.length);
-                    perOut.set(inst.out, (perOut.get(inst.out) ?? 0) + L.ps.length);
-                }
+        for (const a of stage.getActivity()) {
+            a.layer.conns.forEach((c) => active.add(c));
+            if (a.layer.kind === 'particles') {
+                const lastWire = a.layer.conns[a.layer.conns.length - 1];
+                counts.set(lastWire, (counts.get(lastWire) ?? 0) + a.particles);
+                perOut.set(a.effect, (perOut.get(a.effect) ?? 0) + a.particles);
             }
         }
-        const doc = editor.getDocument();
-        for (const c of doc.connections) {
+        for (const c of editor.getDocument().connections) {
             const n = counts.get(c.id);
             const state = active.has(c.id) ? {active: true, ...(n ? {label: `${n} particle${n === 1 ? '' : 's'}`} : {})} : null;
             const key = JSON.stringify(state);
             if (wireState.get(c.id) !== key) { wireState.set(c.id, key); editor.setConnectionStatus(c.id, state); }
         }
         document.querySelectorAll('[data-count]').forEach((b) => { b.textContent = perOut.get(b.dataset.count) ?? 0; });
-        $('stats').textContent = `${total} particles · ${decals.length} decals · ${frameMs.toFixed(1)} ms`;
+        const st = stage.getStats();
+        $('stats').textContent = `${st.particles} particles · ${st.decals} decals · ${st.frameMs.toFixed(1)} ms`;
     }
+    setInterval(syncStatus, 250);
 
     // ---- sprite sheet ------------------------------------------------------------
 
     const sheetTiles = new Map();
     for (const name of [...SPRITES, 'splat', 'scorch', 'frost', 'rune']) {
         const tile = el('div', 'tile');
-        const c = canvas(62 * 2);
-        c.getContext('2d').drawImage(MASKS[name], 4, 4, 116, 116);
+        const c = document.createElement('canvas');
+        c.width = c.height = 124;
+        c.getContext('2d').drawImage(sprites.mask(name), 4, 4, 116, 116);
         tile.append(c, el('div', '', name));
         tile.title = SPRITES.includes(name) ? `${name} — click to select the Render nodes using it` : `${name} (decal)`;
         tile.onclick = () => {
             const doc = editor.getDocument();
             const ids = doc.nodes.filter((n) => (n.type === 'sprite' && metaOf(n).sprite === name)
-                || (n.type === 'mark' && MARKS[metaOf(n).kind].mask === name)
+                || (n.type === 'mark' && stage.system.markStyle(metaOf(n).kind)?.mask === name)
                 || (n.type === 'collide' && name === 'splat' && metaOf(n).splat === 'on')).map((n) => n.id);
             editor.select(ids);
             status(ids.length ? `${ids.length} node${ids.length > 1 ? 's' : ''} use “${name}”` : `nothing uses “${name}” yet`);
@@ -1205,7 +546,7 @@
             if (n.disabled) continue;
             const m = metaOf(n);
             if (n.type === 'sprite') used.add(m.sprite);
-            if (n.type === 'mark') used.add(MARKS[m.kind].mask);
+            if (n.type === 'mark') used.add(stage.system.markStyle(m.kind)?.mask);
             if (n.type === 'collide' && m.splat === 'on') used.add('splat');
         }
         for (const [name, tile] of sheetTiles) tile.classList.toggle('used', used.has(name));
@@ -1271,15 +612,13 @@
         presetName = name;
         editor.setDocument(presetDoc(p));
         compile();
-        live = []; decals = []; total = 0;
-        nextAt.clear();
-        origin = {x: 0, z: 0};
-        castAll();
+        stage.clear();
+        stage.castAll({x: 0, z: 0});
         // continuous effects start already running
-        for (let t = 0; t < (p.prewarm ?? 0); t += 1 / 30) step(1 / 30);
+        stage.advance(p.prewarm ?? 0, 1 / 30);
         document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.p === name));
         history.replaceState(null, '', `#${name}`);
-        status(`${p.label}: ${outputs[0]?.layers.length ?? 0} layers. Drag sliders, rewire, bypass a node (its dot) — the effect follows the graph.`);
+        status(`${p.label}: ${stage.getEffects()[0]?.layers.length ?? 0} layers. Drag sliders, rewire, bypass a node (its dot) — the effect follows the graph.`);
     }
     for (const [name, p] of Object.entries(PRESETS)) {
         const b = el('button');
@@ -1290,31 +629,23 @@
         $('presets').appendChild(b);
     }
 
-    stage.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        const r = stage.getBoundingClientRect();
-        const x = (e.clientX - r.left - view.ox) / view.k;
-        const z = (e.clientY - r.top - view.oy) / (view.k * SQ);
-        if (z < -280) { status('click the floor to cast there'); return; }
-        origin = {x: clamp(x, -400, 400), z: clamp(z, -250, 250)};
-        castAll();
-    });
-    $('cast').onclick = () => castAll();
-    $('clear').onclick = () => { decals = []; };
+    stage.on('missClick', () => status('click the floor to cast there'));
+    $('cast').onclick = () => stage.castAll();
+    $('clear').onclick = () => stage.clearDecals();
+    $('auto').onchange = () => stage.setAuto($('auto').checked);
+    $('slow').onchange = () => stage.setSpeed($('slow').checked ? 0.25 : 1);
 
-    new ResizeObserver(resize).observe($('stageWrap'));
-    resize();
     loadPreset(PRESETS[location.hash.slice(1)] ? location.hash.slice(1) : 'explosion');
 
     // ?at=seconds: stop the first cast at that moment (for screenshots)
     const at = Number(new URLSearchParams(location.search).get('at'));
     if (at > 0) {
         $('auto').checked = false;
-        for (let t = 0; t < at; t += 1 / 60) step(1 / 60);
-        paused = true;
+        stage.setAuto(false);
+        stage.advance(at);
+        stage.setPaused(true);
     }
-    requestAnimationFrame(frame);
-    window.fx = {editor, presets: PRESETS, loadPreset, castAll};
+    window.fx = {editor, stage, presets: PRESETS, loadPreset};
 </script>
 </body>
 </html>

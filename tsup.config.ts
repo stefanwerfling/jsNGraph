@@ -15,7 +15,8 @@ export default defineConfig([
             chart: 'src/chart.ts',
             records: 'src/records.ts',
             iso: 'src/iso.ts',
-            rack: 'src/rack.ts'
+            rack: 'src/rack.ts',
+            vfx: 'src/vfx.ts'
         },
         format: ['esm', 'cjs'],
         splitting: true,

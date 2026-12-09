@@ -63,6 +63,11 @@
       "types": "./dist/rack.d.ts",
       "import": "./dist/rack.js",
       "require": "./dist/rack.cjs"
+    },
+    "./vfx": {
+      "types": "./dist/vfx.d.ts",
+      "import": "./dist/vfx.js",
+      "require": "./dist/vfx.cjs"
     }
   },
   "files": [

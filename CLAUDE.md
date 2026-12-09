@@ -169,12 +169,11 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   frames painted once per art key into data URLs, port-less `scribble` nodes as handwritten notes (double-click =
   contenteditable), own fit around the floating bars (`fitOnLoad: false`). Connection colours by id prefix in page CSS
   (`ok-`/`no-`/`dash-`).
-  Example: `examples/vfx.html` — an effect graph for game VFX: port kinds `p` (particles) and `l` (layer); Burst/Stream →
-  Motion/Turbulence/Floor → Render (sprite, gradient, add/alpha, size, stretch) → Effect, plus Lightning/Flash/Shockwave/
-  Shake/Decal sources and Delay. The page compiles the document into layers (one per emitter→render path, keyed by its node
-  ids so running effects pick up slider moves) and plays them on a 2.5D canvas arena with sprites painted once as grey masks
-  and tinted per gradient step; floor hits leave splat decals stretched along the drop's path; wires show live particle
-  counts via `setConnectionStatus`. Presets lightning/fog/explosion/blood/fire/spirit (`#name`), `?at=s` freezes the first cast (any cast plays on).
+  Example: `examples/vfx.html` — an effect graph for game VFX on the `vfx/` component (below): port kinds `p` (particles)
+  and `l` (layer); Burst/Stream → Motion/Turbulence/Floor → Render (sprite, gradient, add/alpha, size, stretch) → Effect,
+  plus Lightning/Flash/Shockwave/Shake/Decal sources and Delay. The page keeps node types + bodies, presets, the arena
+  art (a `background` painter) and the wire status (`getActivity` → `setConnectionStatus` with particle counts). Presets
+  lightning/fog/explosion/blood/fire/spirit (`#name`), `?at=s` freezes the first cast (any cast plays on).
 
 - `widget/` — small standalone dashboard widgets (SVG, no canvas), subpath `jsngraph/widget`. `DayClock`
   (taken over from kavula's dashboard, without d3/jQuery): a day on one 24 h dial (00:00 top, clockwise), elapsed
@@ -460,6 +459,19 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   buffers, forklift/conveyor/pipe links along `getRoute`, conveyors as static actors, random faults + a technician walking
   via `IsoRoute`, changeovers, OEE/throughput/order book/automation pyramid); its icons are own drawings from IsoIcons
   primitives in `examples/factory-icons.js` (`window.FactoryIcons`). Example: `examples/iso.html` (made-up web shop, icon-kit gallery linked to highlight).
+
+- `vfx/` — 2.5D game effects (subpath `jsngraph/vfx`). `VfxStage` (DOM): one canvas fitted to a design size (960×610,
+  floor origin 150 up), cached `background(ctx, view, project)` painter, camera shake, floor click → `castAll` there
+  (`floorClick`/`missClick`), `auto` repeat, `speed`, `setPaused`, `advance(s)` (pre-warm / freeze), `getActivity`,
+  `getStats`, on-demand loop idling when nothing runs. `VfxSystem` (no DOM): effects of layers keyed by id path, so
+  running casts follow `setEffects` edits; particle layers = emitter (burst/stream, shapes sphere/ring/disc/area/column)
+  + modules motion/noise (value-noise turbulence)/collide (floor bounce, splat decals); bolt/flash/wave/shake/mark layers
+  and custom kinds (`p.duration` ms); decals refresh instead of piling up; caps, seeded `random`, `marks` registry.
+  `VfxRenderer`: every stage protected (particles tinted per 16 gradient steps, additive or depth-sorted, velocity
+  stretch; midpoint-displaced bolts; flash envelope; shockwave; decals), `drawers[kind]` for custom layers.
+  `VfxSprites`: procedural grey masks painted lazily (`register(name, painter)`), tint LRU. `VfxPalette`: gradients +
+  lights (unknown light = CSS colour). `VfxGraph.compile(doc, {params, sources})`: WorkflowEditor effect graph → effects
+  (disabled modules/delays bypassed, disabled sources dropped; layers carry `nodes`/`conns`). `test/Vfx.test.ts`.
 
 - `rack/` — `RackView` (subpath `jsngraph/rack`): 3D network cabinets on one canvas through `Camera3D` +
   `Camera3DControls` (z up, mm; the renderer gets a `Camera3DFrame`). Scene = `racks` (units, mm sizes, `base` plinth) + `devices` (`u`/`height`, `look`, `color`,
