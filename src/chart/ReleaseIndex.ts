@@ -1,9 +1,11 @@
+import { NpmScheme, VersionScheme } from './VersionScheme';
+
 /** One published release of a package. */
 export interface ReleaseData {
     version: string;
     /** Publish time, ms since epoch. */
     date: number;
-    /** Dependency name → semver range (npm style: ^ ~ x * >= < || hyphen). */
+    /** Dependency name → range in the notation of the version scheme (npm: ^ ~ x * >= < || hyphen). */
     deps?: Record<string, string>;
     deprecated?: boolean;
 }
@@ -87,7 +89,7 @@ interface Partial3 {
 
 /**
  * Pure release-history maths: npm-style semver (parse, compare, ranges incl.
- * prerelease rules), release spans per package with parallel majors on their
+ * prerelease rules; other notations via a VersionScheme), release spans per package with parallel majors on their
  * own lanes, range resolution at an install time, resolved dependency trees,
  * clients (who resolved to a release), row order by dependency depth and an
  * npm packument converter. No DOM.
@@ -101,9 +103,14 @@ export class ReleaseIndex {
     private readonly laneCount = new Map<string, number>();
     private readonly depsById = new Map<string, Record<string, string>>();
     private readonly lastTime: number;
+    private readonly scheme: VersionScheme;
 
-    /** `now` = where the newest releases end (default: the latest date + 5 %, at least the newest). */
-    public constructor(packages: ReadonlyArray<ReleasePackage>, now?: number) {
+    /**
+     * `now` = where the newest releases end (default: the latest date + 5 %, at least the newest);
+     * `scheme` = version notation (default npm semver, see ReleaseIndex.npm).
+     */
+    public constructor(packages: ReadonlyArray<ReleasePackage>, now?: number, scheme: VersionScheme = ReleaseIndex.npm) {
+        this.scheme = scheme;
         let min = Infinity, max = -Infinity;
         for (const p of packages) {
             this.pkgs.set(p.name, {...p, releases: p.releases.map((r) => ({...r, deps: r.deps ? {...r.deps} : undefined}))});
@@ -122,6 +129,14 @@ export class ReleaseIndex {
     }
 
     private static readonly DAY = 86_400_000;
+
+    /** npm semver as a version scheme (the default). */
+    public static readonly npm: VersionScheme = new NpmScheme(ReleaseIndex);
+
+    /** Version scheme of this index. */
+    public get versionScheme(): VersionScheme {
+        return this.scheme;
+    }
 
     // ---- semver ----------------------------------------------------------------------------------------------
 
@@ -311,7 +326,7 @@ export class ReleaseIndex {
     private buildSpans(p: ReleasePackage): void {
         const list: ReleaseSpan[] = [];
         for (const r of p.releases) {
-            const sem = ReleaseIndex.parse(r.version);
+            const sem = this.scheme.parse(r.version);
             if (sem === null || !Number.isFinite(r.date)) {
                 continue;
             }
@@ -322,15 +337,15 @@ export class ReleaseIndex {
             });
             this.depsById.set(id, r.deps ?? {});
         }
-        list.sort((a, b) => a.start - b.start || ReleaseIndex.compare(a.sem, b.sem));
+        list.sort((a, b) => a.start - b.start || this.scheme.compare(a.version, b.version));
 
         // a release lasts until the next one of its major; the last of a major until a newer major appears
         const majors = new Map<number, ReleaseSpan[]>();
         for (const s of list) {
-            const key = s.sem.major === 0 ? -1 - s.sem.minor : s.sem.major;
+            const key = this.scheme.series(s.version);
             (majors.get(key) ?? majors.set(key, []).get(key)!).push(s);
         }
-        const firsts = [...majors.values()].map((l) => ({major: l[0]!.sem, start: l[0]!.start}));
+        const firsts = [...majors.values()].map((l) => ({version: l[0]!.version, start: l[0]!.start}));
         const intervals: {key: number; start: number; end: number}[] = [];
         for (const [key, l] of majors) {
             l[0]!.majorStart = true;
@@ -341,7 +356,7 @@ export class ReleaseIndex {
                     s.end = next.start;
                     continue;
                 }
-                const newer = firsts.filter((f) => ReleaseIndex.compare(f.major, s.sem) > 0 && f.start >= s.start).map((f) => f.start);
+                const newer = firsts.filter((f) => this.scheme.compare(f.version, s.version) > 0 && f.start >= s.start).map((f) => f.start);
                 s.end = newer.length > 0 ? Math.min(...newer) : this.lastTime;
                 if (s.end <= s.start) {
                     s.end = s.start + 1;
@@ -429,7 +444,7 @@ export class ReleaseIndex {
     public newestAt(name: string, at: number): Readonly<ReleaseSpan> | null {
         let best: ReleaseSpan | null = null;
         for (const s of this.byDate.get(name) ?? []) {
-            if (s.start <= at && s.sem.pre.length === 0 && (best === null || ReleaseIndex.compare(s.sem, best.sem) > 0)) {
+            if (s.start <= at && s.sem.pre.length === 0 && (best === null || this.scheme.compare(s.version, best.version) > 0)) {
                 best = s;
             }
         }
@@ -441,10 +456,10 @@ export class ReleaseIndex {
     public resolve(name: string, range: string, at: number, pick: 'oldest' | 'newest' = 'newest'): Readonly<ReleaseSpan> | null {
         let best: ReleaseSpan | null = null;
         for (const s of this.byDate.get(name) ?? []) {
-            if (s.start > at || !ReleaseIndex.satisfies(s.sem, range)) {
+            if (s.start > at || !this.scheme.satisfies(s.version, range)) {
                 continue;
             }
-            const d = best === null ? 0 : ReleaseIndex.compare(s.sem, best.sem);
+            const d = best === null ? 0 : this.scheme.compare(s.version, best.version);
             if (best === null || (pick === 'oldest' ? d < 0 : d > 0)) {
                 best = s;
             }
@@ -515,7 +530,7 @@ export class ReleaseIndex {
         const out: string[] = [];
         for (const [cid, deps] of this.depsById) {
             const range = deps[target.name];
-            if (range === undefined || !ReleaseIndex.satisfies(target.sem, range)) {
+            if (range === undefined || !this.scheme.satisfies(target.version, range)) {
                 continue;
             }
             const c = this.spanById.get(cid)!;

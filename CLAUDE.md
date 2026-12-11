@@ -438,7 +438,15 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   Wheel zooms time, drag pans (x + rows), double-click `resetView`; `info(id)`, `getIndex()`, `focusPackage`,
   `focusRelease`. Pure `ReleaseIndex`: npm semver (`parse`, `compare`, `satisfies` incl. ^ ~ x hyphen || and prerelease
   rules), spans + lanes, `resolve(name, range, at)`, `tree`, `clients`, `order`, `rows`, `fromNpm(packuments, since)` (keeps
-  the newest pre-cut-off release per major); `test/Release.test.ts`. Example: `examples/releases.html` (invented "Lumen"
+  the newest pre-cut-off release per major); `test/Release.test.ts`. Other notations via `VersionScheme`
+  (`src/chart/VersionScheme.ts`: `parse` → normalised major/minor/patch/pre, `compare`, `satisfies`, `series` = lane
+  key): `NpmScheme` (default, `ReleaseIndex.npm`, 0.x minors are own series), `DebianScheme` (dpkg verrevcmp, epoch,
+  revision; `<< <= = >= >>`, old `<`/`>` mean `<=`/`>=`), `ApkScheme` (`_alpha.._rc` before, `_cvs.._p` after, `-rN`;
+  `~` fuzzy prefix), `RpmScheme` (rpmvercmp with `~`/`^`, epoch, a range without release ignores it). Distribution
+  ranges: "op version", several = AND, `|`/`||` = OR. Orders checked against real `dpkg --compare-versions`.
+  `ReleaseIndex(packages, now, scheme)`, `ReleaseGraph({scheme, labels, locale})`, `setPackages(p, now, scheme)`;
+  canvas texts via `ReleaseGraphLabels` (`LABELS_EN`, `LABELS_DE`, picked by `locale` "de…", own `labels` merge over).
+  Example: `examples/releases.html` (invented "Lumen"
   family generated with adoption lags, plus live npm crawl ≤ 40 packages, `?pkg=d3`, `?select=`, `?strategy=`).
 
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of

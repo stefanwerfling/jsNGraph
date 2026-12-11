@@ -4,6 +4,22 @@ import { ChartSurface } from './ChartSurface';
 import { ChartThemeTokens } from './ChartTheme';
 import { ReleaseIndex, ReleasePackage, ReleaseSpan, ReleaseStrategy, ReleaseTree, ResolvedDep } from './ReleaseIndex';
 import { TimeScale } from './TimeScale';
+import { VersionScheme } from './VersionScheme';
+
+/** Texts drawn on the canvas (axis title, tooltip). */
+export interface ReleaseGraphLabels {
+    /** Axis title without a focused release. */
+    packages: string;
+    /** Axis title per strategy while a release is focused. */
+    strategy: Record<ReleaseStrategy, string>;
+    /** Tooltip: release still current. */
+    current: string;
+    untilNext: (days: number) => string;
+    deps: (direct: number, tree: number, depth: number) => string;
+    noDeps: string;
+    behind: (links: number) => string;
+    deprecated: string;
+}
 
 export interface ReleaseGraphOptions {
     packages?: ReleasePackage[];
@@ -21,7 +37,12 @@ export interface ReleaseGraphOptions {
     labelWidth?: number;
     /** Largest lane height; lanes shrink to fit the height down to 12 px (default 26). */
     laneHeight?: number;
+    /** Date format; also picks the built-in labels ("de…" German, otherwise English). */
     locale?: string;
+    /** Own texts (merged over the built-in ones of the locale). */
+    labels?: Partial<ReleaseGraphLabels>;
+    /** Version notation of versions and ranges (default npm semver; DebianScheme, ApkScheme, RpmScheme). */
+    scheme?: VersionScheme;
     theme?: 'dark' | 'light' | Partial<ChartThemeTokens>;
 }
 
@@ -79,6 +100,35 @@ type Hit = {kind: 'release'; id: string} | {kind: 'package'; name: string};
 export class ReleaseGraph extends ChartSurface<ReleaseGraphEvents> {
 
     private static readonly AXIS = 34;
+
+    /** Built-in labels: English. */
+    public static readonly LABELS_EN: ReleaseGraphLabels = {
+        packages: 'Packages',
+        strategy: {oldest: 'oldest matching', release: 'installed on release day', latest: 'installed today', cursor: 'installed at cursor'},
+        current: 'current',
+        untilNext: (days) => `${days} day${days === 1 ? '' : 's'} until the next`,
+        deps: (direct, tree, depth) => `${direct} direct, ${tree} in the tree (depth ${depth})`,
+        noDeps: 'no dependencies',
+        behind: (links) => `${links} link${links === 1 ? '' : 's'} majors behind`,
+        deprecated: 'deprecated'
+    };
+
+    /** Built-in labels: German. */
+    public static readonly LABELS_DE: ReleaseGraphLabels = {
+        packages: 'Pakete',
+        strategy: {oldest: 'älteste passende', release: 'installiert am Release-Tag', latest: 'heute installiert', cursor: 'installiert am Cursor'},
+        current: 'aktuell',
+        untilNext: (days) => `${days} Tag${days === 1 ? '' : 'e'} bis zum nächsten`,
+        deps: (direct, tree, depth) => `${direct} direkt, ${tree} im Baum (Tiefe ${depth})`,
+        noDeps: 'keine Abhängigkeiten',
+        behind: (links) => `${links} Verbindung${links === 1 ? '' : 'en'} Major-Versionen zurück`,
+        deprecated: 'veraltet'
+    };
+
+    /** Built-in labels of a locale ("de", "de-DE" → German, otherwise English). */
+    public static labelsFor(locale?: string): ReleaseGraphLabels {
+        return locale?.toLowerCase().startsWith('de') === true ? ReleaseGraph.LABELS_DE : ReleaseGraph.LABELS_EN;
+    }
     private static readonly GAP = 4;
 
     private index: ReleaseIndex = new ReleaseIndex([]);
@@ -90,6 +140,8 @@ export class ReleaseGraph extends ChartSurface<ReleaseGraphEvents> {
     private readonly labelW: number;
     private readonly laneMax: number;
     private readonly locale: string | undefined;
+    private readonly labels: ReleaseGraphLabels;
+    private scheme: VersionScheme | undefined;
     private fixedNow: number | undefined;
     private colors = new Map<string, string>();
     private range: ChartRange = {min: 0, max: 1};
@@ -118,6 +170,9 @@ export class ReleaseGraph extends ChartSurface<ReleaseGraphEvents> {
         this.labelW = options.labelWidth ?? 176;
         this.laneMax = options.laneHeight ?? 26;
         this.locale = options.locale;
+        const base = ReleaseGraph.labelsFor(options.locale);
+        this.labels = {...base, ...options.labels, strategy: {...base.strategy, ...options.labels?.strategy}};
+        this.scheme = options.scheme;
         this.fixedNow = options.now;
         this.rootName = options.root;
 
@@ -133,11 +188,15 @@ export class ReleaseGraph extends ChartSurface<ReleaseGraphEvents> {
 
     // ---- public API ------------------------------------------------------------------------------------------
 
-    public setPackages(packages: ReadonlyArray<ReleasePackage>, now?: number): void {
+    /** Replace the data; `scheme` switches the version notation (kept when omitted). */
+    public setPackages(packages: ReadonlyArray<ReleasePackage>, now?: number, scheme?: VersionScheme): void {
         if (now !== undefined) {
             this.fixedNow = now;
         }
-        this.index = new ReleaseIndex(packages, this.fixedNow);
+        if (scheme !== undefined) {
+            this.scheme = scheme;
+        }
+        this.index = new ReleaseIndex(packages, this.fixedNow, this.scheme);
         if (this.rootName !== undefined && this.index.pkg(this.rootName) === undefined) {
             this.rootName = undefined;
         }
@@ -812,10 +871,7 @@ export class ReleaseGraph extends ChartSurface<ReleaseGraphEvents> {
         ctx.textAlign = 'left';
         ctx.font = `600 11px ${ChartSurface.FONT_FAMILY}`;
         ctx.fillStyle = this.theme.title;
-        const strategyText: Record<ReleaseStrategy, string> = {
-            oldest: 'oldest matching', release: 'installed on release day', latest: 'installed today', cursor: 'installed at cursor'
-        };
-        ctx.fillText(tree !== null ? strategyText[this.strategy] : 'Packages', 12, ReleaseGraph.AXIS / 2);
+        ctx.fillText(tree !== null ? this.labels.strategy[this.strategy] : this.labels.packages, 12, ReleaseGraph.AXIS / 2);
 
         const t = this.time();
         if (t !== null && t >= this.range.min && t <= this.range.max) {
@@ -853,10 +909,10 @@ export class ReleaseGraph extends ChartSurface<ReleaseGraphEvents> {
         const days = Math.round((s.end - s.start) / TimeScale.DAY);
         const lines = [
             `${s.name}@${s.version}`,
-            `${TimeScale.full(s.start, this.locale)} · ${s.end >= this.index.now ? 'current' : `${days} day${days === 1 ? '' : 's'} until the next`}`,
-            deps.length > 0 ? `${deps.length} direct, ${own.depth.size - 1} in the tree (depth ${own.maxDepth})` : 'no dependencies',
-            ...(behind > 0 ? [`${behind} link${behind === 1 ? '' : 's'} majors behind`] : []),
-            ...(s.deprecated ? ['deprecated'] : [])
+            `${TimeScale.full(s.start, this.locale)} · ${s.end >= this.index.now ? this.labels.current : this.labels.untilNext(days)}`,
+            deps.length > 0 ? this.labels.deps(deps.length, own.depth.size - 1, own.maxDepth) : this.labels.noDeps,
+            ...(behind > 0 ? [this.labels.behind(behind)] : []),
+            ...(s.deprecated ? [this.labels.deprecated] : [])
         ];
         ctx.font = ChartSurface.FONT;
         const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22;

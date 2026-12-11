@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ReleaseIndex as R, ReleasePackage } from '../src/chart/ReleaseIndex';
+import { ApkScheme, DebianScheme, RpmScheme } from '../src/chart/VersionScheme';
 
 const D = 86_400_000;
 
@@ -126,5 +127,68 @@ describe('ReleaseIndex history', () => {
         const cut = R.fromNpm([{name: 'z', time: {'1.0.0': '2019-01-01', '1.0.1': '2019-02-01', '2.0.0': '2019-03-01'},
             versions: {'1.0.0': {}, '1.0.1': {}, '2.0.0': {}}}], Date.parse('2020-01-01'));
         expect(cut[0]!.releases.map((r) => r.version)).toEqual(['1.0.1', '2.0.0']);
+    });
+});
+
+describe('VersionScheme', () => {
+    const deb = new DebianScheme(), apk = new ApkScheme(), rpm = new RpmScheme();
+
+    it('orders like dpkg', () => {
+        const sorted = ['1:0.1', '1.0', '1.0~rc1', '1.0-1', '1.0+b1', '1.0a', '2.36-9+deb12u4', '2.36-9', '0.9'];
+        expect([...sorted].sort((a, b) => deb.compare(a, b)))
+            .toEqual(['0.9', '1.0~rc1', '1.0', '1.0-1', '1.0a', '1.0+b1', '2.36-9', '2.36-9+deb12u4', '1:0.1']);
+        expect(deb.satisfies('2.36-9+deb12u4', '>= 2.34')).toBe(true);
+        expect(deb.satisfies('2.36-9+deb12u4', '<< 2.36')).toBe(false);
+        expect(deb.satisfies('2.36-9+deb12u4', '>> 2.36')).toBe(true);
+        expect(deb.satisfies('1.0', '')).toBe(true);
+        expect(deb.parse('1:2.39.3-9ubuntu6.6')).toEqual({major: 2, minor: 39, patch: 3, pre: []});
+        expect(deb.parse('1.0~rc1')?.pre).toEqual(['~']);
+        expect(deb.series('1:2.0')).toBeGreaterThan(deb.series('9.0'));
+    });
+
+    it('orders like apk', () => {
+        const sorted = ['1.10', '1.0_p1', '1.0', '1.0_rc1', '1.9', '1.2.4-r2', '1.2.4-r1', '1.0a'];
+        expect([...sorted].sort((a, b) => apk.compare(a, b)))
+            .toEqual(['1.0_rc1', '1.0', '1.0_p1', '1.0a', '1.2.4-r1', '1.2.4-r2', '1.9', '1.10']);
+        expect(apk.satisfies('1.36.1-r15', '>= 1.2')).toBe(true);
+        expect(apk.satisfies('1.36.1-r15', '~1.36')).toBe(true);
+        expect(apk.satisfies('1.361', '~1.36')).toBe(false);
+        expect(apk.parse('1.0_beta2')?.pre.length).toBe(1);
+        expect(apk.parse('not-a-version')).toBeNull();
+    });
+
+    it('orders like rpm', () => {
+        expect(RpmScheme.rpmvercmp('1.0~rc1', '1.0')).toBe(-1);
+        expect(RpmScheme.rpmvercmp('1.0^git1', '1.0')).toBe(1);
+        expect(RpmScheme.rpmvercmp('1.0^git1', '1.0.1')).toBe(-1);
+        expect(RpmScheme.rpmvercmp('1.010', '1.9')).toBe(1);
+        expect(RpmScheme.rpmvercmp('1.0a', '1.0.1')).toBe(-1);
+        expect(rpm.compare('2.34-100.el9', '2.34-99.el9')).toBe(1);
+        expect(rpm.compare('1:1.0-1', '2.0-1')).toBe(1);
+        expect(rpm.satisfies('2.34-100.el9', '>= 2.34')).toBe(true);
+        expect(rpm.satisfies('2.34-100.el9', '= 2.34')).toBe(true);
+        expect(rpm.satisfies('2.34-100.el9', '< 2.34')).toBe(false);
+        expect(rpm.satisfies('2.34-100.el9', '>= 2.34-101.el9')).toBe(false);
+    });
+
+    it('drives a release index', () => {
+        const day = 86_400_000;
+        const pkgs: ReleasePackage[] = [
+            {name: 'app', releases: [{version: '1.0-1', date: 10 * day, deps: {libc6: '>= 2.36'}}]},
+            {name: 'libc6', releases: [
+                {version: '2.36-9', date: day},
+                {version: '2.36-9+deb12u4', date: 5 * day},
+                {version: '2.41-6', date: 20 * day}
+            ]}
+        ];
+        const idx = new R(pkgs, 30 * day, deb);
+        expect(idx.versionScheme.id).toBe('debian');
+        expect(idx.resolve('libc6', '>= 2.36', 10 * day)?.version).toBe('2.36-9+deb12u4');
+        expect(idx.resolve('libc6', '>= 2.36', 10 * day, 'oldest')?.version).toBe('2.36-9');
+        expect(idx.lanes('libc6')).toBe(1);
+        expect(idx.spans('libc6').map((s) => s.end)).toEqual([5 * day, 20 * day, 30 * day]);
+        expect(idx.tree('app@1.0-1', 'latest').edges[0]!.version).toBe('2.41-6');
+        // the default stays npm semver
+        expect(new R([]).versionScheme.id).toBe('npm');
     });
 });
