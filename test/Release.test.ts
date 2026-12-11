@@ -141,6 +141,10 @@ describe('VersionScheme', () => {
         expect(deb.satisfies('2.36-9+deb12u4', '<< 2.36')).toBe(false);
         expect(deb.satisfies('2.36-9+deb12u4', '>> 2.36')).toBe(true);
         expect(deb.satisfies('1.0', '')).toBe(true);
+        // "~" inside a version is part of it (only a leading "~" is the apk fuzzy operator)
+        expect(deb.satisfies('20260601~24.04.1', '= 20260601~24.04.1')).toBe(true);
+        expect(deb.satisfies('1.47.0-2.4~exp1ubuntu4.1', '>= 1.47.0-2.4~exp1')).toBe(true);
+        expect(deb.satisfies('1.0~rc1', '>= 1.0')).toBe(false);
         expect(deb.parse('1:2.39.3-9ubuntu6.6')).toEqual({major: 2, minor: 39, patch: 3, pre: []});
         expect(deb.parse('1.0~rc1')?.pre).toEqual(['~']);
         expect(deb.series('1:2.0')).toBeGreaterThan(deb.series('9.0'));
@@ -153,6 +157,7 @@ describe('VersionScheme', () => {
         expect(apk.satisfies('1.36.1-r15', '>= 1.2')).toBe(true);
         expect(apk.satisfies('1.36.1-r15', '~1.36')).toBe(true);
         expect(apk.satisfies('1.361', '~1.36')).toBe(false);
+        expect(apk.satisfies('1.36.1-r15', '~ 1.36')).toBe(true);
         expect(apk.parse('1.0_beta2')?.pre.length).toBe(1);
         expect(apk.parse('not-a-version')).toBeNull();
     });

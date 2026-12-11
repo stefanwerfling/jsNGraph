@@ -106,7 +106,7 @@ abstract class RelationScheme implements VersionScheme {
             return [];
         }
         const out: Relation[] = [];
-        const re = /(<<|>>|<=|>=|==|=|<|>|~=?)?\s*([^\s,<>=~]+)/g;
+        const re = /(<<|>>|<=|>=|==|=|<|>|~=?)?\s*([^\s,<>=~][^\s,<>=]*)/g;
         let m: RegExpExecArray | null;
         while ((m = re.exec(t)) !== null) {
             const spelled = m[1] ?? '=';
