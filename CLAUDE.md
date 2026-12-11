@@ -449,6 +449,22 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   Example: `examples/releases.html` (invented "Lumen"
   family generated with adoption lags, plus live npm crawl ≤ 40 packages, `?pkg=d3`, `?select=`, `?strategy=`).
 
+  Container images (canvas, `jsngraph/chart`): pure `LayerIndex` over `ImageHistory {layers (digest, command, files
+  path/size/hash/link), versions (tag, layers = digests bottom first)}` — `merge` applies OCI whiteouts (`.wh.name`,
+  `.wh..wh..opq`, acting on lower layers only), keeps every write per path (`FsNode.writes`, dir `layerBytes`, dominant
+  `layer`); waste = each superseded write counted once (overwritten or deleted), per path + per layer, `efficiency` =
+  visible / layer bytes; `diff(before, after)` = union tree (`DiffNode` status added/removed/changed/same by hash, else
+  size + layer digest; `weight` = after, before for removed); `pathHistory`, `usedBy`/`firstUse`, results cached per tag.
+  `TreemapLayout` (pure, generic): `squarify` (Bruls et al.), `nest` (header strip + padding, too-small groups become
+  leaves), `hit`. `LayerTreemap`: the merged filesystem, colour by `layer` | `diff` (removed = hatched ghosts, only in this
+  mode) | `type` (`LayerIndex.category`), single-folder chains merged into one header, click folder = open (zoom tween),
+  breadcrumb / double-click = up, click file = `select`, `highlightLayer(digest)` dims the rest (overwritten writes half),
+  `info(path)` (comparison always from the real diff). `LayerHistory`: versions as stacked layer bars (hatched = hidden
+  later), ribbons for shared digests between neighbours, white edge = first built there, `versionClick`/`layerHover`/
+  `layerClick`. Tests `test/Layers.test.ts`, `test/LayersDom.test.ts`. Example: `examples/container.html` (invented
+  `quillstack/api`, six tags: pip cache deleted a layer too late, numpy/pandas, cleaned Dockerfile on a patched base,
+  .git + dump in the context, multi-stage on python:3.12-slim; `?v=&compare=&color=&path=&file=&theme=`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

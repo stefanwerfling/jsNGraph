@@ -4,7 +4,7 @@
  * StorylineChart (who was where, when), StreamChart (streamgraph with small
  * multiples), LineChart, BarChart, UnitHistogram, AreaChart, TimeSeriesChart
  * (price history with zoom presets), DepthChart (order book depth) and RadarScope
- * (radar PPI with sweep, echoes and clusters).
+ * (radar PPI with sweep, echoes and clusters), LayerTreemap + LayerHistory (container image contents and versions).
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -112,3 +112,14 @@ export { ReleaseIndex } from './chart/ReleaseIndex';
 export { NpmScheme, DebianScheme, ApkScheme, RpmScheme } from './chart/VersionScheme';
 export type { VersionScheme } from './chart/VersionScheme';
 export type { ReleaseData, ReleasePackage, ReleaseStrategy, SemVer, ReleaseSpan, ResolvedDep, ReleaseTree } from './chart/ReleaseIndex';
+export { LayerIndex } from './chart/LayerIndex';
+export type {
+    ImageFile, ImageLayer, ImageVersion, ImageHistory, FsNode, FsWrite, WasteEntry, LayerSummary, ImageSummary, DiffStatus, DiffNode,
+    PathVersion
+} from './chart/LayerIndex';
+export { TreemapLayout } from './chart/TreemapLayout';
+export type { TreemapRect, TreemapCell, TreemapOptions } from './chart/TreemapLayout';
+export { LayerTreemap } from './chart/LayerTreemap';
+export type { LayerTreemapOptions, LayerTreemapEvents, LayerTreemapHover, LayerColorBy } from './chart/LayerTreemap';
+export { LayerHistory } from './chart/LayerHistory';
+export type { LayerHistoryOptions, LayerHistoryEvents, LayerHistoryHit } from './chart/LayerHistory';

@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — container image explorer</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    html, body { background: #0d1322; }
+    body.light { background: #f3f6fb; }
+    main { box-sizing: border-box; width: 100%; padding: 12px 16px 20px; color: #e3e9f4; font-family: system-ui, sans-serif; }
+    body.light main { color: #273142; }
+    h1 { font-size: 22px; margin: 4px 0 2px; font-weight: 700; }
+    .sub { margin: 0 0 10px; color: #8fa0bd; font-size: 13px; max-width: 1180px; line-height: 1.45; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 12px; }
+    .bar .lab { color: #8fa0bd; margin-left: 8px; }
+    .seg { display: inline-flex; border: 1px solid #2c4570; border-radius: 7px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; border-right: 1px solid #2c4570; }
+    .seg button:last-child { border-right: 0; }
+    button, select { background: #15223d; color: #e3e9f4; border: 1px solid #2c4570; border-radius: 6px;
+        padding: 5px 10px; font: 12px system-ui, sans-serif; }
+    button { cursor: pointer; }
+    button.on { background: #ff8a42; border-color: #ff8a42; color: #1b1206; font-weight: 600; }
+    body.light button, body.light select { background: #fff; color: #273142; border-color: #c8cfdc; }
+    body.light .seg, body.light .seg button { border-color: #c8cfdc; }
+    body.light button.on { background: #e8590c; border-color: #e8590c; color: #fff; }
+    .ci-wrap { display: grid; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr) 350px; gap: 14px;
+        height: calc(100vh - 205px); min-height: 560px; }
+    .panel { border: 1px solid #22355a; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+        background: #121726; }
+    body.light .panel { border-color: #d7deea; background: #fff; }
+    .panel h3 { margin: 0; padding: 9px 12px 0; font-size: 13px; font-weight: 600; }
+    .panel .ci-hint { padding: 2px 12px 0; font-size: 11.5px; color: #8fa0bd; line-height: 1.4; }
+    #history, #map { flex: 1; min-height: 0; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 7px 12px 9px; font-size: 11.5px; color: #8fa0bd;
+        border-top: 1px solid rgba(143,160,189,0.16); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; cursor: default; }
+    .legend span[data-digest] { cursor: pointer; }
+    .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+    .legend i.ghost { background: repeating-linear-gradient(45deg, #ff5d6c 0 3px, rgba(0,0,0,0.35) 3px 5px) !important; }
+    aside { font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; }
+    .card { flex-shrink: 0; background: #121d34; border: 1px solid #22355a; border-radius: 8px; padding: 12px; }
+    body.light .card { background: #fff; border-color: #d7deea; }
+    .card h2 { font-size: 15px; margin: 0 0 2px; word-break: break-all; }
+    .card h2 small { font-weight: 400; color: #8fa0bd; font-size: 12px; }
+    .muted { color: #8fa0bd; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; table-layout: fixed; }
+    td { padding: 3px 4px; border-bottom: 1px solid rgba(143,160,189,0.16); vertical-align: top; overflow: hidden;
+        text-overflow: ellipsis; white-space: nowrap; }
+    td.r { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td, tr.pin td { background: rgba(143,160,189,0.1); }
+    .chip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
+    .tag { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 10.5px; font-weight: 600; }
+    .added { background: rgba(61,220,132,0.16); color: #3ddc84; }
+    .changed { background: rgba(255,179,71,0.18); color: #ffb347; }
+    .removed { background: rgba(255,93,108,0.18); color: #ff5d6c; }
+    .same { background: rgba(143,160,189,0.14); color: #8fa0bd; }
+    .cached { background: rgba(100,186,228,0.15); color: #64bae4; }
+    body.light .added { color: #148a4c; } body.light .changed { color: #b8620f; } body.light .removed { color: #c62b3a; }
+    body.light .cached { color: #2f8fc4; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .stats div { background: rgba(143,160,189,0.08); border-radius: 6px; padding: 6px; text-align: center; font-size: 11.5px; color: #8fa0bd; }
+    .stats b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; color: #e3e9f4; }
+    body.light .stats b { color: #273142; }
+    .eff { height: 8px; border-radius: 4px; background: rgba(255,93,108,0.55); overflow: hidden; margin: 8px 0 2px; }
+    .eff div { height: 100%; background: #3ddc84; }
+    .note { margin-top: 8px; padding: 7px 9px; border-left: 3px solid #ff8a42; background: rgba(255,138,66,0.08); border-radius: 4px;
+        font-size: 12px; }
+    a.v { color: inherit; cursor: pointer; border-bottom: 1px dotted currentColor; }
+    @media (max-width: 1180px) {
+        .ci-wrap { grid-template-columns: 1fr; height: auto; }
+        #historyPanel { height: 360px; }
+        #mapPanel { height: 70vh; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="container.html" class="active">Container image</a>
+</nav>
+
+<main>
+    <h1>Container image explorer <span class="muted" style="font-weight:400;font-size:15px">quillstack/api</span></h1>
+    <p class="sub">What is inside an image, which build step put it there, and what changed since the last tag. Left: every version as
+        a stack of its layers (base at the bottom, hatched = bytes a later layer hid), ribbons join layers two versions share — the
+        build cache at work. Middle: the filesystem a container sees, as a treemap sized by bytes; colour by the layer that wrote a
+        file, by change against another version (removed files stay as hatched ghosts) or by type. Click a folder to open it, the
+        path or a double-click to go back; hover a layer anywhere to light its files. The image and its history are invented.</p>
+
+    <div class="bar">
+        <span class="lab">Version</span>
+        <span class="seg" id="versions"></span>
+        <span class="lab">Compare with</span>
+        <select id="compare"></select>
+        <span class="lab">Colour by</span>
+        <span class="seg" id="colorBy">
+            <button data-v="layer" class="on">Layer</button><button data-v="diff">Change</button><button data-v="type">Type</button>
+        </span>
+        <button id="reset">Image root</button>
+        <button id="theme">Light</button>
+    </div>
+
+    <div class="ci-wrap">
+        <div class="panel" id="historyPanel">
+            <h3>Versions &amp; layers</h3>
+            <div class="ci-hint">Click a version to open it, a layer to pin it. A white edge marks a layer first built in that version.</div>
+            <div id="history"></div>
+        </div>
+        <div class="panel" id="mapPanel">
+            <div id="map"></div>
+            <div class="legend" id="legend"></div>
+        </div>
+        <aside>
+            <div class="card" id="imageCard"></div>
+            <div class="card" id="layersCard"></div>
+            <div class="card" id="changesCard"></div>
+            <div class="card" id="wasteCard"></div>
+            <div class="card" id="fileCard"><h2>Pick a file</h2><span class="muted">Click a file in the treemap or a row in the
+                lists to follow it through all versions.</span></div>
+        </aside>
+    </div>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = window.JSNGraph;
+    const $ = (id) => document.getElementById(id);
+    const L = J.LayerIndex;
+    const fmt = (b) => L.formatBytes(b);
+    const KB = 1000, MB = 1000 * 1000;
+    const params = new URLSearchParams(location.search);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+    // ==== an invented image history ===================================================================================
+    // quillstack/api — a Python web service on Debian slim. Six tags tell a small story: a pip cache that is deleted one
+    // layer too late (1.0–1.2), numpy + pandas arriving (1.2), a cleaned-up Dockerfile on a patched base (1.3), a build
+    // context that accidentally ships .git, a source map and a database dump (1.4), and a multi-stage rebuild on
+    // python:3.12-slim with a .dockerignore (2.0).
+
+    const rnd = new J.Random(20260311);
+    // sizes around a median, log-normal
+    const around = (median, spread = 0.6) => Math.max(1, Math.round(median * Math.exp(rnd.normal(0, spread))));
+    const digestOf = (key) => {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < key.length; i++) {
+            h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
+        }
+        const r = J.Random.mulberry32(h);
+        let s = 'sha256:';
+        for (let i = 0; i < 64; i++) {
+            s += Math.floor(r() * 16).toString(16);
+        }
+        return s;
+    };
+
+    // Files are generated once per "content key" so the same package version always produces the same files, sizes
+    // and hashes — that is what makes unchanged parts compare as "same" across rebuilt layers.
+    const memo = new Map();
+    const once = (key, make) => {
+        if (!memo.has(key)) {
+            const saved = rnd.next();
+            const local = new J.Random(Math.floor(saved * 2 ** 31) + key.length);
+            memo.set(key, make(local));
+        }
+        return memo.get(key).map((f) => ({...f}));
+    };
+    const file = (path, size, hash, link) => ({path, size, hash: hash ?? path + '#' + size, ...(link ? {link} : {})});
+
+    // ---- Debian bookworm-slim root filesystem ----------------------------------------------------------------------
+    const PKGS = ('adduser apt base-files base-passwd bash bsdutils coreutils dash debconf debian-archive-keyring debianutils '
+        + 'diffutils dpkg e2fsprogs findutils gcc-12-base gpgv grep gzip hostname init-system-helpers libacl1 libapt-pkg6.0 '
+        + 'libattr1 libaudit1 libblkid1 libbz2-1.0 libc-bin libc6 libcap-ng0 libcap2 libcom-err2 libcrypt1 libdb5.3 '
+        + 'libdebconfclient0 libext2fs2 libffi8 libgcc-s1 libgcrypt20 libgmp10 libgnutls30 libgpg-error0 libhogweed6 libidn2-0 '
+        + 'liblz4-1 liblzma5 libmd0 libmount1 libnettle8 libp11-kit0 libpam-modules libpam-runtime libpam0g libpcre2-8-0 '
+        + 'libseccomp2 libselinux1 libsemanage2 libsepol2 libsmartcols1 libss2 libssl3 libstdc++6 libsystemd0 libtasn1-6 '
+        + 'libtinfo6 libudev1 libunistring2 libuuid1 libxxhash0 libzstd1 login logsave mawk mount ncurses-base ncurses-bin '
+        + 'passwd perl-base sed sysvinit-utils tar tzdata usr-is-merged util-linux zlib1g').split(' ');
+    const BINS = ('[ arch b2sum base32 base64 basename basenc cat chcon chgrp chmod chown cksum comm cp csplit cut date dd df dir '
+        + 'dircolors dirname du echo env expand expr factor false fmt fold groups head hostid id install join link ln logname ls '
+        + 'md5sum mkdir mkfifo mknod mktemp mv nice nl nohup nproc numfmt od paste pathchk pinky pr printenv printf ptx pwd readlink '
+        + 'realpath rm rmdir runcon seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf sleep sort split stat stdbuf stty '
+        + 'sum sync tac tail tee test timeout touch tr true truncate tsort tty uname unexpand uniq unlink users vdir wc who whoami '
+        + 'yes bash dash sh grep egrep fgrep sed mawk tar gzip gunzip zcat zgrep find xargs diff diff3 cmp sdiff dpkg dpkg-deb '
+        + 'dpkg-query dpkg-split dpkg-divert dpkg-trigger dpkg-statoverride apt apt-get apt-cache apt-config apt-mark apt-key '
+        + 'gpgv debconf debconf-set-selections more mount umount login su chage chfn chsh gpasswd newgrp passwd expiry lastlog '
+        + 'mesg wall script scriptreplay setsid lsblk findmnt flock getopt ionice ipcs kill last logger mcookie namei renice '
+        + 'setarch taskset whereis hostname dnsdomainname clear infocmp tic toe tput tset reset run-parts savelog tempfile which '
+        + 'perl zdump iconv getconf getent ldd locale localedef tzselect catchsegv').split(' ');
+    const SBINS = ('adduser addgroup deluser delgroup useradd userdel usermod groupadd groupdel groupmod chpasswd chgpasswd newusers '
+        + 'pwck grpck vipw pwconv grpconv nologin agetty blkid blockdev ctrlaltdel fsck fsck.ext4 mke2fs mkfs.ext4 e2fsck tune2fs '
+        + 'resize2fs debugfs dumpe2fs findfs fstrim hwclock losetup mkswap swapon swapoff switch_root wipefs zramctl killall5 '
+        + 'start-stop-daemon ldconfig iconvconfig zic shadowconfig pam_tally2 mkhomedir_helper unix_chkpwd runuser chroot '
+        + 'pam-auth-update update-passwd installkernel dpkg-preconfigure dpkg-reconfigure invoke-rc.d service update-rc.d').split(' ');
+    const BIG_BINS = {bash: 1265, perl: 3870, dpkg: 310, 'apt-get': 52, gpgv: 291, tar: 520, gzip: 98, grep: 199, sed: 120, mawk: 162,
+        dash: 125, find: 304, diff: 205, sort: 124, ls: 151, ldconfig: 905, localedef: 330, iconv: 63, e2fsck: 360, debugfs: 245,
+        mke2fs: 140, ldd: 5};
+    const BASE_LIBS = {
+        'libc.so.6': ['libc6', 1922], 'libm.so.6': ['libc6', 907], 'ld-linux-x86-64.so.2': ['libc6', 210], 'libresolv.so.2': ['libc6', 68],
+        'libstdc++.so.6.0.30': ['libstdc++6', 2190], 'libgcc_s.so.1': ['libgcc-s1', 125], 'libcrypto.so.3': ['libssl3', 4590],
+        'libssl.so.3': ['libssl3', 677], 'libgnutls.so.30.34.3': ['libgnutls30', 2056], 'libunistring.so.2.2.0': ['libunistring2', 1754],
+        'libdb-5.3.so': ['libdb5.3', 1774], 'libp11-kit.so.0.3.0': ['libp11-kit0', 1290], 'libsystemd.so.0.35.0': ['libsystemd0', 878],
+        'libudev.so.1.7.5': ['libudev1', 220], 'libzstd.so.1.5.4': ['libzstd1', 785], 'libgcrypt.so.20.4.1': ['libgcrypt20', 1246],
+        'libapt-pkg.so.6.0.0': ['libapt-pkg6.0', 2100], 'libsepol.so.2': ['libsepol2', 755], 'libsemanage.so.2': ['libsemanage2', 289],
+        'libpcre2-8.so.0.11.2': ['libpcre2-8-0', 617], 'libtinfo.so.6.4': ['libtinfo6', 196], 'libgmp.so.10.4.1': ['libgmp10', 662],
+        'libhogweed.so.6.6': ['libhogweed6', 313], 'libnettle.so.8.6': ['libnettle8', 300], 'libidn2.so.0.3.8': ['libidn2-0', 129],
+        'libtasn1.so.6.6.3': ['libtasn1-6', 87], 'libblkid.so.1.1.0': ['libblkid1', 334], 'libmount.so.1.1.0': ['libmount1', 376],
+        'libsmartcols.so.1.1.0': ['libsmartcols1', 247], 'libuuid.so.1.3.0': ['libuuid1', 34], 'liblz4.so.1.9.4': ['liblz4-1', 125],
+        'liblzma.so.5.4.1': ['liblzma5', 182], 'libbz2.so.1.0.4': ['libbz2-1.0', 75], 'libz.so.1.2.13': ['zlib1g', 121],
+        'libpam.so.0.85.1': ['libpam0g', 71], 'libselinux.so.1': ['libselinux1', 191], 'libaudit.so.1.0.0': ['libaudit1', 133],
+        'libcap.so.2.66': ['libcap2', 43], 'libcrypt.so.1.1.0': ['libcrypt1', 202], 'libgpg-error.so.0.33.1': ['libgpg-error0', 149],
+        'libffi.so.8.1.2': ['libffi8', 47], 'libext2fs.so.2.4': ['libext2fs2', 403], 'libe2p.so.2.3': ['libext2fs2', 43],
+        'libcom_err.so.2.1': ['libcom-err2', 18], 'libss.so.2.0': ['libss2', 34], 'libmd.so.0.0.5': ['libmd0', 47],
+        'libxxhash.so.0.8.1': ['libxxhash0', 39], 'libseccomp.so.2.5.4': ['libseccomp2', 133], 'libacl.so.1.1.2301': ['libacl1', 39],
+        'libattr.so.1.1.2501': ['libattr1', 27], 'libcap-ng.so.0.0.0': ['libcap-ng0', 27], 'libdebconfclient.so.0.0.0': ['libdebconfclient0', 18]
+    };
+    const ETC = ('passwd group shadow gshadow hosts hostname host.conf login.defs profile bash.bashrc environment issue issue.net '
+        + 'debian_version os-release ld.so.cache ld.so.conf nsswitch.conf gai.conf mke2fs.conf adduser.conf deluser.conf '
+        + 'securetty shells subuid subgid xattr.conf e2scrub.conf mtab rmt motd networks protocols services ethertypes '
+        + 'inputrc fstab machine-id timezone localtime').split(' ');
+    const ETC_DIRS = {
+        'pam.d': 'chfn chpasswd chsh common-account common-auth common-password common-session common-session-noninteractive login '
+            + 'newusers other passwd runuser runuser-l su su-l',
+        security: 'access.conf faillock.conf group.conf limits.conf namespace.conf namespace.init opasswd pam_env.conf sepermit.conf time.conf',
+        default: 'nss useradd hwclock locale',
+        'apt/apt.conf.d': 'docker-autoremove-suggests docker-clean docker-gzip-indexes docker-no-languages 01autoremove 70debconf',
+        'apt/sources.list.d': 'debian.sources',
+        'apt/trusted.gpg.d': 'debian-archive-bookworm-automatic.asc debian-archive-bookworm-security-automatic.asc debian-archive-bookworm-stable.asc',
+        'skel': '.bashrc .profile .bash_logout',
+        'update-motd.d': '10-uname',
+        'cron.daily': 'apt-compat dpkg passwd',
+        'logrotate.d': 'apt dpkg alternatives',
+        'dpkg/dpkg.cfg.d': 'docker-apt-speedup excludes',
+        'systemd/system': 'fstrim.timer e2scrub_reap.service',
+        'ld.so.conf.d': 'x86_64-linux-gnu.conf libc.conf'
+    };
+    const ZONES = {Europe: 'Amsterdam Andorra Athens Belgrade Berlin Bratislava Brussels Bucharest Budapest Chisinau Copenhagen Dublin '
+        + 'Gibraltar Helsinki Istanbul Kaliningrad Kiev Kyiv Lisbon Ljubljana London Luxembourg Madrid Malta Minsk Monaco Moscow Oslo '
+        + 'Paris Prague Riga Rome Samara Sarajevo Sofia Stockholm Tallinn Tirane Vienna Vilnius Warsaw Zagreb Zurich',
+    America: 'Anchorage Araguaina Argentina Asuncion Bahia Barbados Belize Bogota Boise Cancun Caracas Cayenne Chicago Costa_Rica '
+        + 'Denver Detroit Edmonton El_Salvador Guatemala Guayaquil Halifax Havana Indianapolis Jamaica La_Paz Lima Los_Angeles '
+        + 'Managua Manaus Mexico_City Miami Montevideo New_York Nome Panama Phoenix Puerto_Rico Regina Santiago Santo_Domingo '
+        + 'Sao_Paulo St_Johns Tijuana Toronto Vancouver Winnipeg',
+    Asia: 'Almaty Amman Baghdad Baku Bangkok Beirut Colombo Damascus Dhaka Dubai Hong_Kong Jakarta Jerusalem Kabul Karachi '
+        + 'Kathmandu Kolkata Kuala_Lumpur Macau Manila Nicosia Riyadh Seoul Shanghai Singapore Taipei Tashkent Tbilisi Tehran Tokyo '
+        + 'Ulaanbaatar Yangon Yerevan',
+    Africa: 'Abidjan Accra Algiers Cairo Casablanca Ceuta Johannesburg Khartoum Lagos Maputo Nairobi Tripoli Tunis Windhoek',
+    Australia: 'Adelaide Brisbane Darwin Hobart Melbourne Perth Sydney', Pacific: 'Auckland Fiji Guam Honolulu Tahiti Tongatapu',
+    Atlantic: 'Azores Bermuda Canary Faroe Madeira Reykjavik Stanley', Etc: 'UTC GMT GMT+1 GMT-1 GMT+2 GMT-2 UCT Universal Zulu'};
+
+    // which packages a base revision patched (their files get new content)
+    const BASE_REVS = [
+        {date: '2026-01-12', bumped: []},
+        {date: '2026-07-01', bumped: ['libssl3', 'libc6', 'tzdata', 'libsystemd0', 'libudev1']},
+        {date: '2026-10-14', bumped: ['libssl3', 'libc6', 'tzdata', 'libsystemd0', 'libudev1', 'perl-base', 'libgnutls30', 'apt', 'libapt-pkg6.0']}
+    ];
+    const pkgVer = (rev, pkg) => BASE_REVS.slice(0, rev + 1).filter((r) => r.bumped.includes(pkg)).length;
+
+    function debianBase(rev) {
+        const out = [];
+        const add = (pkg, path, size, link) => {
+            const v = pkgVer(rev, pkg);
+            // a patched package: same paths, slightly different bytes
+            const s = v === 0 ? size : Math.round(size * (1 + 0.004 * v * ((path.length % 7) - 3)));
+            out.push(file(path, link ? 0 : s, `${pkg}@${v}:${path}:${s}`, link));
+        };
+        const gen = (pkg, key, make) => {
+            for (const f of once(`base:${key}`, make)) {
+                add(pkg, f.path, f.size, f.link);
+            }
+        };
+        // merged /usr: the top-level dirs are links
+        for (const d of ['bin', 'sbin', 'lib', 'lib64']) {
+            add('usr-is-merged', '/' + d, 0, 'usr/' + d);
+        }
+        gen('coreutils', 'bins', (r) => BINS.map((b) => ({path: '/usr/bin/' + b, size: (BIG_BINS[b] ?? Math.max(14, Math.round(48 * Math.exp(r.normal(0, 0.55))))) * KB})));
+        gen('util-linux', 'sbins', (r) => SBINS.map((b) => ({path: '/usr/sbin/' + b, size: (BIG_BINS[b] ?? Math.max(10, Math.round(40 * Math.exp(r.normal(0, 0.7))))) * KB})));
+        for (const [name, [pkg, kb]] of Object.entries(BASE_LIBS)) {
+            add(pkg, '/usr/lib/x86_64-linux-gnu/' + name, kb * KB);
+            const short = name.replace(/(\.so\.\d+).*$/, '$1');
+            if (short !== name) {
+                add(pkg, '/usr/lib/x86_64-linux-gnu/' + short, 0, name);
+            }
+        }
+        gen('libc6', 'gconv', (r) => {
+            const fams = [['IBM', 160], ['ISO8859-', 16], ['CP', 40], ['EUC-', 8], ['KOI8-', 6], ['MAC', 10], ['ISO-IR-', 12], ['BIG5', 3], ['GB', 6]];
+            const list = [];
+            for (const [p, n] of fams) {
+                for (let i = 1; i <= n; i++) {
+                    list.push({path: `/usr/lib/x86_64-linux-gnu/gconv/${p}${p === 'IBM' ? 800 + i * 3 : i}.so`, size: Math.round(Math.max(14, 34 * Math.exp(r.normal(0, 0.5)))) * KB});
+                }
+            }
+            list.push({path: '/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache', size: 27 * KB});
+            return list;
+        });
+        gen('perl-base', 'perl', (r) => {
+            const mods = ('strict warnings Carp Exporter constant overload parent vars integer bytes utf8 lib re POSIX Fcntl Socket IO File/Spec '
+                + 'File/Temp File/Path File/Basename File/Copy File/Find Getopt/Long Text/Wrap Text/ParseWords Tie/Hash Scalar/Util '
+                + 'List/Util Hash/Util Data/Dumper Digest/MD5 MIME/Base64 IPC/Open2 IPC/Open3 Symbol SelectSaver Errno Config '
+                + 'Config_heavy Cwd XSLoader DynaLoader feature unicore/Heavy unicore/To/Upper unicore/To/Lower unicore/lib/Perl/Word '
+                + 'unicore/lib/Perl/SpacePer unicore/lib/Gc/L unicore/lib/Gc/N unicore/lib/Sc/Latn unicore/Name').split(' ');
+            const list = mods.map((m) => ({path: `/usr/lib/x86_64-linux-gnu/perl-base/${m}.pm`, size: Math.max(2, Math.round(14 * Math.exp(r.normal(0, 0.9)))) * KB}));
+            for (const so of ['POSIX', 'Fcntl', 'Socket', 'IO', 'Cwd', 'Data/Dumper', 'Digest/MD5', 'List/Util', 'Hash/Util', 'File/Glob']) {
+                list.push({path: `/usr/lib/x86_64-linux-gnu/perl-base/auto/${so}/${so.split('/').pop()}.so`, size: Math.round(40 + r.range(0, 140)) * KB});
+            }
+            list.push({path: '/usr/lib/x86_64-linux-gnu/perl-base/unicore/Name.pl', size: 1540 * KB});
+            list.push({path: '/usr/lib/x86_64-linux-gnu/perl-base/unicore/UCD.pl', size: 380 * KB});
+            return list;
+        });
+        gen('debconf', 'debconf', (r) => 'Config Db Log Template Question Element Encoding Gettext Path Priority Format Iterator AutoSelect '
+            .concat('ConfModule FrontEnd Client/ConfModule DbDriver/File DbDriver/Stack Element/Select Element/String Element/Boolean')
+            .split(' ').map((m) => ({path: `/usr/share/perl5/Debconf/${m}.pm`, size: Math.max(2, Math.round(9 * Math.exp(r.normal(0, 0.7)))) * KB})));
+        gen('apt', 'aptmethods', (r) => 'cdrom copy file ftp gpgv http https mirror rred rsh ssh store'.split(' ')
+            .map((m) => ({path: '/usr/lib/apt/methods/' + m, size: Math.round(30 + r.range(0, 90)) * KB})));
+        gen('apt', 'aptsolvers', () => [{path: '/usr/lib/apt/apt-helper', size: 35 * KB}, {path: '/usr/lib/apt/solvers/dump', size: 31 * KB},
+            {path: '/usr/lib/apt/planners/dump', size: 31 * KB}, {path: '/usr/lib/apt/apt.systemd.daily', size: 16 * KB}]);
+        gen('tzdata', 'zones', (r) => {
+            const list = [];
+            for (const [region, cities] of Object.entries(ZONES)) {
+                for (const c of cities.split(' ')) {
+                    list.push({path: `/usr/share/zoneinfo/${region}/${c}`, size: Math.round(r.range(0.2, 3.1) * KB)});
+                }
+            }
+            list.push({path: '/usr/share/zoneinfo/tzdata.zi', size: 107 * KB}, {path: '/usr/share/zoneinfo/zone1970.tab', size: 18 * KB},
+                {path: '/usr/share/zoneinfo/leap-seconds.list', size: 11 * KB}, {path: '/usr/share/zoneinfo/iso3166.tab', size: 4.5 * KB});
+            return list;
+        });
+        gen('ncurses-base', 'terminfo', (r) => 'a/ansi d/dumb l/linux r/rxvt s/screen s/screen-256color s/sun t/tmux t/tmux-256color v/vt100 v/vt102 v/vt220 v/vt52 x/xterm x/xterm-256color x/xterm-color x/xterm-mono x/xterm-r6 x/xterm-vt220 h/hurd p/pcansi m/mach c/cons25 E/Eterm'
+            .split(' ').map((t) => ({path: '/usr/share/terminfo/' + t, size: Math.round(r.range(1.2, 3.8) * KB)})));
+        gen('base-files', 'licenses', () => 'Apache-2.0 Artistic BSD CC0-1.0 GFDL-1.2 GFDL-1.3 GPL-2 GPL-3 LGPL-2 LGPL-2.1 LGPL-3 MPL-1.1 MPL-2.0'
+            .split(' ').map((n, i) => ({path: '/usr/share/common-licenses/' + n, size: (7 + (i * 7) % 30) * KB})));
+        gen('debian-archive-keyring', 'keyrings', () => ['bookworm-automatic', 'bookworm-security-automatic', 'bookworm-stable', 'bullseye-automatic', 'bullseye-security-automatic', 'bullseye-stable']
+            .map((k) => ({path: `/usr/share/keyrings/debian-archive-${k}.gpg`, size: 8.7 * KB})));
+        gen('dpkg', 'docs', (r) => {
+            const list = [];
+            for (const p of PKGS) {
+                list.push({path: `/usr/share/doc/${p}/copyright`, size: Math.round(r.range(1.5, 30) * KB)});
+                if (r.chance(0.7)) {
+                    list.push({path: `/usr/share/doc/${p}/changelog.Debian.gz`, size: Math.round(r.range(1, 9) * KB)});
+                }
+            }
+            return list;
+        });
+        gen('dpkg', 'dpkginfo', (r) => {
+            const list = [];
+            for (const p of PKGS) {
+                list.push({path: `/var/lib/dpkg/info/${p}:amd64.list`, size: Math.round(r.range(0.3, 40) * KB)});
+                list.push({path: `/var/lib/dpkg/info/${p}:amd64.md5sums`, size: Math.round(r.range(0.2, 22) * KB)});
+                if (r.chance(0.35)) {
+                    list.push({path: `/var/lib/dpkg/info/${p}:amd64.postinst`, size: Math.round(r.range(0.4, 6) * KB)});
+                }
+            }
+            return list;
+        });
+        for (const e of ETC) {
+            add('base-files', '/etc/' + e, e === 'ld.so.cache' ? 9 * KB : Math.round(80 + (e.length * 97) % 3200));
+        }
+        for (const [d, names] of Object.entries(ETC_DIRS)) {
+            for (const n of names.split(' ')) {
+                add('base-files', `/etc/${d}/${n}`, Math.round(120 + ((d.length + n.length) * 131) % 4200));
+            }
+        }
+        add('dpkg', '/var/lib/dpkg/status', 82 * KB);
+        add('dpkg', '/var/lib/dpkg/status-old', 82 * KB);
+        add('dpkg', '/var/lib/dpkg/available', 0);
+        add('dpkg', '/var/log/dpkg.log', 61 * KB);
+        add('dpkg', '/var/log/alternatives.log', 2 * KB);
+        add('apt', '/var/log/apt/history.log', 1.2 * KB);
+        add('apt', '/var/cache/debconf/templates.dat', 470 * KB);
+        add('apt', '/var/cache/debconf/config.dat', 14 * KB);
+        add('apt', '/var/lib/apt/extended_states', 1 * KB);
+        add('libc6', '/usr/lib/locale/C.utf8/LC_CTYPE', 346 * KB);
+        add('libc6', '/usr/lib/locale/C.utf8/LC_COLLATE', 1406 * KB);
+        return out;
+    }
+
+    // ---- Python: stdlib, packages ----------------------------------------------------------------------------------
+    const WORDS = ('base core utils util helpers types typing compat _compat exceptions errors config settings constants api client '
+        + 'server models fields schema schemas validators encoders decoders json parser parsing lexer tokens context session '
+        + 'pool engine events hooks loader registry plugins abc mixins main cli commands options formatting format style render '
+        + 'templates cache caching locks threads tasks queue streams buffer io files paths urls http request response headers '
+        + 'cookies auth security crypto hashing signals logging log warnings version metadata inspect reflection operators '
+        + 'expressions functions sql ddl dml compiler visitors annotations params routing middleware dependencies testing '
+        + 'fixtures conftest test_basic test_api test_models test_io test_utils test_regression test_dtypes test_indexing '
+        + 'arraylike construction accessor ops masks indexing generic frame series groupby window rolling resample merge reshape').split(' ');
+
+    // a package as .py files (+ __pycache__/*.pyc) spread over subpackages, native extensions and dist-info
+    function pyPackage(spec, site, pyTag) {
+        return once(`py:${spec.name}@${spec.ver}:${pyTag}`, (r) => {
+            const list = [];
+            if (spec.mod === '.') {
+                // a single-module distribution (typing_extensions.py, six.py)
+                list.push({path: `${site}/${spec.name}.py`, size: spec.kb * KB},
+                    {path: `${site}/__pycache__/${spec.name}.cpython-${pyTag}.pyc`, size: Math.round(spec.kb * KB * 0.8)});
+            }
+            const dirs = [''].concat(spec.dirs ?? []);
+            const per = (spec.kb * KB) / spec.py;
+            const seen = new Set();
+            for (let i = 0; spec.mod !== '.' && i < spec.py; i++) {
+                const dir = dirs[i < dirs.length ? i : r.int(0, dirs.length - 1)];
+                const base = `${site}/${spec.mod ?? spec.name}${dir ? '/' + dir : ''}`;
+                let name = i < dirs.length ? '__init__' : WORDS[r.int(0, WORDS.length - 1)];
+                if (seen.has(`${base}/${name}`)) {
+                    name += '_' + i;
+                }
+                seen.add(`${base}/${name}`);
+                const size = Math.max(200, Math.round(per * Math.exp(r.normal(-0.3, 0.9))));
+                list.push({path: `${base}/${name}.py`, size});
+                list.push({path: `${base}/__pycache__/${name}.cpython-${pyTag}.pyc`, size: Math.round(size * r.range(0.55, 1.05))});
+            }
+            for (const [rel, kb] of spec.so ?? []) {
+                list.push({path: `${site}/${rel.replace('{tag}', pyTag)}`, size: Math.round(kb * KB)});
+            }
+            const di = `${site}/${spec.dist ?? spec.name}-${spec.ver}.dist-info`;
+            list.push({path: `${di}/METADATA`, size: Math.round(r.range(3, 60) * KB)}, {path: `${di}/RECORD`, size: Math.round(spec.py * 190 + 400)},
+                {path: `${di}/WHEEL`, size: 104}, {path: `${di}/INSTALLER`, size: 4}, {path: `${di}/LICENSE`, size: Math.round(r.range(1, 12) * KB)});
+            return list;
+        });
+    }
+    const SO = (mod, name, kb) => [`${mod}/${name}.cpython-{tag}-x86_64-linux-gnu.so`, kb];
+    const PY_PACKAGES = {
+        fastapi: (v) => ({name: 'fastapi', ver: v, py: 48, kb: v >= '0.115' ? 1050 : 900, dirs: ['middleware', 'openapi', 'security', 'dependencies']}),
+        starlette: (v) => ({name: 'starlette', ver: v, py: 34, kb: 520, dirs: ['middleware']}),
+        pydantic: (v) => ({name: 'pydantic', ver: v, py: 110, kb: v >= '2.9' ? 4100 : 3600, dirs: ['_internal', 'v1', 'deprecated', 'plugin', 'experimental']}),
+        pydantic_core: (v) => ({name: 'pydantic_core', ver: v, py: 4, kb: 160, so: [SO('pydantic_core', '_pydantic_core', v >= '2.23' ? 5600 : v >= '2.18' ? 5100 : 4900)]}),
+        anyio: (v) => ({name: 'anyio', ver: v, py: 42, kb: 820, dirs: ['_core', '_backends', 'streams', 'abc']}),
+        idna: (v) => ({name: 'idna', ver: v, py: 8, kb: 900}),
+        h11: (v) => ({name: 'h11', ver: v, py: 18, kb: 300, dirs: ['tests']}),
+        sniffio: (v) => ({name: 'sniffio', ver: v, py: 4, kb: 24}),
+        typing_extensions: (v) => ({name: 'typing_extensions', mod: '.', ver: v, py: 1, kb: 130}),
+        uvicorn: (v) => ({name: 'uvicorn', ver: v, py: 52, kb: 520, dirs: ['protocols/http', 'protocols/websockets', 'loops', 'lifespan', 'middleware', 'supervisors']}),
+        httptools: (v) => ({name: 'httptools', ver: v, py: 6, kb: 40, dirs: ['parser'], so: [SO('httptools/parser', 'parser', 1120), SO('httptools/parser', 'url_parser', 410)]}),
+        uvloop: (v) => ({name: 'uvloop', ver: v, py: 18, kb: 210, dirs: ['includes'], so: [SO('uvloop', 'loop', 14300)]}),
+        websockets: (v) => ({name: 'websockets', ver: v, py: 58, kb: 900, dirs: ['legacy', 'asyncio', 'sync', 'extensions'], so: [SO('websockets', 'speedups', 34)]}),
+        watchfiles: (v) => ({name: 'watchfiles', ver: v, py: 8, kb: 70, so: [SO('watchfiles', '_rust_notify', 1210)]}),
+        python_dotenv: (v) => ({name: 'python_dotenv', mod: 'dotenv', ver: v, py: 9, kb: 60}),
+        pyyaml: (v) => ({name: 'PyYAML', mod: 'yaml', ver: v, py: 17, kb: 400, so: [SO('yaml', '_yaml', 2300)]}),
+        click: (v) => ({name: 'click', ver: v, py: 17, kb: 650}),
+        sqlalchemy: (v) => ({name: 'SQLAlchemy', mod: 'sqlalchemy', ver: v, py: 250, kb: 13200, dirs: ['orm', 'engine', 'sql', 'dialects/postgresql', 'dialects/sqlite', 'dialects/mysql', 'ext', 'ext/asyncio', 'testing', 'testing/suite', 'util', 'cyextension', 'connectors', 'pool', 'event', 'future'],
+            so: [SO('sqlalchemy/cyextension', 'collections', 1900), SO('sqlalchemy/cyextension', 'immutabledict', 560), SO('sqlalchemy/cyextension', 'processors', 450), SO('sqlalchemy/cyextension', 'resultproxy', 520), SO('sqlalchemy/cyextension', 'util', 700)]}),
+        greenlet: (v) => ({name: 'greenlet', ver: v, py: 30, kb: 420, dirs: ['tests', 'platform'], so: [SO('greenlet', '_greenlet', 1100)]}),
+        alembic: (v) => ({name: 'alembic', ver: v, py: 120, kb: 1800, dirs: ['autogenerate', 'ddl', 'operations', 'runtime', 'script', 'testing', 'util', 'templates/generic']}),
+        mako: (v) => ({name: 'Mako', mod: 'mako', ver: v, py: 40, kb: 700, dirs: ['ext', 'testing']}),
+        markupsafe: (v) => ({name: 'MarkupSafe', mod: 'markupsafe', ver: v, py: 3, kb: 30, so: [SO('markupsafe', '_speedups', 45)]}),
+        jinja2: (v) => ({name: 'jinja2', ver: v, py: 25, kb: 1100}),
+        psycopg: (v) => ({name: 'psycopg', ver: v, py: 90, kb: 1600, dirs: ['pq', 'types', 'crdb', '_compat']}),
+        psycopg_binary: (v) => ({name: 'psycopg_binary', ver: v, py: 4, kb: 30, so: [SO('psycopg_binary', '_psycopg', 9800), SO('psycopg_binary', 'pq', 1300),
+            ['psycopg_binary.libs/libcrypto-a2f1b3e4.so.3', 5100], ['psycopg_binary.libs/libssl-9bd8c3a1.so.3', 960], ['psycopg_binary.libs/libpq-e8a0b1ac.so.5.16', 380],
+            ['psycopg_binary.libs/libkrb5-fcafa220.so.3.3', 1020], ['psycopg_binary.libs/libldap-c9f1e8a2.so.2.0.200', 400], ['psycopg_binary.libs/libsasl2-883649fd.so.3.0.0', 140],
+            ['psycopg_binary.libs/libgssapi_krb5-497db0c6.so.2.2', 350]]}),
+        structlog: (v) => ({name: 'structlog', ver: v, py: 35, kb: 500}),
+        prometheus_client: (v) => ({name: 'prometheus_client', ver: v, py: 40, kb: 600, dirs: ['openmetrics', 'bridge', 'twisted']}),
+        numpy: (v) => ({name: 'numpy', ver: v, py: v >= '2' ? 760 : 900, kb: v >= '2' ? 8200 : 9600,
+            dirs: ['core', 'core/tests', 'lib', 'lib/tests', 'linalg', 'linalg/tests', 'random', 'random/tests', 'fft', 'ma', 'ma/tests', 'polynomial', 'typing', 'testing', 'f2py', 'f2py/tests', 'distutils', '_core'],
+            so: [SO(v >= '2' ? 'numpy/_core' : 'numpy/core', '_multiarray_umath', v >= '2' ? 10200 : 7400), SO('numpy/linalg', '_umath_linalg', 220), SO('numpy/fft', '_pocketfft_internal', 120),
+                SO('numpy/random', 'mtrand', 760), SO('numpy/random', '_generator', 980), SO('numpy/random', 'bit_generator', 260), SO('numpy/random', '_mt19937', 120), SO('numpy/random', '_pcg64', 110),
+                SO('numpy/random', '_philox', 100), SO('numpy/random', '_sfc64', 80), SO('numpy/random', '_bounded_integers', 380), SO('numpy/random', '_common', 280),
+                [`numpy.libs/libopenblas64_p-r0-${v >= '2' ? '2ce7b0b2' : '0cf96a72'}.3.${v >= '2' ? 27 : 23}.so`, v >= '2' ? 25100 : 33600],
+                ['numpy.libs/libgfortran-040039e1.so.5.0.0', 2690], ['numpy.libs/libquadmath-96973f99.so.0.0.0', 250]]}),
+        pandas: (v) => ({name: 'pandas', ver: v, py: 1450, kb: 15500,
+            dirs: ['core', 'core/arrays', 'core/groupby', 'core/indexes', 'core/reshape', 'core/window', 'core/dtypes', 'core/computation', 'io', 'io/formats', 'io/parsers', 'io/excel', 'io/json', 'plotting', 'tseries', 'util', 'api', 'compat', 'errors', 'tests', 'tests/frame', 'tests/series', 'tests/indexes', 'tests/io', 'tests/groupby', 'tests/arithmetic', 'tests/plotting', '_libs', '_libs/tslibs', '_libs/window'],
+            so: ['algos', 'groupby', 'hashtable', 'index', 'interval', 'join', 'lib', 'missing', 'ops', 'parsers', 'reshape', 'sparse', 'tslib', 'writers', 'json', 'hashing', 'internals', 'indexing', 'properties', 'testing', 'arrays', 'byteswap', 'sas']
+                .map((m, i) => SO('pandas/_libs', m, [2900, 3100, 2400, 1000, 2600, 1500, 1100, 280, 260, 640, 400, 1100, 380, 240, 220, 230, 420, 90, 90, 60, 180, 60, 260][i]))
+                .concat(['timestamps', 'timedeltas', 'offsets', 'period', 'parsing', 'conversion', 'fields', 'np_datetime', 'strptime', 'tzconversion', 'vectorized', 'dtypes', 'nattype', 'timezones', 'ccalendar', 'base']
+                    .map((m, i) => SO('pandas/_libs/tslibs', m, [1100, 900, 1300, 650, 560, 420, 380, 160, 520, 320, 300, 260, 260, 340, 90, 70][i])))
+                .concat([SO('pandas/_libs/window', 'aggregations', 1900), SO('pandas/_libs/window', 'indexers', 230)])}),
+        python_dateutil: (v) => ({name: 'python_dateutil', mod: 'dateutil', ver: v, py: 25, kb: 700, dirs: ['tz', 'parser', 'zoneinfo']}),
+        pytz: (v) => ({name: 'pytz', ver: v, py: 6, kb: 120, so: Object.entries(ZONES).flatMap(([reg, cs]) => cs.split(' ').map((c) => [`pytz/zoneinfo/${reg}/${c}`, 0.2 + (c.length % 9) * 0.3]))}),
+        tzdata: (v) => ({name: 'tzdata', ver: v, py: 12, kb: 40, so: Object.entries(ZONES).flatMap(([reg, cs]) => cs.split(' ').map((c) => [`tzdata/zoneinfo/${reg}/${c}`, 0.2 + (c.length % 7) * 0.35]))}),
+        six: (v) => ({name: 'six', mod: '.', ver: v, py: 1, kb: 34}),
+        pip: (v) => ({name: 'pip', ver: v, py: 410, kb: 8600, dirs: ['_internal', '_internal/commands', '_internal/models', '_internal/req', '_internal/resolution', '_internal/utils', '_vendor', '_vendor/rich', '_vendor/requests', '_vendor/urllib3', '_vendor/pygments', '_vendor/pkg_resources', '_vendor/certifi', '_vendor/distlib']}),
+        setuptools: (v) => ({name: 'setuptools', ver: v, py: 280, kb: 4900, dirs: ['_distutils', '_distutils/command', 'command', 'config', '_vendor', '_vendor/packaging', 'tests']})
+    };
+    const REQ = {
+        '1.0': {fastapi: '0.110.0', starlette: '0.36.3', pydantic: '2.6.4', pydantic_core: '2.16.3', anyio: '4.3.0', idna: '3.6', h11: '0.14.0', sniffio: '1.3.1',
+            typing_extensions: '4.10.0', uvicorn: '0.27.1', httptools: '0.6.1', uvloop: '0.19.0', websockets: '12.0', watchfiles: '0.21.0', python_dotenv: '1.0.1',
+            pyyaml: '6.0.1', click: '8.1.7', sqlalchemy: '2.0.28', greenlet: '3.0.3', alembic: '1.13.1', mako: '1.3.2', markupsafe: '2.1.5', jinja2: '3.1.3',
+            psycopg: '3.1.18', psycopg_binary: '3.1.18', structlog: '24.1.0', prometheus_client: '0.20.0'}
+    };
+    REQ['1.2'] = {...REQ['1.0'], fastapi: '0.111.0', starlette: '0.37.2', pydantic: '2.7.1', pydantic_core: '2.18.2', numpy: '1.26.4', pandas: '2.2.2',
+        python_dateutil: '2.9.0', pytz: '2024.1', tzdata: '2024.1', six: '1.16.0'};
+    REQ['2.0'] = {...REQ['1.2'], fastapi: '0.115.4', starlette: '0.41.2', pydantic: '2.9.2', pydantic_core: '2.23.4', anyio: '4.6.2', uvicorn: '0.32.0',
+        sqlalchemy: '2.0.36', alembic: '1.14.0', numpy: '2.1.3', pandas: '2.2.3', psycopg: '3.2.3', psycopg_binary: '3.2.3', websockets: '13.1',
+        watchfiles: '0.24.0', pytz: '2024.2', tzdata: '2024.2', jinja2: '3.1.4', markupsafe: '3.0.2', greenlet: '3.1.1', structlog: '24.4.0'};
+
+    function sitePackages(req, site, pyTag) {
+        const out = [];
+        for (const [k, v] of Object.entries(req)) {
+            out.push(...pyPackage(PY_PACKAGES[k](v), site, pyTag));
+        }
+        return out;
+    }
+    // pip's HTTP cache: one compressed wheel body per package
+    function pipCache(req) {
+        return Object.entries(req).map(([k, v]) => {
+            const files = pyPackage(PY_PACKAGES[k](v), '/x', '311');
+            const bytes = files.reduce((s, f) => s + f.size, 0);
+            const h = digestOf(k + v).slice(7);
+            return file(`/root/.cache/pip/http-v2/${h[0]}/${h[1]}/${h[2]}/${h[3]}/${h[4]}/${h.slice(5, 40)}.body`, Math.round(bytes * 0.34), `cache:${k}@${v}`);
+        }).concat([file('/root/.cache/pip/selfcheck/0d5e7b7c4b2b62b3a6b0.json', 210, 'selfcheck')]);
+    }
+
+    const STDLIB = {asyncio: 30, email: 32, encodings: 122, json: 5, http: 6, 'xml/dom': 9, 'xml/etree': 6, 'xml/parsers': 2, 'xml/sax': 6,
+        unittest: 15, urllib: 6, importlib: 12, 'importlib/metadata': 6, 'importlib/resources': 8, concurrent: 2, 'concurrent/futures': 4,
+        multiprocessing: 24, collections: 2, logging: 3, sqlite3: 3, ctypes: 8, 'ctypes/macholib': 4, curses: 5, html: 3, wsgiref: 8,
+        xmlrpc: 3, zoneinfo: 4, tomllib: 3, venv: 2, re: 5, pydoc_data: 2, lib2to3: 12, ensurepip: 2, dbm: 4, '': 150};
+    function stdlib(prefix, pyTag, ver) {
+        return once(`stdlib:${prefix}:${ver}`, (r) => {
+            const list = [];
+            for (const [dir, n] of Object.entries(STDLIB)) {
+                for (let i = 0; i < n; i++) {
+                    const name = i === 0 && dir !== '' ? '__init__' : (dir === 'encodings' ? ['cp', 'iso8859_', 'mac_', 'utf_', 'koi8_'][i % 5] + i
+                        : WORDS[r.int(0, WORDS.length - 1)] + (r.chance(0.3) ? '_' + i : ''));
+                    const base = prefix + (dir ? '/' + dir : '');
+                    if (list.some((f) => f.path === `${base}/${name}.py`)) {
+                        continue;
+                    }
+                    const size = Math.max(400, Math.round(18 * KB * Math.exp(r.normal(0, 0.95))));
+                    list.push({path: `${base}/${name}.py`, size}, {path: `${base}/__pycache__/${name}.cpython-${pyTag}.pyc`, size: Math.round(size * r.range(0.6, 1.1))});
+                }
+            }
+            for (const m of ('_asyncio _bz2 _codecs_cn _codecs_hk _codecs_iso2022 _codecs_jp _codecs_kr _codecs_tw _contextvars _crypt _ctypes _curses '
+                + '_dbm _decimal _hashlib _json _lsprof _lzma _multibytecodec _multiprocessing _opcode _posixshmem _queue _sqlite3 _ssl _testcapi '
+                + '_uuid _zoneinfo array audioop binascii cmath fcntl grp math mmap pyexpat readline resource select syslog termios unicodedata zlib').split(' ')) {
+                list.push({path: `${prefix}/lib-dynload/${m}.cpython-${pyTag}-x86_64-linux-gnu.so`, size: Math.round((m === '_decimal' ? 420 : m === 'unicodedata' ? 1150 : m === '_ssl' ? 380 : m === '_testcapi' ? 470 : 20 + r.range(0, 160)) * KB)});
+            }
+            list.push({path: `${prefix}/ensurepip/_bundled/pip-${ver === '3.12' ? '24.2' : '23.0.1'}-py3-none-any.whl`, size: (ver === '3.12' ? 1800 : 2060) * KB});
+            if (ver !== '3.12') {
+                list.push({path: `${prefix}/ensurepip/_bundled/setuptools-66.1.1-py3-none-any.whl`, size: 1260 * KB});
+            }
+            list.push({path: `${prefix}/_sysconfigdata__linux_x86_64-linux-gnu.py`, size: 38 * KB});
+            return list;
+        });
+    }
+
+    // ---- build steps -----------------------------------------------------------------------------------------------
+    const apt = (rev, names, cleanLists, curl) => {
+        const out = [];
+        out.push(file('/usr/bin/python3.11', 6820 * KB, 'python3.11@' + rev), file('/usr/bin/python3', 0, 'py3link', 'python3.11'));
+        out.push(...stdlib('/usr/lib/python3.11', '311', '3.11').map((f) => file(f.path, f.size, f.path + (rev > 0 && f.path.includes('lib-dynload') ? '@u' + rev : ''))));
+        const libs = {'libpython3.11.so.1.0': 7580, 'libpq.so.5.15': 330, 'libsqlite3.so.0.8.6': 1450, 'libexpat.so.1.8.10': 196,
+            'libmpdec.so.2.5.1': 252, 'libreadline.so.8.2': 340, 'libncursesw.so.6.4': 400, 'libldap-2.5.so.0.1.11': 370, 'liblber-2.5.so.0.1.11': 62,
+            'libsasl2.so.2.0.25': 105, 'libgssapi_krb5.so.2.2': 340, 'libkrb5.so.3.3': 830, 'libk5crypto.so.3.1': 180, 'libkrb5support.so.0.1': 50,
+            'libkeyutils.so.1.10': 22};
+        if (curl) {
+            Object.assign(libs, {'libcurl.so.4.8.0': 750, 'libnghttp2.so.14.24.1': 170, 'libssh2.so.1.0.1': 290, 'librtmp.so.1': 120, 'libpsl.so.5.3.4': 72,
+                'libbrotlidec.so.1.0.9': 54, 'libbrotlicommon.so.1.0.9': 135});
+            out.push(file('/usr/bin/curl', 283 * KB));
+        }
+        for (const [n, kb] of Object.entries(libs)) {
+            out.push(file('/usr/lib/x86_64-linux-gnu/' + n, kb * KB, n + '@' + rev));
+        }
+        out.push(file('/usr/bin/openssl', 1010 * KB), file('/usr/bin/c_rehash', 7 * KB));
+        out.push(...once('certs', (r) => {
+            const list = [{path: '/etc/ssl/certs/ca-certificates.crt', size: 219 * KB}];
+            for (let i = 0; i < 142; i++) {
+                const n = ['GlobalSign', 'DigiCert', 'ISRG_Root', 'Amazon_Root', 'Certum', 'Entrust', 'GTS_Root', 'Sectigo', 'SwissSign', 'D-TRUST', 'Buypass', 'COMODO', 'QuoVadis', 'TWCA', 'Starfield', 'USERTrust'][i % 16] + '_' + (i >> 4) + (i % 3 === 0 ? '_ECC' : '');
+                list.push({path: `/usr/share/ca-certificates/mozilla/${n}.crt`, size: Math.round(r.range(1.2, 2.6) * KB)});
+                list.push({path: `/etc/ssl/certs/${n}.pem`, size: 0, link: `/usr/share/ca-certificates/mozilla/${n}.crt`});
+            }
+            return list;
+        }).map((f) => file(f.path, f.size, undefined, f.link)));
+        for (const p of names) {
+            out.push(file(`/usr/share/doc/${p}/copyright`, 4 * KB + p.length * 97), file(`/var/lib/dpkg/info/${p}:amd64.list`, 2 * KB + p.length * 310),
+                file(`/var/lib/dpkg/info/${p}:amd64.md5sums`, 1 * KB + p.length * 200));
+        }
+        // apt and dpkg bookkeeping rewritten (the old copies stay in the layer below)
+        out.push(file('/var/lib/dpkg/status', 96 * KB, 'status@' + names.length), file('/var/lib/dpkg/status-old', 82 * KB, 'statusold'),
+            file('/var/log/dpkg.log', 118 * KB, 'dpkglog' + names.length), file('/var/log/apt/history.log', 4 * KB, 'hist' + names.length),
+            file('/var/log/apt/term.log', 22 * KB, 'term' + names.length), file('/var/log/apt/eipp.log.xz', 19 * KB, 'eipp' + names.length),
+            file('/etc/ld.so.cache', 14 * KB, 'ldcache' + names.length), file('/var/cache/debconf/templates.dat', 520 * KB, 'tpl' + names.length),
+            file('/var/cache/debconf/templates.dat-old', 470 * KB, 'tplold'));
+        if (!cleanLists) {
+            out.push(file('/var/lib/apt/lists/deb.debian.org_debian_dists_bookworm_InRelease', 151 * KB),
+                file('/var/lib/apt/lists/deb.debian.org_debian_dists_bookworm_main_binary-amd64_Packages.lz4', 17420 * KB),
+                file('/var/lib/apt/lists/deb.debian.org_debian_dists_bookworm-updates_InRelease', 55 * KB),
+                file('/var/lib/apt/lists/deb.debian.org_debian_dists_bookworm-updates_main_binary-amd64_Packages.lz4', 12 * KB),
+                file('/var/lib/apt/lists/deb.debian.org_debian-security_dists_bookworm-security_InRelease', 48 * KB),
+                file('/var/lib/apt/lists/deb.debian.org_debian-security_dists_bookworm-security_main_binary-amd64_Packages.lz4', 520 * KB),
+                file('/var/lib/apt/lists/lock', 0));
+        }
+        return out;
+    };
+    const APT_PKGS = ['python3.11', 'python3.11-minimal', 'libpython3.11-stdlib', 'libpython3.11-minimal', 'python3', 'python3-venv', 'libpq5',
+        'ca-certificates', 'openssl', 'libsqlite3-0', 'libexpat1', 'libmpdec3', 'libreadline8', 'libncursesw6', 'libldap-2.5-0', 'libsasl2-2', 'libkrb5-3', 'libgssapi-krb5-2'];
+    const venv = () => {
+        const out = [file('/opt/venv/pyvenv.cfg', 120), file('/opt/venv/bin/python', 0, 'l1', '/usr/bin/python3'), file('/opt/venv/bin/python3', 0, 'l2', 'python'),
+            file('/opt/venv/bin/activate', 2 * KB), file('/opt/venv/bin/activate.fish', 3 * KB), file('/opt/venv/bin/pip', 240), file('/opt/venv/bin/pip3', 240)];
+        return out.concat(sitePackages({pip: '23.0.1', setuptools: '66.1.1'}, '/opt/venv/lib/python3.11/site-packages', '311').map((f) => file(f.path, f.size)));
+    };
+    const requirements = (req) => [file('/app/requirements.txt', Object.entries(req).reduce((s, [k, v]) => s + k.length + v.length + 3, 0), 'req:' + JSON.stringify(req))];
+    const pipInstall = (req, cache, site = '/opt/venv/lib/python3.11/site-packages', tag = '311') => {
+        const out = sitePackages(req, site, tag).map((f) => file(f.path, f.size, f.hash));
+        out.push(file('/opt/venv/bin/uvicorn', 230), file('/opt/venv/bin/alembic', 228), file('/opt/venv/bin/watchfiles', 230));
+        return cache ? out.concat(pipCache(req)) : out;
+    };
+    function app(v) {
+        const n = {'1.0': 0, '1.1': 1, '1.2': 2, '1.3': 3, '1.4': 4, '2.0': 5}[v];
+        const list = [];
+        const src = (path, kb, since = 0) => {
+            // a file changes when the version touches it (fixed per path)
+            const touched = (path.length * 7 + n * 13) % 5 < 2 || since === n;
+            const rev = touched ? n : Math.max(since, n - 1 - ((path.length + n) % 2));
+            const size = Math.round(kb * KB * (1 + 0.03 * rev));
+            list.push(file(path, size, `${path}@${rev}:${size}`));
+        };
+        const root = v === '2.0' ? '/app' : '/app';
+        for (const m of ['__init__', 'main', 'config', 'db', 'models', 'schemas', 'deps', 'security', 'errors', 'logging', 'metrics']) {
+            src(`${root}/quill/${m}.py`, 2 + (m.length * 1.7));
+        }
+        for (const r of ['notes', 'notebooks', 'users', 'auth', 'search', 'tags', 'attachments', 'admin', 'health', 'export'].slice(0, 6 + Math.min(4, n))) {
+            src(`${root}/quill/routers/${r}.py`, 3 + r.length, r === 'export' ? 4 : r === 'admin' ? 3 : 0);
+        }
+        for (const s of ['notes', 'search', 'storage', 'mailer', 'render', 'export', 'stats'].slice(0, 4 + Math.min(3, n))) {
+            src(`${root}/quill/services/${s}.py`, 4 + s.length * 1.3);
+        }
+        if (n >= 2) {
+            src(`${root}/quill/services/analytics.py`, 14, 2);
+            src(`${root}/quill/services/reports.py`, 11, 2);
+        }
+        src(`${root}/quill/static/app.js`, 1260 + n * 60);
+        src(`${root}/quill/static/app.css`, 88 + n * 4);
+        for (const img of ['logo.svg', 'hero.webp', 'empty.svg', 'avatar.png', 'og-card.png', 'favicon.ico']) {
+            src(`${root}/quill/static/img/${img}`, img.endsWith('.svg') ? 6 : img === 'hero.webp' ? 180 : 40, 0);
+        }
+        for (const t of ['base', 'login', 'note', 'list', 'search', 'error', 'mail_welcome', 'mail_reset', 'export']) {
+            src(`${root}/quill/templates/${t}.html`, 2 + t.length * 0.4);
+        }
+        for (let i = 1; i <= [6, 9, 14, 18, 22, 25][n]; i++) {
+            src(`${root}/alembic/versions/${String(i).padStart(4, '0')}_${WORDS[(i * 17) % WORDS.length]}.py`, 1.2 + (i % 5) * 0.7, i > [0, 6, 9, 14, 18, 22][n] ? n : 0);
+        }
+        if (v !== '2.0') {
+            src('/app/alembic.ini', 3.5);
+            src('/app/alembic/env.py', 2.8);
+            for (let i = 0; i < 18 + n * 4; i++) {
+                src(`/app/tests/test_${WORDS[(i * 11) % WORDS.length]}_${i}.py`, 3 + (i % 7) * 1.8, i >= 18 + (n - 1) * 4 ? n : 0);
+            }
+            src('/app/README.md', 9);
+            src('/app/pyproject.toml', 2.1);
+            src('/app/Dockerfile', 1.1);
+            src('/app/docker-compose.yml', 1.6);
+            list.push(...requirements(REQ[v === '1.1' ? '1.0' : n >= 2 ? '1.2' : '1.0']));
+        } else {
+            src('/app/alembic.ini', 3.5);
+            src('/app/alembic/env.py', 2.8);
+        }
+        if (v === '1.4') {
+            // the build context without a .dockerignore
+            list.push(file('/app/quill/static/app.js.map', 4210 * KB));
+            list.push(file('/app/tests/fixtures/prod-dump-2026-09.sql.gz', 14800 * KB));
+            list.push(file('/app/.git/objects/pack/pack-3f9c1d2e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d.pack', 23400 * KB));
+            list.push(file('/app/.git/objects/pack/pack-3f9c1d2e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d.idx', 610 * KB));
+            list.push(file('/app/.git/index', 182 * KB), file('/app/.git/HEAD', 21), file('/app/.git/config', 310), file('/app/.git/packed-refs', 4 * KB),
+                file('/app/.git/logs/HEAD', 38 * KB), file('/app/.git/FETCH_HEAD', 1 * KB), file('/app/.git/hooks/pre-commit.sample', 1.6 * KB),
+                file('/app/.git/hooks/pre-push.sample', 1.4 * KB), file('/app/.git/hooks/commit-msg.sample', 0.9 * KB));
+            const gr = new J.Random(77);
+            for (let i = 0; i < 260; i++) {
+                const h = digestOf('obj' + i).slice(7);
+                list.push(file(`/app/.git/objects/${h.slice(0, 2)}/${h.slice(2, 40)}`, Math.round(gr.range(0.15, 1) ** 3 * 22 * KB)));
+            }
+        }
+        return list;
+    }
+    const useradd = () => [file('/etc/passwd', 1050, 'passwd+quill'), file('/etc/group', 470, 'group+quill'), file('/etc/shadow', 520, 'shadow+quill'),
+        file('/etc/gshadow', 390, 'gshadow+quill'), file('/etc/passwd-', 1010, 'passwd-'), file('/etc/group-', 450, 'group-'), file('/etc/shadow-', 500, 'shadow-'),
+        file('/etc/gshadow-', 370, 'gshadow-'), file('/var/log/lastlog', 292 * KB, 'lastlog'), file('/var/log/faillog', 32 * KB, 'faillog'),
+        file('/home/quill/.bashrc', 3.5 * KB, 'skel1'), file('/home/quill/.profile', 807, 'skel2'), file('/home/quill/.bash_logout', 220, 'skel3')];
+    // python:3.12-slim builds CPython into /usr/local
+    const pythonBuild = () => {
+        const out = stdlib('/usr/local/lib/python3.12', '312', '3.12').map((f) => file(f.path, Math.round(f.size * 1.06), f.path + '@3.12.7'));
+        out.push(file('/usr/local/bin/python3.12', 17 * KB, 'py312bin'), file('/usr/local/bin/python3', 0, 'l', 'python3.12'),
+            file('/usr/local/lib/libpython3.12.so.1.0', 24100 * KB, 'libpy312'), file('/usr/local/lib/libpython3.so', 16 * KB, 'libpy3'),
+            file('/usr/local/include/python3.12/Python.h', 2.7 * KB), file('/usr/local/lib/pkgconfig/python-3.12.pc', 300),
+            file('/usr/local/lib/python3.12/config-3.12-x86_64-linux-gnu/Makefile', 160 * KB));
+        return out;
+    };
+
+    // ---- assemble layers and versions ------------------------------------------------------------------------------
+    const layers = new Map();
+    const L_ = (command, files, created) => {
+        const key = command + '\n' + files.map((f) => f.path + ':' + f.size + ':' + (f.hash ?? '')).join('\n');
+        const digest = digestOf(key);
+        if (!layers.has(digest)) {
+            layers.set(digest, {digest, command, created: Date.parse(created + 'T10:00:00Z'), files});
+        }
+        return digest;
+    };
+    const whiteouts = (paths) => paths.map((p) => {
+        const i = p.lastIndexOf('/');
+        return {path: p.slice(0, i) + '/.wh.' + p.slice(i + 1)};
+    });
+    const LISTS = ['deb.debian.org_debian_dists_bookworm_InRelease', 'deb.debian.org_debian_dists_bookworm_main_binary-amd64_Packages.lz4',
+        'deb.debian.org_debian_dists_bookworm-updates_InRelease', 'deb.debian.org_debian_dists_bookworm-updates_main_binary-amd64_Packages.lz4',
+        'deb.debian.org_debian-security_dists_bookworm-security_InRelease', 'deb.debian.org_debian-security_dists_bookworm-security_main_binary-amd64_Packages.lz4', 'lock']
+        .map((n) => '/var/lib/apt/lists/' + n);
+
+    const base = [0, 1, 2].map((rev) => L_(`ADD rootfs.tar.xz /  # debian:bookworm-slim (${BASE_REVS[rev].date})`, debianBase(rev), BASE_REVS[rev].date));
+    const APT_OLD = 'RUN apt-get update && apt-get install -y python3 python3-venv libpq5 ca-certificates curl';
+    const APT_NEW = 'RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libpq5 ca-certificates && rm -rf /var/lib/apt/lists/*';
+    const CLEAN = 'RUN rm -rf /var/lib/apt/lists/* /root/.cache';
+    const aptOld = L_(APT_OLD, apt(0, APT_PKGS.concat(['curl', 'libcurl4', 'libnghttp2-14', 'libssh2-1', 'librtmp1', 'libpsl5', 'libbrotli1']), false, true), '2026-03-02');
+    const venvOld = L_('RUN python3 -m venv /opt/venv', venv(), '2026-03-02');
+    const req10 = L_('COPY requirements.txt /app/', requirements(REQ['1.0']), '2026-03-02');
+    const req12 = L_('COPY requirements.txt /app/', requirements(REQ['1.2']), '2026-06-15');
+    const pip10 = L_('RUN /opt/venv/bin/pip install -r /app/requirements.txt', pipInstall(REQ['1.0'], true), '2026-03-02');
+    const pip12 = L_('RUN /opt/venv/bin/pip install -r /app/requirements.txt', pipInstall(REQ['1.2'], true), '2026-06-15');
+    const clean = (v) => L_(CLEAN + `  # rebuilt ${v}`, whiteouts(LISTS).concat([{path: '/root/.wh..cache'}]), '2026-03-02');
+    const aptNew = L_(APT_NEW, apt(1, APT_PKGS, true, false), '2026-08-24');
+    const venvNew = L_('RUN python3 -m venv /opt/venv  ', venv(), '2026-08-24');
+    const pip13 = L_('RUN /opt/venv/bin/pip install --no-cache-dir -r /app/requirements.txt', pipInstall(REQ['1.2'], false), '2026-08-24');
+    const user13 = L_('RUN useradd --create-home --uid 10001 quill', useradd(), '2026-08-24');
+    const COPY_APP = 'COPY . /app';
+    const COPY_APP_CHOWN = 'COPY --chown=quill . /app';
+
+    const versions = [
+        {tag: '1.0.0', created: '2026-03-02', note: 'First release. The Dockerfile deletes apt lists and the pip cache in a layer of its own — the bytes stay in the layers below.',
+            layers: [base[0], aptOld, venvOld, req10, pip10, L_(COPY_APP, app('1.0'), '2026-03-02'), clean('1.0')]},
+        {tag: '1.1.0', created: '2026-04-20', note: 'Code-only release: everything up to the requirements install comes from the build cache.',
+            layers: [base[0], aptOld, venvOld, req10, pip10, L_(COPY_APP, app('1.1'), '2026-04-20'), clean('1.1')]},
+        {tag: '1.2.0', created: '2026-06-15', note: 'Reports need numpy and pandas: new requirements, so the pip layer is rebuilt and grows by ~100 MB.',
+            layers: [base[0], aptOld, venvOld, req12, pip12, L_(COPY_APP, app('1.2'), '2026-06-15'), clean('1.2')]},
+        {tag: '1.3.0', created: '2026-08-24', note: 'Dockerfile clean-up on a patched base: lists removed in the same RUN, pip --no-cache-dir, no curl, non-root user. Every layer is new, but most files compare as unchanged.',
+            layers: [base[1], aptNew, venvNew, req12, pip13, user13, L_(COPY_APP_CHOWN, app('1.3'), '2026-08-24')]},
+        {tag: '1.4.0', created: '2026-10-05', note: 'Built from a fresh clone without a .dockerignore: .git, a source map and a database dump ride along in the app layer.',
+            layers: [base[1], aptNew, venvNew, req12, pip13, user13, L_(COPY_APP_CHOWN, app('1.4'), '2026-10-05')]},
+        {tag: '2.0.0', created: '2026-11-23', note: 'Multi-stage build on python:3.12-slim: the venv is built in a builder stage and copied in, a .dockerignore keeps the context small.',
+            layers: [base[2],
+                L_('RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates netbase tzdata && rm -rf /var/lib/apt/lists/*  # python:3.12-slim',
+                    apt(2, ['ca-certificates', 'netbase', 'openssl'], true, false).filter((f) => !f.path.includes('python3.11') && !f.path.includes('libpython') && !f.path.includes('libpq')), '2026-10-15'),
+                L_('RUN set -eux; ./configure --enable-shared --with-lto ...; make install  # python 3.12.7', pythonBuild(), '2026-10-15'),
+                L_('RUN pip install --no-cache-dir setuptools wheel  # python:3.12-slim', sitePackages({pip: '24.2', setuptools: '75.1.0'}, '/usr/local/lib/python3.12/site-packages', '312').map((f) => file(f.path, f.size)), '2026-10-15'),
+                L_('RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*',
+                    [file('/usr/lib/x86_64-linux-gnu/libpq.so.5.15', 330 * KB, 'libpq.so.5.15@2'), file('/usr/lib/x86_64-linux-gnu/libldap-2.5.so.0.1.11', 370 * KB),
+                        file('/usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25', 105 * KB), file('/usr/lib/x86_64-linux-gnu/libkrb5.so.3.3', 830 * KB),
+                        file('/usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2', 340 * KB), file('/var/lib/dpkg/status', 88 * KB, 'status-pq'), file('/var/log/dpkg.log', 70 * KB, 'dpkglog-pq')], '2026-11-23'),
+                L_('COPY --from=build /opt/venv /opt/venv', pipInstall(REQ['2.0'], false, '/opt/venv/lib/python3.12/site-packages', '312')
+                    .concat([file('/opt/venv/pyvenv.cfg', 120, 'cfg312'), file('/opt/venv/bin/python', 0, 'l312', '/usr/local/bin/python3')]), '2026-11-23'),
+                L_('RUN useradd --create-home --uid 10001 quill  ', useradd(), '2026-11-23'),
+                L_(COPY_APP_CHOWN + '  # with .dockerignore', app('2.0'), '2026-11-23')]}
+    ].map((v) => ({...v, created: Date.parse(v.created + 'T10:00:00Z')}));
+
+    const history = {layers: [...layers.values()], versions};
+    const index = new L(history);
+    const tags = index.tags();
+
+    // ==== views ========================================================================================================
+    const state = {
+        tag: tags.includes(params.get('v')) ? params.get('v') : tags[tags.length - 2],
+        compare: params.get('compare') ?? 'previous',
+        colorBy: ['layer', 'diff', 'type'].includes(params.get('color')) ? params.get('color') : 'layer',
+        pinned: null,
+        file: null,
+        theme: params.get('theme') === 'light' ? 'light' : 'dark'
+    };
+    const compareTag = () => state.compare === 'none' ? null : state.compare === 'previous' ? index.previous(state.tag) : state.compare;
+
+    const map = new J.LayerTreemap($('map'), {data: index, version: state.tag, compare: compareTag(), colorBy: state.colorBy, theme: state.theme});
+    const hist = new J.LayerHistory($('history'), {data: index, version: state.tag, compare: compareTag(), theme: state.theme});
+
+    const layerColor = (i) => map.layerColor(i);
+    const highlight = (digest) => {
+        const d = digest ?? state.pinned;
+        map.highlightLayer(d);
+        hist.highlightLayer(d);
+        document.querySelectorAll('#layersCard tr[data-digest]').forEach((tr) => tr.classList.toggle('pin', tr.dataset.digest === d));
+    };
+
+    function apply() {
+        const cmp = compareTag();
+        map.setVersion(state.tag, cmp);
+        map.setColorBy(state.colorBy);
+        hist.setSelection(state.tag, cmp);
+        if (state.pinned !== null && !index.version(state.tag).layers.includes(state.pinned)) {
+            state.pinned = null;
+        }
+        highlight(null);
+        renderBar();
+        renderImage();
+        renderLayers();
+        renderChanges();
+        renderWaste();
+        renderFile();
+        renderLegend();
+        const q = new URLSearchParams();
+        q.set('v', state.tag);
+        if (state.compare !== 'previous') q.set('compare', state.compare);
+        if (state.colorBy !== 'layer') q.set('color', state.colorBy);
+        if (map.getPath() !== '/') q.set('path', map.getPath());
+        if (state.theme === 'light') q.set('theme', 'light');
+        history_replace(q);
+    }
+    function history_replace(q) {
+        try {
+            window.history.replaceState(null, '', '?' + q.toString());
+        } catch (e) { /* file:// in some browsers */ }
+    }
+
+    function renderBar() {
+        $('versions').innerHTML = tags.map((t) => `<button data-v="${t}" class="${t === state.tag ? 'on' : ''}">${t}</button>`).join('');
+        $('compare').innerHTML = [['previous', `previous (${index.previous(state.tag) ?? '—'})`], ['none', 'nothing'], ...tags.filter((t) => t !== state.tag).map((t) => [t, t])]
+            .map(([v, l]) => `<option value="${v}" ${v === state.compare ? 'selected' : ''}>${l}</option>`).join('');
+        document.querySelectorAll('#colorBy button').forEach((b) => b.classList.toggle('on', b.dataset.v === state.colorBy));
+    }
+
+    function renderImage() {
+        const v = index.version(state.tag);
+        const s = index.summary(state.tag);
+        const cmp = compareTag();
+        let delta = '';
+        if (cmp !== null) {
+            const d = s.bytes - index.summary(cmp).bytes;
+            delta = `<div class="muted" style="margin-top:4px">vs ${cmp}: <b style="color:${d > 0 ? '#ff7a85' : '#3ddc84'}">${d > 0 ? '+' : ''}${fmt(d)}</b> on disk</div>`;
+        }
+        $('imageCard').innerHTML = `<h2>quillstack/api:${esc(v.tag)} <small>${new Date(v.created).toISOString().slice(0, 10)}</small></h2>
+            <div class="stats"><div><b>${fmt(s.bytes)}</b>layers</div><div><b>${fmt(s.visible)}</b>visible</div><div><b>${s.files.toLocaleString('en-US')}</b>files</div></div>
+            <div class="eff" title="efficiency"><div style="width:${(s.efficiency * 100).toFixed(1)}%"></div></div>
+            <div class="muted">Efficiency <b>${(s.efficiency * 100).toFixed(1)} %</b> — ${fmt(s.wasted)} in the layers are hidden by later layers.</div>
+            ${delta}<div class="note">${esc(v.note)}</div>`;
+    }
+
+    function renderLayers() {
+        const s = index.summary(state.tag);
+        const rows = s.layers.map((l) => {
+            const first = index.firstUse(l.digest);
+            const badge = first === state.tag ? '<span class="tag added">new</span>' : `<span class="tag cached" title="from the build cache: first built for ${first}">↺ ${first}</span>`;
+            return `<tr class="click" data-digest="${l.digest}">
+                <td style="width:20px"><span class="chip" style="background:${layerColor(l.index)}"></span></td>
+                <td class="mono" title="${esc(l.command)}">${esc(l.command)}</td>
+                <td class="r" style="width:62px">${fmt(l.bytes)}</td>
+                <td class="r" style="width:74px">${badge}</td></tr>`;
+        }).join('');
+        $('layersCard').innerHTML = `<h2>Layers <small>bottom → top · hover to light, click to pin</small></h2><table>${rows}</table>`;
+        document.querySelectorAll('#layersCard tr[data-digest]').forEach((tr) => {
+            tr.addEventListener('mouseenter', () => highlight(tr.dataset.digest));
+            tr.addEventListener('mouseleave', () => highlight(null));
+            tr.addEventListener('click', () => {
+                state.pinned = state.pinned === tr.dataset.digest ? null : tr.dataset.digest;
+                highlight(null);
+            });
+        });
+    }
+
+    function renderChanges() {
+        const cmp = compareTag();
+        if (cmp === null) {
+            $('changesCard').innerHTML = '<h2>Changes</h2><span class="muted">Pick a version to compare with.</span>';
+            return;
+        }
+        const d = index.diff(cmp, state.tag);
+        const files = [];
+        const walk = (n) => {
+            if (!n.dir && n.status !== 'same') {
+                files.push(n);
+            }
+            n.children.forEach(walk);
+        };
+        walk(d);
+        // group small changes by directory so a release with thousands of changed .pyc files stays readable
+        const byDir = new Map();
+        for (const f of files) {
+            const parts = f.path.split('/');
+            const key = parts.slice(0, Math.min(parts.length - 1, 7)).join('/') || '/';
+            const e = byDir.get(key) ?? {path: key, delta: 0, n: 0, status: new Set()};
+            e.delta += f.after - f.before;
+            e.n++;
+            e.status.add(f.status);
+            byDir.set(key, e);
+        }
+        const top = [...byDir.values()].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 9);
+        const c = d.counts;
+        const b = d.bytes;
+        $('changesCard').innerHTML = `<h2>Changes <small>vs ${esc(cmp)}</small></h2>
+            <div class="stats"><div><b style="color:#3ddc84">+${c.added.toLocaleString('en-US')}</b>${fmt(b.added)} added</div>
+            <div><b style="color:#ffb347">~${c.changed.toLocaleString('en-US')}</b>${fmt(b.changed)} changed</div>
+            <div><b style="color:#ff5d6c">−${c.removed.toLocaleString('en-US')}</b>${fmt(b.removed)} removed</div></div>
+            <div class="muted" style="margin-top:6px">${c.same.toLocaleString('en-US')} files unchanged. Biggest moves by folder:</div>
+            <table>${top.map((e) => {
+                const st = e.status.size === 1 ? [...e.status][0] : 'changed';
+                return `<tr class="click" data-path="${esc(e.path)}"><td class="mono" title="${esc(e.path)}">${esc(e.path)}</td>
+                    <td class="r" style="width:44px"><span class="tag ${st}">${e.n}</span></td>
+                    <td class="r" style="width:70px;color:${e.delta > 0 ? '#ff7a85' : e.delta < 0 ? '#3ddc84' : ''}">${e.delta > 0 ? '+' : ''}${fmt(e.delta)}</td></tr>`;
+            }).join('')}</table>`;
+        document.querySelectorAll('#changesCard tr[data-path]').forEach((tr) => tr.addEventListener('click', () => {
+            if (state.colorBy !== 'diff') {
+                state.colorBy = 'diff';
+                apply();
+            }
+            map.focusPath(tr.dataset.path);
+        }));
+    }
+
+    function renderWaste() {
+        const s = index.summary(state.tag);
+        const top = s.waste.slice(0, 8);
+        $('wasteCard').innerHTML = `<h2>Hidden bytes <small>${fmt(s.wasted)}</small></h2>
+            ${top.length === 0 ? '<span class="muted">Nothing — every byte in the layers is visible in the container.</span>'
+                : `<span class="muted">Written by one layer, then overwritten or deleted by a later one. Still pulled, still stored.</span>
+            <table>${top.map((w) => `<tr class="click" data-path="${esc(w.path)}"><td class="mono" title="${esc(w.path)}">${esc(w.path)}</td>
+                <td class="r" style="width:64px">${fmt(w.bytes)}</td>
+                <td class="r" style="width:84px"><span class="tag ${w.removed ? 'removed' : 'changed'}">${w.removed ? 'deleted' : 'overwritten'} #${w.by}</span></td></tr>`).join('')}</table>`}`;
+        document.querySelectorAll('#wasteCard tr[data-path]').forEach((tr) => tr.addEventListener('click', () => {
+            state.file = tr.dataset.path;
+            map.focusPath(tr.dataset.path);
+            renderFile();
+        }));
+    }
+
+    function renderFile() {
+        const path = state.file;
+        if (path === null) {
+            return;
+        }
+        const found = map.info(path);
+        const info = found !== null && found.status === 'removed' ? null : found;
+        const rows = index.pathHistory(path).map((p) => {
+            const st = p.status === null ? '' : `<span class="tag ${p.status}">${p.status}</span>`;
+            const node = p.node;
+            const layerIx = node === null ? -1 : node.layer;
+            const cmd = layerIx >= 0 ? index.stack(p.tag)[layerIx]?.command ?? '' : '';
+            return `<tr${p.tag === state.tag ? ' class="pin"' : ''}><td style="width:46px"><a class="v" data-v="${p.tag}">${p.tag}</a></td>
+                <td class="r" style="width:64px">${node === null ? '—' : fmt(node.size)}</td>
+                <td style="width:72px">${st}</td>
+                <td class="mono muted" title="${esc(cmd)}">${node === null ? '' : `<span class="chip" style="background:${layerColor(layerIx)}"></span> #${layerIx}`}</td></tr>`;
+        }).join('');
+        const writes = info !== null && !info.dir && info.writes.length > 1
+            ? `<div class="muted" style="margin-top:4px">Written by layers ${info.writes.map((w) => `#${w.layer} (${fmt(w.size)})`).join(' → ')}</div>` : '';
+        $('fileCard').innerHTML = `<h2 class="mono" style="font-size:13px">${esc(path)}</h2>
+            ${info === null ? `<span class="muted">Not in ${esc(state.tag)}.</span>` : `<span class="muted">${fmt(info.size)} · ${info.category}${info.dir ? ` · ${info.files.toLocaleString('en-US')} files` : ''}</span>
+            <div style="margin-top:4px"><span class="chip" style="background:${layerColor(info.layer)}"></span> <span class="mono">#${info.layer} ${esc(info.command)}</span></div>`}
+            ${writes}<table>${rows}</table>`;
+        document.querySelectorAll('#fileCard a.v').forEach((a) => a.addEventListener('click', () => {
+            state.tag = a.dataset.v;
+            apply();
+            map.focusPath(path, false);
+        }));
+    }
+
+    function renderLegend() {
+        let html = '';
+        if (state.colorBy === 'layer') {
+            html = index.summary(state.tag).layers.map((l) => `<span data-digest="${l.digest}" title="${esc(l.command)}"><i style="background:${layerColor(l.index)}"></i>#${l.index} ${esc(l.command.replace(/^(RUN|COPY|ADD)\s+/, '').slice(0, 26))}…</span>`).join('');
+        } else if (state.colorBy === 'diff') {
+            const S = J.LayerTreemap.STATUS_COLORS;
+            html = compareTag() === null ? '<span>Pick a version to compare with.</span>'
+                : `<span><i style="background:${S.added}"></i>added</span><span><i style="background:${S.changed}"></i>changed</span>`
+                + `<span><i class="ghost"></i>removed (size before)</span><span><i style="background:${state.theme === 'dark' ? '#3a4560' : '#c9d1de'}"></i>unchanged</span>`
+                + `<span>vs ${esc(compareTag())} · a closed folder takes its biggest kind of change</span>`;
+        } else {
+            html = Object.entries(J.LayerTreemap.CATEGORY_COLORS).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('');
+        }
+        $('legend').innerHTML = html;
+        document.querySelectorAll('#legend span[data-digest]').forEach((s) => {
+            s.addEventListener('mouseenter', () => highlight(s.dataset.digest));
+            s.addEventListener('mouseleave', () => highlight(null));
+        });
+    }
+
+    // ---- wiring ------------------------------------------------------------------------------------------------------
+    map.on('select', (info) => {
+        state.file = info === null ? null : info.path;
+        renderFile();
+    });
+    map.on('pathChange', () => {
+        const q = new URLSearchParams(location.search);
+        if (map.getPath() === '/') q.delete('path'); else q.set('path', map.getPath());
+        history_replace(q);
+    });
+    hist.on('versionClick', (tag) => {
+        if (tag !== state.tag) {
+            state.tag = tag;
+            if (state.compare === tag) state.compare = 'previous';
+            apply();
+        }
+    });
+    hist.on('layerHover', (hit) => highlight(hit === null ? null : hit.digest));
+    hist.on('layerClick', (hit) => {
+        state.pinned = state.pinned === hit.digest ? null : hit.digest;
+        highlight(null);
+    });
+    $('versions').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) {
+            state.tag = b.dataset.v;
+            if (state.compare === state.tag) state.compare = 'previous';
+            apply();
+        }
+    });
+    $('compare').addEventListener('change', (e) => {
+        state.compare = e.target.value;
+        apply();
+    });
+    $('colorBy').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) {
+            state.colorBy = b.dataset.v;
+            apply();
+        }
+    });
+    $('reset').addEventListener('click', () => map.resetView());
+    const setTheme = () => {
+        document.body.classList.toggle('light', state.theme === 'light');
+        $('theme').textContent = state.theme === 'light' ? 'Dark' : 'Light';
+        map.setTheme(state.theme);
+        hist.setTheme(state.theme);
+    };
+    $('theme').addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        setTheme();
+        apply();
+    });
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && e.target === document.body) {
+            map.up();
+            e.preventDefault();
+        }
+    });
+
+    setTheme();
+    apply();
+    if (params.get('path')) {
+        map.focusPath(params.get('path'), false);
+    }
+    if (params.get('file')) {
+        state.file = L.normalize(params.get('file'));
+        map.focusPath(state.file, false);
+        renderFile();
+    }
+    window.imageIndex = index;
+})();
+</script>
+</body>
+</html>
