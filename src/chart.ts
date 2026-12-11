@@ -106,3 +106,7 @@ export { LineageLayout } from './chart/LineageLayout';
 export type {
     LineageNode, LineageBand, LineageScale, LineageLayoutOptions, LineagePlaced, LineagePoint, LineageBandSpan, LineageResult
 } from './chart/LineageLayout';
+export { ReleaseGraph } from './chart/ReleaseGraph';
+export type { ReleaseGraphOptions, ReleaseGraphEvents, ReleaseHover } from './chart/ReleaseGraph';
+export { ReleaseIndex } from './chart/ReleaseIndex';
+export type { ReleaseData, ReleasePackage, ReleaseStrategy, SemVer, ReleaseSpan, ResolvedDep, ReleaseTree } from './chart/ReleaseIndex';

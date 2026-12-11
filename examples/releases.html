@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — timely dependency graph</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    html, body { background: #0d1322; }
+    body.light { background: #f3f6fb; }
+    main { box-sizing: border-box; width: 100%; padding: 12px 16px 20px; color: #e3e9f4; font-family: system-ui, sans-serif; }
+    body.light main { color: #273142; }
+    h1 { font-size: 22px; margin: 4px 0 2px; font-weight: 700; }
+    .sub { margin: 0 0 10px; color: #8fa0bd; font-size: 13px; max-width: 1100px; line-height: 1.45; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 12px; }
+    .bar .lab { color: #8fa0bd; margin-left: 8px; }
+    .seg { display: inline-flex; border: 1px solid #2c4570; border-radius: 7px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; border-right: 1px solid #2c4570; }
+    .seg button:last-child { border-right: 0; }
+    button, input[type=text], select { background: #15223d; color: #e3e9f4; border: 1px solid #2c4570; border-radius: 6px;
+        padding: 5px 10px; font: 12px system-ui, sans-serif; }
+    button { cursor: pointer; }
+    button.on { background: #ff8a42; border-color: #ff8a42; color: #1b1206; font-weight: 600; }
+    body.light button, body.light input[type=text], body.light select { background: #fff; color: #273142; border-color: #c8cfdc; }
+    body.light .seg, body.light .seg button { border-color: #c8cfdc; }
+    body.light button.on { background: #e8590c; border-color: #e8590c; color: #fff; }
+    input[type=text] { width: 120px; }
+    #status { color: #8fa0bd; font-size: 12px; }
+    .rg-wrap { display: grid; grid-template-columns: 1fr 330px; gap: 14px; }
+    #graph { height: calc(100vh - 200px); min-height: 520px; border: 1px solid #22355a; border-radius: 8px; overflow: hidden; }
+    body.light #graph { border-color: #d7deea; }
+    aside { font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .rg-card { background: #121d34; border: 1px solid #22355a; border-radius: 8px; padding: 12px; }
+    body.light .rg-card { background: #fff; border-color: #d7deea; }
+    .rg-card h2 { font-size: 15px; margin: 0 0 2px; word-break: break-all; }
+    .muted { color: #8fa0bd; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    td { padding: 3px 4px; border-bottom: 1px solid rgba(143,160,189,0.16); vertical-align: top; }
+    td.r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    td a, .chips a { color: inherit; cursor: pointer; text-decoration: none; border-bottom: 1px dotted currentColor; }
+    .rg-tag { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+    .ok { background: rgba(61,220,132,0.16); color: #3ddc84; }
+    .warn { background: rgba(255,179,71,0.18); color: #ffb347; }
+    .bad { background: rgba(255,93,108,0.18); color: #ff5d6c; }
+    body.light .ok { color: #148a4c; } body.light .warn { color: #b8620f; } body.light .bad { color: #c62b3a; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .stats div { background: rgba(143,160,189,0.08); border-radius: 6px; padding: 6px; text-align: center; }
+    .stats b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; }
+    #health { height: 170px; margin-top: 6px; }
+    @media (max-width: 980px) { .rg-wrap { grid-template-columns: 1fr; } #graph { height: 70vh; } }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="releases.html" class="active">Dependency timeline</a>
+</nav>
+
+<main>
+    <h1>Timely dependency graph</h1>
+    <p class="sub">Every package a row, every release a bar from its publish date until the next one (parallel maintained majors
+        get their own lane). Hover a release to see its dependency tree <i>as it was installed</i>: on its release day, today,
+        at the oldest matching versions or at the cursor. Orange dashed links stayed majors behind the newest version of their
+        time, red stubs are ranges nothing matched yet, grey dashes lead to releases that picked this one. Click to pin,
+        wheel to zoom time, drag to pan, double-click to reset. The “Lumen” family is invented; “npm” loads real packages.</p>
+
+    <div class="bar">
+        <span class="lab">Data</span>
+        <button id="demo" class="on">Lumen (invented)</button>
+        <input type="text" id="pkg" placeholder="npm package" value="d3" spellcheck="false">
+        <select id="since" title="Releases since">
+            <option value="2">2 years</option><option value="4" selected>4 years</option><option value="8">8 years</option>
+            <option value="30">all</option>
+        </select>
+        <button id="load">Load from npm</button>
+        <span id="status"></span>
+        <span class="lab">Resolve</span>
+        <span class="seg" id="strategy">
+            <button data-v="oldest">Oldest</button><button data-v="release" class="on">Release day</button><button
+                data-v="latest">Today</button><button data-v="cursor">At cursor</button>
+        </span>
+        <span class="lab">Show</span>
+        <button id="clients" class="on">Clients</button>
+        <button id="flow" class="on">Flow</button>
+        <button id="reset">Reset</button>
+        <button id="theme">Light</button>
+    </div>
+
+    <div class="rg-wrap">
+        <div id="graph"></div>
+        <aside>
+            <div class="rg-card" id="detail"><h2>Pick a release</h2><span class="muted">Hover a bar to preview its tree, click to pin
+                it here. Click a package name to light its row.</span></div>
+            <div class="rg-card">
+                <h2 id="healthTitle">Root health</h2>
+                <span class="muted" id="healthSub"></span>
+                <div id="health"></div>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = window.JSNGraph;
+    const $ = (id) => document.getElementById(id);
+    const R = J.ReleaseIndex;
+    const DAY = 86400000;
+    const params = new URLSearchParams(location.search);
+
+    // ---- an invented package family --------------------------------------------------------------------------------
+    // Each package: first release, scheduled majors, release cadence and dependencies. Dependencies adopt a new major of
+    // theirs only after `lag` days, so some links fall behind; leaves are generated first.
+    const day = (s) => Date.parse(s + 'T12:00:00Z');
+    const END = day('2026-11-30');
+    const specs = [
+        {name: 'tinyhash', start: '2020-11-10', first: '1.0.0', majors: ['2023-03-01'], cadence: 120},
+        {name: 'debounce-fn', start: '2021-01-20', first: '2.0.0', majors: [], cadence: 200},
+        {name: 'ansi-tint', start: '2020-10-01', first: '2.0.0', majors: ['2022-08-15', '2025-02-10'], cadence: 90, maintain: 260},
+        {name: 'argv-lite', start: '2021-02-05', first: '0.4.0', majors: ['2022-01-20'], cadence: 110},
+        {name: 'pathmatch', start: '2020-12-01', first: '3.0.0', majors: ['2023-10-10'], cadence: 100},
+        {name: 'streamline', start: '2020-12-15', first: '1.0.0', majors: ['2022-06-01', '2024-09-01'], cadence: 75, maintain: 180},
+        {name: 'csskit', start: '2021-03-01', first: '0.8.0', majors: ['2022-02-01', '2024-04-15'], cadence: 60, deps: {tinyhash: 120}},
+        {name: 'filewatch', start: '2021-01-10', first: '1.0.0', majors: ['2024-01-08'], cadence: 95, deps: {'debounce-fn': 30}},
+        {name: '@lumen/util', start: '2021-04-01', first: '0.1.0', majors: ['2021-10-01', '2023-05-02', '2025-06-03'], cadence: 34},
+        {name: '@lumen/scheduler', start: '2021-05-12', first: '0.1.0', majors: ['2021-10-04', '2023-05-08', '2025-06-10'],
+            cadence: 70, deps: {'@lumen/util': 3}},
+        {name: '@lumen/signal', start: '2021-04-20', first: '0.1.0', majors: ['2021-10-06', '2023-05-10', '2025-06-12'],
+            cadence: 40, deps: {'@lumen/util': 3}},
+        {name: '@lumen/dom', start: '2021-05-02', first: '0.1.0', majors: ['2021-10-08', '2023-05-12', '2025-06-16'],
+            cadence: 30, deps: {'@lumen/signal': 2, '@lumen/util': 2, csskit: 90}, deprecate: '2023-09-01'},
+        {name: '@lumen/core', start: '2021-05-15', first: '0.1.0', majors: ['2021-10-11', '2023-05-15', '2025-06-18'],
+            cadence: 28, maintain: 240, deps: {'@lumen/signal': 2, '@lumen/dom': 2, '@lumen/scheduler': 2, '@lumen/util': 2}},
+        {name: '@lumen/router', start: '2021-07-01', first: '0.1.0', majors: ['2021-11-02', '2023-06-20', '2025-08-04'],
+            cadence: 45, deps: {'@lumen/core': 20, pathmatch: 200}},
+        {name: '@lumen/ssr', start: '2021-09-01', first: '0.1.0', majors: ['2022-03-01', '2023-09-04', '2025-10-01'],
+            cadence: 55, deps: {'@lumen/core': 60, '@lumen/dom': 60, streamline: 640}},
+        {name: '@lumen/cli', start: '2021-06-10', first: '0.1.0', majors: ['2021-10-20', '2023-05-30', '2025-07-01'],
+            cadence: 50, deps: {'@lumen/core': 10, 'argv-lite': 60, 'ansi-tint': 400, filewatch: 120}, tilde: ['ansi-tint']},
+        {name: 'lumen', start: '2021-10-15', first: '1.0.0', majors: ['2023-05-20', '2025-06-25'], cadence: 32,
+            deps: {'@lumen/core': 4, '@lumen/router': 4, '@lumen/ssr': 4, '@lumen/cli': 4}}
+    ];
+
+    const generate = () => {
+        const rnd = new J.Random(7);
+        const out = new Map();
+        const fmt = (v) => `${v[0]}.${v[1]}.${v[2]}`;
+        for (const sp of specs) {
+            const releases = [];
+            const range = (dep, t, lag) => {
+                // newest major of the dependency published at least `lag` days ago, its newest minor at that time
+                const list = out.get(dep).releases.filter((r) => r.date <= t && !r.version.includes('-'));
+                const seasoned = list.filter((r) => r.date <= t - lag * DAY);
+                const pool = seasoned.length ? seasoned : list.slice(0, 1);
+                if (!pool.length) return null;
+                const best = pool.reduce((a, b) => (R.compareStrings(a.version, b.version) >= 0 ? a : b));
+                const [M, m] = best.version.split('.').map(Number);
+                const op = (sp.tilde ?? []).includes(dep) ? '~' : '^';
+                return M === 0 ? `${op}0.${m}.0` : `${op}${M}.${m}.0`;
+            };
+            const depsAt = (t, prev, bump) => {
+                if (!sp.deps) return undefined;
+                const d = {};
+                for (const [dep, lag] of Object.entries(sp.deps)) {
+                    // patches keep their ranges; minors and majors re-pin
+                    const r = !bump && prev?.[dep] ? prev[dep] : range(dep, t, lag);
+                    if (r) d[dep] = r;
+                }
+                return d;
+            };
+            let v = sp.first.split('.').map(Number);
+            let t = day(sp.start);
+            let deps = depsAt(t, null, true);
+            releases.push({version: fmt(v), date: t, deps});
+            const majors = sp.majors.map(day);
+            while (true) {
+                t += Math.max(3, rnd.normal(sp.cadence * 1.8, sp.cadence * 0.8)) * DAY;
+                const next = majors[0];
+                if (next !== undefined && t >= next - 30 * DAY) {
+                    // betas, then the major; the old line keeps getting patches for `maintain` days
+                    const old = v.slice();
+                    const oldDeps = deps;
+                    const nv = [v[0] + 1, 0, 0];
+                    if (rnd.chance(0.7)) {
+                        for (let b = 1; b <= 2; b++) {
+                            releases.push({version: `${fmt(nv)}-beta.${b}`, date: next - (24 - b * 9) * DAY, deps: depsAt(next - 20 * DAY, deps, true)});
+                        }
+                    }
+                    v = nv;
+                    t = next;
+                    deps = depsAt(t, deps, true);
+                    releases.push({version: fmt(v), date: t, deps});
+                    majors.shift();
+                    if (sp.maintain) {
+                        let bt = t, p = old[2];
+                        while ((bt += rnd.range(25, 70) * DAY) < t + sp.maintain * DAY && bt < END) {
+                            releases.push({version: fmt([old[0], old[1], ++p]), date: bt, deps: oldDeps});
+                        }
+                    }
+                    continue;
+                }
+                if (t >= END) break;
+                const minor = rnd.chance(0.3);
+                v = minor ? [v[0], v[1] + 1, 0] : [v[0], v[1], v[2] + 1];
+                deps = depsAt(t, deps, minor);
+                const rel = {version: fmt(v), date: t, deps};
+                releases.push(rel);
+                // one broken release, fixed the next day
+                if (sp.deprecate && t >= day(sp.deprecate)) {
+                    rel.deprecated = true;
+                    delete sp.deprecate;
+                    v = [v[0], v[1], v[2] + 1];
+                    t += DAY;
+                    releases.push({version: fmt(v), date: t, deps});
+                }
+            }
+            out.set(sp.name, {name: sp.name, releases});
+        }
+        // the router published its 3.0.0 two days before the core it requires: a release-day install had nothing to match
+        const core3 = out.get('@lumen/core').releases.find((r) => r.version === '3.0.0');
+        const router = out.get('@lumen/router').releases;
+        const r3 = router.find((r) => r.version === '3.0.0');
+        if (core3 && r3) {
+            r3.deps = {...r3.deps, '@lumen/core': '^3.0.0'};
+            r3.date = core3.date - 2 * DAY;
+        }
+        return [...out.values()].reverse();
+    };
+
+    // ---- chart ------------------------------------------------------------------------------------------------------
+    const darkBg = '#0f1830';
+    const graph = new J.ReleaseGraph($('graph'), {theme: {background: darkBg}, root: 'lumen'});
+    window.graph = graph;
+    const health = new J.LineChart($('health'), {theme: {background: '#121d34'}, legend: false});
+
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const date = (t) => new Date(t).toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'});
+
+    const show = (info) => {
+        const el = $('detail');
+        if (!info) {
+            el.innerHTML = '<h2>Pick a release</h2><span class="muted">Hover a bar to preview its tree, click to pin it here.</span>';
+            return;
+        }
+        const idx = graph.getIndex();
+        const span = idx.span(info.id);
+        const rows = info.deps.map((d) => {
+            const loaded = idx.pkg(d.name) !== undefined;
+            const st = !loaded ? '<span class="rg-tag bad">not loaded</span>'
+                : d.to === null ? '<span class="rg-tag bad">no match</span>'
+                    : d.behind > 0 ? `<span class="rg-tag warn" title="newest then: ${esc(d.newest)}">−${d.behind} major${d.behind > 1 ? 's' : ''}</span>`
+                        : '<span class="rg-tag ok">current</span>';
+            const to = d.to ? `<a data-id="${esc(d.to)}">${esc(d.version)}</a>` : '—';
+            return `<tr><td>${esc(d.name)}<br><span class="muted">${esc(d.range)}</span></td><td class="r">${to}<br>${st}</td></tr>`;
+        }).join('');
+        const clients = info.clients.slice(0, 24).map((c) => `<a data-id="${esc(c)}">${esc(c)}</a>`).join('');
+        el.innerHTML = `<h2>${esc(info.name)}@${esc(info.version)}</h2>
+            <div class="muted">published ${date(info.date)}${span?.deprecated ? ' · <span class="rg-tag bad">deprecated</span>' : ''}
+                · resolved for an install on ${date(info.at)}</div>
+            <div class="stats"><div><b>${info.treeSize}</b>in tree</div><div><b>${info.maxDepth}</b>depth</div>
+                <div><b>${info.behind + info.missing}</b>issues</div></div>
+            ${rows ? `<table>${rows}</table>` : '<p class="muted">No dependencies.</p>'}
+            ${info.clients.length ? `<div style="margin-top:8px"><b>${info.clients.length}</b> release${info.clients.length === 1 ? '' : 's'} picked this one</div>
+                <div class="chips">${clients}${info.clients.length > 24 ? ' …' : ''}</div>` : ''}`;
+        el.querySelectorAll('a[data-id]').forEach((a) => a.onclick = () => {
+            graph.select(a.dataset.id);
+            show(graph.info(a.dataset.id));
+        });
+    };
+    let pinnedInfo = null;
+    graph.on('select', (info) => { pinnedInfo = info; show(info); });
+    graph.on('hover', (info) => show(info ?? pinnedInfo));
+    graph.on('cursor', () => {
+        if (graph.getStrategy() === 'cursor' && pinnedInfo) show(graph.info(pinnedInfo.id));
+    });
+
+    // ---- root health: tree size and stale links per root release, installed on its day vs today ------------------------
+    const updateHealth = () => {
+        const idx = graph.getIndex();
+        const root = graph.getRoot();
+        const spans = root ? idx.spans(root).filter((s) => s.sem.pre.length === 0) : [];
+        $('healthTitle').textContent = root ? `${root} over time` : 'Root health';
+        if (!spans.length) {
+            health.setSeries([]);
+            $('healthSub').textContent = '';
+            return;
+        }
+        const step = Math.max(1, Math.ceil(spans.length / 60));
+        const pick = spans.filter((_, i) => i % step === 0 || i === spans.length - 1);
+        const size = [], stale = [], staleToday = [];
+        for (const s of pick) {
+            const a = idx.tree(s.id, 'release');
+            const b = idx.tree(s.id, 'latest');
+            size.push(a.depth.size - 1);
+            stale.push(a.edges.filter((e) => e.behind > 0).length);
+            staleToday.push(b.edges.filter((e) => e.behind > 0).length);
+        }
+        health.setXLabels(pick.map((s) => s.version));
+        health.setSeries([
+            {name: 'packages in tree', y: size, color: '#64bae4', fill: ['rgba(100,186,228,0.25)', 'rgba(100,186,228,0)']},
+            {name: 'stale links, release day', y: stale, color: '#ffb347', markers: 2},
+            {name: 'stale links, today', y: staleToday, color: '#ff5d6c', dash: [4, 3]}
+        ]);
+        $('healthSub').innerHTML = `${pick.length} releases · <span style="color:#64bae4">tree size</span>,
+            <span style="color:#ffb347">links majors behind on release day</span>, <span style="color:#ff5d6c">installed today</span>`;
+    };
+
+    const useDemo = () => {
+        $('demo').classList.add('on');
+        $('status').textContent = '';
+        graph.setRoot('lumen');
+        graph.setPackages(generate(), END);
+        graph.resetView();
+        updateHealth();
+        show(null);
+    };
+
+    // ---- live npm data ---------------------------------------------------------------------------------------------
+    // Crawls the registry (CORS enabled) breadth-first over every dependency name used since the cut-off, up to 40 packages.
+    const loadNpm = async (name) => {
+        const years = Number($('since').value);
+        const since = Date.now() - years * 365.25 * DAY;
+        const limit = 40;
+        const got = new Map();
+        const queue = [name];
+        const seen = new Set(queue);
+        $('load').disabled = true;
+        try {
+            while (queue.length && got.size < limit) {
+                const batch = queue.splice(0, Math.min(6, limit - got.size));
+                $('status').textContent = `loading ${got.size + batch.length} / ≤ ${limit} …`;
+                const docs = await Promise.all(batch.map((n) =>
+                    fetch(`https://registry.npmjs.org/${n.replace('/', '%2F')}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+                docs.forEach((doc, i) => {
+                    if (!doc || !doc.versions) return;
+                    got.set(batch[i], doc);
+                    for (const [v, meta] of Object.entries(doc.versions)) {
+                        if (Date.parse(doc.time?.[v] ?? '') < since) continue;
+                        for (const dep of Object.keys(meta.dependencies ?? {})) {
+                            if (!seen.has(dep)) { seen.add(dep); queue.push(dep); }
+                        }
+                    }
+                });
+            }
+            if (!got.has(name)) throw new Error(`“${name}” not found`);
+            const packages = R.fromNpm([...got.values()], since).filter((p) => p.releases.length > 0);
+            $('demo').classList.remove('on');
+            graph.setRoot(name);
+            graph.setPackages(packages, Date.now());
+            graph.resetView();
+            graph.setRange({min: since, max: Date.now()});
+            updateHealth();
+            show(null);
+            const left = seen.size - got.size;
+            $('status').textContent = `${got.size} packages${left > 0 ? `, ${left} more not loaded` : ''}`;
+            history.replaceState(null, '', `?pkg=${encodeURIComponent(name)}`);
+        } catch (e) {
+            $('status').textContent = `failed: ${e.message}`;
+        } finally {
+            $('load').disabled = false;
+        }
+    };
+
+    // ---- controls -------------------------------------------------------------------------------------------------
+    $('demo').onclick = () => { history.replaceState(null, '', location.pathname); useDemo(); };
+    $('load').onclick = () => loadNpm($('pkg').value.trim());
+    $('pkg').onkeydown = (e) => { if (e.key === 'Enter') loadNpm($('pkg').value.trim()); };
+    const setStrategy = (v) => {
+        document.querySelectorAll('#strategy button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+        graph.setStrategy(v);
+    };
+    document.querySelectorAll('#strategy button').forEach((b) => b.onclick = () => setStrategy(b.dataset.v));
+    $('clients').onclick = () => graph.setClients($('clients').classList.toggle('on'));
+    $('flow').onclick = () => graph.setFlow($('flow').classList.toggle('on'));
+    $('reset').onclick = () => graph.resetView();
+    $('theme').onclick = () => {
+        const light = document.body.classList.toggle('light');
+        $('theme').textContent = light ? 'Dark' : 'Light';
+        graph.setTheme(light ? 'light' : {background: darkBg});
+        health.setTheme(light ? 'light' : {background: '#121d34'});
+    };
+
+    useDemo();
+    if (params.get('strategy')) setStrategy(params.get('strategy'));
+    if (params.get('pkg')) {
+        $('pkg').value = params.get('pkg');
+        loadNpm(params.get('pkg'));
+    } else if (params.get('select')) {
+        graph.select(params.get('select'));
+        pinnedInfo = graph.info(params.get('select'));
+        show(pinnedInfo);
+    }
+    if (params.get('theme') === 'light') $('theme').onclick();
+})();
+</script>
+</body>
+</html>

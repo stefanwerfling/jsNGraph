@@ -429,6 +429,18 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `setTime(year)` (lines grow, dashed cursor; a pinned node not yet born lights nothing), `setScale`, canvas legend.
   Example: `examples/lineage.html` (the Unix family, ~45 systems, families, search, replay, detail + year stats).
 
+  `ReleaseGraph` (canvas, `jsngraph/chart`): a timely dependency graph (after mindrones/timely-dependency-graph) — one row
+  per package (order = BFS dependency depth from `root`), every release a bar from its date until superseded, parallel
+  maintained majors on their own lanes, dot filled when it has deps, ticks for new majors, dashed = prerelease/deprecated.
+  Hover/pin a release → its resolved tree as curves (width by depth, flow dots, orange dashed + "−n" = majors behind the
+  newest version at install time, red stub = nothing matched), grey dashes to `clients`, label column shows resolved
+  versions. `strategy` oldest | release (install on its day) | latest (today) | cursor (install at the pointer/`setTime`).
+  Wheel zooms time, drag pans (x + rows), double-click `resetView`; `info(id)`, `getIndex()`, `focusPackage`,
+  `focusRelease`. Pure `ReleaseIndex`: npm semver (`parse`, `compare`, `satisfies` incl. ^ ~ x hyphen || and prerelease
+  rules), spans + lanes, `resolve(name, range, at)`, `tree`, `clients`, `order`, `rows`, `fromNpm(packuments, since)` (keeps
+  the newest pre-cut-off release per major); `test/Release.test.ts`. Example: `examples/releases.html` (invented "Lumen"
+  family generated with adoption lags, plus live npm crawl ≤ 40 packages, `?pkg=d3`, `?select=`, `?strategy=`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =
