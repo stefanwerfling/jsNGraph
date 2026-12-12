@@ -57,6 +57,18 @@ describe('LayerTreemap', () => {
         expect(map.on('hover', () => undefined)).toBe(map);
     });
 
+    it('runs without its own breadcrumb and tooltip (host renders them)', () => {
+        const map = new LayerTreemap(host(), {data: history, crumb: false, tooltip: false});
+        charts.push(map);
+        const paths: string[] = [];
+        map.on('pathChange', (p) => paths.push(p));
+        map.focusPath('/app/src', false);
+        expect(map.getPath()).toBe('/app/src');
+        map.up();
+        expect(paths).toEqual(['/app/src', '/app']);
+        expect(map.info('/app/src/main.py')).toMatchObject({size: 44});
+    });
+
     it('LayerHistory shares an index and keeps the selection', () => {
         const index = new LayerIndex(history);
         const hist = new LayerHistory(host(), {data: index, version: '1', compare: '2'});

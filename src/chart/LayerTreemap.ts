@@ -18,6 +18,10 @@ export interface LayerTreemapOptions {
     palette?: string[];
     /** Zoom transitions when opening a directory (default true, off for reduced motion). */
     animate?: boolean;
+    /** Breadcrumb strip with the open path and its size on top (default true; off when the host shows its own). */
+    crumb?: boolean;
+    /** Tooltip drawn on the canvas (default true; off when the host renders its own from the `hover` event). */
+    tooltip?: boolean;
     theme?: 'dark' | 'light' | Partial<ChartThemeTokens>;
 }
 
@@ -89,6 +93,9 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
     private mode: LayerColorBy;
     private palette: string[];
     private readonly animate: boolean;
+    /** Height of the breadcrumb strip (0 without one). */
+    private readonly crumbHeight: number;
+    private readonly showTooltip: boolean;
     private rootPath = '/';
     private tree: DiffNode | null = null;
     private viewRoot: DiffNode | null = null;
@@ -109,6 +116,8 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
         this.mode = options.colorBy ?? 'layer';
         this.palette = [...(options.palette ?? LayerTreemap.PALETTE)];
         this.animate = (options.animate ?? true) && !LayerTreemap.reducedMotion();
+        this.crumbHeight = (options.crumb ?? true) ? LayerTreemap.CRUMB : 0;
+        this.showTooltip = options.tooltip ?? true;
         this.canvas.addEventListener('pointermove', this.onMove);
         this.canvas.addEventListener('pointerleave', this.onLeave);
         this.canvas.addEventListener('click', this.onClick);
@@ -319,7 +328,7 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
     }
 
     private plot(): TreemapRect {
-        return {x: 2, y: LayerTreemap.CRUMB, w: Math.max(0, this.width - 4), h: Math.max(0, this.height - LayerTreemap.CRUMB - 2)};
+        return {x: 2, y: this.crumbHeight, w: Math.max(0, this.width - 4), h: Math.max(0, this.height - this.crumbHeight - 2)};
     }
 
     private layout(): void {
@@ -431,8 +440,10 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
         ctx.clip();
         this.drawCells(ctx, map);
         ctx.restore();
-        this.drawCrumbs(ctx);
-        if (this.anim === null) {
+        if (this.crumbHeight > 0) {
+            this.drawCrumbs(ctx);
+        }
+        if (this.anim === null && this.showTooltip) {
             this.drawTooltip(ctx);
         }
 
@@ -657,7 +668,7 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
         const parts = this.rootPath === '/' ? [] : this.rootPath.split('/').filter((p) => p !== '');
         const segments = [{label: '/', path: '/'}, ...parts.map((p, i) => ({label: p, path: '/' + parts.slice(0, i + 1).join('/')}))];
         let x = 8;
-        const hoverCrumb = this.pointer !== null && this.pointer.y < LayerTreemap.CRUMB ? this.pointer.x : null;
+        const hoverCrumb = this.pointer !== null && this.pointer.y < this.crumbHeight ? this.pointer.x : null;
         segments.forEach((s, i) => {
             const last = i === segments.length - 1;
             ctx.font = last ? `600 12px ${ChartSurface.FONT_FAMILY}` : `12px ${ChartSurface.FONT_FAMILY}`;
@@ -809,13 +820,13 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
     private readonly onMove = (e: PointerEvent): void => {
         this.pointer = this.local(e);
         let i = -1;
-        if (this.anim === null && this.pointer.y >= LayerTreemap.CRUMB) {
+        if (this.anim === null && this.pointer.y >= this.crumbHeight) {
             i = TreemapLayout.hit(this.cells, this.pointer.x, this.pointer.y);
             if (this.cells[i]?.depth === 0) {
                 i = -1;
             }
         }
-        const overCrumb = this.pointer.y < LayerTreemap.CRUMB && this.crumbs.slice(0, -1).some((c) => this.pointer !== null
+        const overCrumb = this.pointer.y < this.crumbHeight && this.crumbs.slice(0, -1).some((c) => this.pointer !== null
             && this.pointer.x >= c.x0 && this.pointer.x <= c.x1);
         const cell = this.cells[i];
         this.canvas.style.cursor = overCrumb || (cell !== undefined && cell.node.dir) ? 'pointer' : 'default';
@@ -837,7 +848,7 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
 
     private readonly onClick = (e: MouseEvent): void => {
         const p = this.local(e);
-        if (p.y < LayerTreemap.CRUMB) {
+        if (p.y < this.crumbHeight) {
             const c = this.crumbs.slice(0, -1).find((x) => p.x >= x.x0 && p.x <= x.x1);
             if (c !== undefined) {
                 this.go(c.path, true);
@@ -863,7 +874,7 @@ export class LayerTreemap extends ChartSurface<LayerTreemapEvents> {
 
     private readonly onDblClick = (e: MouseEvent): void => {
         const p = this.local(e);
-        if (p.y >= LayerTreemap.CRUMB) {
+        if (p.y >= this.crumbHeight) {
             const cell = this.cells[TreemapLayout.hit(this.cells, p.x, p.y)];
             if (cell === undefined || !cell.node.dir) {
                 this.up();
