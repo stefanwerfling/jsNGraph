@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — voice assistant HUD</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --hud: #38c8ff; --hud-dim: rgba(56,200,255,.55); --hud-faint: rgba(56,200,255,.16); --ink: #d7f3ff; --muted: #6f9db3;
+        --warn: #ffb547; --bad: #ff4f64; --ok: #2ee6c8; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    html, body { background: #02070d; }
+    body { overflow-x: hidden; }
+    #nav { background: rgba(2,7,13,.85); border-bottom-color: #0e2a3a; }
+    .hud { position: relative; min-height: calc(100vh - 43px); color: var(--ink); font-family: var(--mono); font-size: 12px;
+        display: grid; grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 18px; padding: 18px; box-sizing: border-box;
+        background:
+            radial-gradient(ellipse at 50% 45%, rgba(20,90,130,.22), transparent 60%),
+            repeating-linear-gradient(0deg, rgba(56,200,255,.025) 0 1px, transparent 1px 34px),
+            repeating-linear-gradient(90deg, rgba(56,200,255,.025) 0 1px, transparent 1px 34px); }
+    .hud::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); opacity: .35; }
+    .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; z-index: 1; }
+    .panel { position: relative; padding: 12px 14px 13px; background: rgba(6,24,36,.55); border: 1px solid var(--hud-faint);
+        clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+    .panel::before, .panel::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid var(--hud); }
+    .panel::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; }
+    .panel::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+    .panel h3 { margin: 0 0 9px; font-size: 10px; font-weight: 600; letter-spacing: .22em; color: var(--hud); display: flex; justify-content: space-between; }
+    .panel h3 span { color: var(--muted); letter-spacing: .08em; font-weight: 400; }
+    .clock { font-size: 38px; letter-spacing: .04em; color: #eaf9ff; text-shadow: 0 0 14px rgba(56,200,255,.55); line-height: 1; }
+    .clock small { font-size: 16px; color: var(--hud-dim); }
+    .date { color: var(--muted); margin-top: 6px; letter-spacing: .12em; }
+    .meter { display: grid; grid-template-columns: 44px 1fr 42px; gap: 8px; align-items: center; margin: 5px 0; }
+    .meter b { font-weight: 400; color: var(--muted); letter-spacing: .1em; }
+    .meter i { position: relative; height: 6px; background: var(--hud-faint); display: block; overflow: hidden; }
+    .meter i u { position: absolute; left: 0; top: 0; bottom: 0; background: var(--hud); box-shadow: 0 0 8px var(--hud); transition: width .6s; }
+    .meter i u.hot { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .meter em { font-style: normal; text-align: right; color: #eaf9ff; }
+    canvas.spark { width: 100%; height: 46px; display: block; margin-top: 6px; }
+    .net { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+    .net div { color: var(--muted); letter-spacing: .08em; }
+    .net strong { display: block; font-size: 18px; font-weight: 400; color: #eaf9ff; letter-spacing: 0; }
+    .devices { margin-top: 8px; max-height: 120px; overflow: hidden; }
+    .devices div { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed var(--hud-faint); color: var(--muted); }
+    .devices div span:last-child { color: var(--ok); }
+    .devices div.new { animation: flash 1.4s ease-out; }
+    @keyframes flash { from { background: rgba(56,200,255,.25); } to { background: transparent; } }
+    .center { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; z-index: 1; }
+    #orb { width: 100%; height: min(62vh, 600px); min-height: 340px; }
+    .caption { width: min(640px, 100%); min-height: 66px; text-align: center; line-height: 1.6; font-size: 13.5px; }
+    .caption .you { color: var(--muted); }
+    .caption .me { color: #eaf9ff; text-shadow: 0 0 10px rgba(56,200,255,.4); }
+    .caption .cursor { display: inline-block; width: 7px; height: 13px; background: var(--hud); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    form.cmd { width: min(640px, 100%); display: flex; gap: 8px; margin-top: 12px; }
+    form.cmd input { flex: 1; min-width: 0; background: rgba(6,24,36,.7); border: 1px solid var(--hud-dim); color: #eaf9ff; font: 13px var(--mono);
+        padding: 10px 12px; outline: none; letter-spacing: .04em; }
+    form.cmd input:focus { border-color: var(--hud); box-shadow: 0 0 0 3px rgba(56,200,255,.12); }
+    form.cmd input::placeholder { color: #3f6a80; }
+    .btn { background: rgba(6,24,36,.7); border: 1px solid var(--hud-dim); color: var(--hud); font: 11px var(--mono); letter-spacing: .14em;
+        padding: 8px 12px; cursor: pointer; text-transform: uppercase; }
+    .btn:hover { background: rgba(56,200,255,.12); color: #eaf9ff; }
+    .btn.on { background: var(--hud); color: #02121c; }
+    .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .quick .btn { text-align: left; letter-spacing: .08em; }
+    .weather { display: flex; align-items: baseline; gap: 10px; }
+    .weather strong { font-size: 34px; font-weight: 400; color: #eaf9ff; }
+    .weather span { color: var(--muted); }
+    .hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 10px; text-align: center; color: var(--muted); }
+    .hours b { display: block; color: #eaf9ff; font-weight: 400; margin-top: 3px; }
+    .hours i { display: block; margin: 4px auto 0; width: 6px; background: var(--hud-dim); }
+    .agenda div { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--hud-faint); color: var(--muted); }
+    .agenda div.next { color: #eaf9ff; }
+    .agenda div.next span:first-child { color: var(--hud); }
+    .agenda div.past { opacity: .45; }
+    .log { height: 170px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: var(--muted); }
+    .log div { padding: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log time { color: #3f6a80; margin-right: 6px; }
+    .log .ok { color: var(--ok); } .log .warn { color: var(--warn); } .log .bad { color: var(--bad); } .log .hi { color: #eaf9ff; }
+    .modes { display: flex; gap: 6px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+    .foot { color: #3f6a80; text-align: center; margin-top: 8px; font-size: 11px; letter-spacing: .06em; }
+    @media (max-width: 1100px) {
+        .hud { grid-template-columns: minmax(0, 1fr); }
+        .center { order: -1; }
+        .col.side { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+        #orb { height: min(56vh, 100vw); min-height: 300px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="assistant.html" class="active">Voice assistant HUD</a>
+</nav>
+
+<div class="hud">
+    <div class="col side">
+        <div class="panel">
+            <h3>VEGA · LOCAL TIME <span id="uptime">UP 0:00:00</span></h3>
+            <div class="clock" id="clock">00:00<small>:00</small></div>
+            <div class="date" id="date"></div>
+        </div>
+        <div class="panel">
+            <h3>SYSTEM <span id="host">workstation-07</span></h3>
+            <div id="meters"></div>
+            <canvas class="spark" id="spark"></canvas>
+        </div>
+        <div class="panel">
+            <h3>NETWORK <span id="netState">STABLE</span></h3>
+            <div class="net">
+                <div>DOWN<strong id="down">0</strong></div>
+                <div>UP<strong id="up">0</strong></div>
+            </div>
+            <div class="devices" id="devices"></div>
+        </div>
+    </div>
+
+    <div class="center">
+        <div id="orb"></div>
+        <div class="caption" id="caption"></div>
+        <form class="cmd" id="cmd" autocomplete="off">
+            <button type="button" class="btn" id="mic" title="Use the microphone to drive the orb">Mic</button>
+            <input id="input" placeholder="Ask VEGA — try “status report” or “scan the network”" aria-label="Command">
+            <button class="btn" type="submit">Send</button>
+        </form>
+        <div class="modes" id="modes"></div>
+        <div class="foot">Click the orb or press Space to listen · Esc stops · every system value on this page is simulated</div>
+    </div>
+
+    <div class="col side">
+        <div class="panel">
+            <h3>WEATHER <span>HARROW BAY</span></h3>
+            <div class="weather"><strong id="temp">14°</strong><span id="cond">light rain, wind SW 18 km/h</span></div>
+            <div class="hours" id="hours"></div>
+        </div>
+        <div class="panel">
+            <h3>AGENDA <span id="agendaDay">TODAY</span></h3>
+            <div class="agenda" id="agenda"></div>
+        </div>
+        <div class="panel">
+            <h3>COMMANDS</h3>
+            <div class="quick" id="quick"></div>
+        </div>
+        <div class="panel">
+            <h3>LOG <span id="logCount">0</span></h3>
+            <div class="log" id="log"></div>
+        </div>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {VoiceOrb, Random} = window.JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const rnd = new Random(42);
+    const $ = (id) => document.getElementById(id);
+    const pad = (n) => String(n).padStart(2, '0');
+    const started = Date.now();
+
+    const orb = new VoiceOrb($('orb'), {size: 0.19});
+    window.orb = orb;
+
+    // ------------------------------------------------------------ log
+    let logCount = 0;
+    const log = (text, cls = '') => {
+        const d = new Date();
+        const row = document.createElement('div');
+        row.innerHTML = `<time>${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</time><span class="${cls}"></span>`;
+        row.lastChild.textContent = text;
+        $('log').appendChild(row);
+        while ($('log').children.length > 12) $('log').firstChild.remove();
+        $('logCount').textContent = String(++logCount);
+    };
+
+    // ------------------------------------------------------------ clock, system, network (simulated)
+    const tickClock = () => {
+        const d = new Date();
+        $('clock').innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}<small>:${pad(d.getSeconds())}</small>`;
+        $('date').textContent = d.toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}).toUpperCase();
+        const up = Math.floor((Date.now() - started) / 1000) + 3 * 3600 + 1240;
+        $('uptime').textContent = `UP ${Math.floor(up / 3600)}:${pad(Math.floor(up / 60) % 60)}:${pad(up % 60)}`;
+    };
+    const sys = {cpu: 18, mem: 46, gpu: 9, temp: 51};
+    const cpuHist = Array.from({length: 60}, () => 16 + rnd.next() * 6);
+    let load = 0; // extra load while VEGA works
+    const meters = {};
+    for (const [k, label] of [['cpu', 'CPU'], ['mem', 'MEM'], ['gpu', 'GPU'], ['temp', 'TEMP']]) {
+        const row = document.createElement('div');
+        row.className = 'meter';
+        row.innerHTML = `<b>${label}</b><i><u></u></i><em></em>`;
+        $('meters').appendChild(row);
+        meters[k] = {bar: row.querySelector('u'), num: row.querySelector('em')};
+    }
+    const net = {down: 84, up: 12};
+    const tickSystem = () => {
+        const walk = (v, mid, spread, lo, hi) => Math.max(lo, Math.min(hi, v + (mid - v) * 0.25 + rnd.normal() * spread));
+        sys.cpu = walk(sys.cpu, 18 + load * 55, 4, 2, 99);
+        sys.gpu = walk(sys.gpu, 8 + load * 70, 3, 0, 99);
+        sys.mem = walk(sys.mem, 46 + load * 12, 0.8, 20, 95);
+        sys.temp = walk(sys.temp, 50 + load * 22, 0.7, 35, 95);
+        for (const k of Object.keys(sys)) {
+            const v = sys[k];
+            meters[k].bar.style.width = `${k === 'temp' ? (v - 30) / 70 * 100 : v}%`;
+            meters[k].bar.classList.toggle('hot', k === 'temp' ? v > 75 : v > 80);
+            meters[k].num.textContent = k === 'temp' ? `${v.toFixed(0)}°C` : `${v.toFixed(0)}%`;
+        }
+        cpuHist.push(sys.cpu);
+        cpuHist.shift();
+        drawSpark();
+        net.down = walk(net.down, 80 + load * 220, 12, 2, 940);
+        net.up = walk(net.up, 11 + load * 30, 2, 0.5, 400);
+        $('down').textContent = `${net.down.toFixed(0)} Mb/s`;
+        $('up').textContent = `${net.up.toFixed(1)} Mb/s`;
+    };
+    const spark = $('spark');
+    const drawSpark = () => {
+        const dpr = Math.min(2, devicePixelRatio || 1);
+        const w = spark.clientWidth, h = spark.clientHeight;
+        if (spark.width !== Math.round(w * dpr)) { spark.width = Math.round(w * dpr); spark.height = Math.round(h * dpr); }
+        const c = spark.getContext('2d');
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, w, h);
+        c.strokeStyle = 'rgba(56,200,255,.14)';
+        for (let y = 0; y <= 4; y++) { c.beginPath(); c.moveTo(0, y / 4 * (h - 1) + 0.5); c.lineTo(w, y / 4 * (h - 1) + 0.5); c.stroke(); }
+        c.beginPath();
+        cpuHist.forEach((v, i) => { const x = i / (cpuHist.length - 1) * w, y = h - v / 100 * h; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+        c.strokeStyle = '#38c8ff'; c.lineWidth = 1.4; c.shadowColor = '#38c8ff'; c.shadowBlur = 6; c.stroke();
+        c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.shadowBlur = 0;
+        const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(56,200,255,.28)'); g.addColorStop(1, 'rgba(56,200,255,0)');
+        c.fillStyle = g; c.fill();
+    };
+    const devices = [['router-core', '10.0.0.1'], ['nas-archive', '10.0.0.12'], ['printer-2f', '10.0.0.31']];
+    const drawDevices = (fresh = []) => {
+        $('devices').innerHTML = '';
+        for (const [name, ip] of devices) {
+            const d = document.createElement('div');
+            if (fresh.includes(name)) d.className = 'new';
+            d.innerHTML = `<span>${name}</span><span>${ip}</span>`;
+            $('devices').appendChild(d);
+        }
+    };
+    drawDevices();
+
+    // ------------------------------------------------------------ weather, agenda (invented)
+    const hours = [['15', 14, 'rain'], ['16', 13, 'rain'], ['17', 13, 'cloud'], ['18', 12, 'cloud'], ['19', 11, 'clear'], ['20', 10, 'clear']];
+    $('hours').innerHTML = hours.map(([h, t]) => `<div>${h}h<b>${t}°</b><i style="height:${(t - 8) * 4}px"></i></div>`).join('');
+    const agenda = [['08:30', 'Stand-up, platform team'], ['11:00', 'Review: render pipeline'], ['14:30', 'Call with Lindqvist & Co.'],
+        ['16:00', 'Deploy window opens'], ['19:30', 'Dinner at the harbour']];
+    const drawAgenda = () => {
+        const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+        let nextSet = false;
+        $('agenda').innerHTML = agenda.map(([t, what]) => {
+            const [h, m] = t.split(':').map(Number);
+            let cls = '';
+            if (h * 60 + m < mins) cls = 'past'; else if (!nextSet) { cls = 'next'; nextSet = true; }
+            return `<div class="${cls}"><span>${t}</span><span>${what}</span></div>`;
+        }).join('');
+    };
+    const nextItem = () => {
+        const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+        return agenda.find(([t]) => { const [h, m] = t.split(':').map(Number); return h * 60 + m >= mins; });
+    };
+
+    // ------------------------------------------------------------ voice (optional speech synthesis)
+    let voiceOn = false;
+    const speakAloud = (text, onEnd) => {
+        if (!voiceOn || !('speechSynthesis' in window)) return false;
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.04; u.pitch = 0.9;
+        u.onend = onEnd; u.onerror = onEnd;
+        // syllable-ish bumps on word boundaries when the voice reports them
+        u.onboundary = () => orb.pulse(0.25);
+        speechSynthesis.speak(u);
+        return true;
+    };
+
+    // ------------------------------------------------------------ the conversation
+    let busy = 0; // token of the running reply; a new command cancels the old one
+    const caption = $('caption');
+    const showCaption = (you, me, typing) => {
+        caption.innerHTML = '';
+        if (you) { const s = document.createElement('div'); s.className = 'you'; s.textContent = `YOU › ${you}`; caption.appendChild(s); }
+        if (me !== null) {
+            const s = document.createElement('div'); s.className = 'me'; s.textContent = `VEGA › ${me}`;
+            if (typing) { const c = document.createElement('span'); c.className = 'cursor'; s.appendChild(c); }
+            caption.appendChild(s);
+        }
+    };
+    const wait = (ms, token) => new Promise((res, rej) => setTimeout(() => token === busy ? res() : rej(new Error('cancelled')), ms));
+    const say = async (you, text, token) => {
+        orb.setState('speaking');
+        let done = false;
+        const aloud = speakAloud(text, () => { done = true; });
+        const perChar = 38;
+        for (let i = 1; i <= text.length; i++) {
+            showCaption(you, text.slice(0, i), true);
+            await wait(perChar, token);
+        }
+        if (aloud) { while (!done) await wait(100, token); } else await wait(500, token);
+        showCaption(you, text, false);
+    };
+    const think = async (ms, token, steps = []) => {
+        orb.setState('thinking');
+        const t0 = performance.now();
+        let k = 0;
+        while (performance.now() - t0 < ms) {
+            const f = (performance.now() - t0) / ms;
+            orb.setProgress(f);
+            while (k < steps.length && f >= steps[k][0]) { const s = steps[k++]; s[1](); }
+            await wait(50, token);
+        }
+        while (k < steps.length) steps[k++][1]();
+        orb.setProgress(1);
+        await wait(150, token);
+    };
+
+    const intents = [
+        {keys: ['status', 'system', 'report', 'how are'], run: async (you, token) => {
+            load = 0.5;
+            await think(1300, token, [[0.3, () => log('collecting sensor readings')], [0.75, () => log('3 services healthy', 'ok')]]);
+            load = 0.1;
+            await say(you, `All systems nominal. CPU at ${sys.cpu.toFixed(0)} percent, memory ${sys.mem.toFixed(0)} percent, core temperature ${sys.temp.toFixed(0)} degrees. Network ${net.down.toFixed(0)} megabit down.`, token);
+        }},
+        {keys: ['time', 'clock'], run: async (you, token) => {
+            await think(500, token);
+            const d = new Date();
+            await say(you, `It is ${d.getHours()}:${pad(d.getMinutes())}.`, token);
+        }},
+        {keys: ['weather', 'rain', 'outside', 'temperature'], run: async (you, token) => {
+            await think(900, token, [[0.5, () => log('weather feed: Harrow Bay, 4 min old')]]);
+            await say(you, 'Fourteen degrees in Harrow Bay with light rain from the south-west. It clears up around seven; take a jacket.', token);
+        }},
+        {keys: ['agenda', 'calendar', 'schedule', 'meeting', 'next'], run: async (you, token) => {
+            await think(800, token);
+            const n = nextItem();
+            await say(you, n ? `Next up at ${n[0]}: ${n[1]}. ${agenda.length} items today.` : 'Nothing left on today\'s agenda. Enjoy the evening.', token);
+        }},
+        {keys: ['scan', 'network', 'devices', 'wifi'], run: async (you, token) => {
+            load = 0.8;
+            log('network sweep 10.0.0.0/24 started', 'hi');
+            const found = [['cam-yard', '10.0.0.44'], ['tv-lounge', '10.0.0.52'], ['unknown-7c:3a', '10.0.0.77']];
+            const steps = found.map((d, i) => [(i + 1) / (found.length + 1), () => {
+                if (!devices.some((x) => x[0] === d[0])) devices.push(d);
+                drawDevices([d[0]]);
+                log(`found ${d[0]} at ${d[1]}`, d[0].startsWith('unknown') ? 'warn' : 'ok');
+                orb.pulse(0.6);
+            }]);
+            await think(3600, token, steps);
+            load = 0.1;
+            $('netState').textContent = 'SCANNED';
+            await say(you, `Sweep complete. ${devices.length} devices online, three new since this morning. One of them does not identify itself — the device at point seven seven.`, token);
+        }},
+        {keys: ['test', 'build', 'deploy', 'ci'], run: async (you, token) => {
+            load = 1;
+            log('running test suite (629 tests)', 'hi');
+            const steps = [[0.25, () => log('unit: 412 passed', 'ok')], [0.5, () => log('dom: 160 passed', 'ok')],
+                [0.8, () => log('render: 1 failed — snapshot drift in waterfall', 'bad')]];
+            await think(3000, token, steps);
+            load = 0.1;
+            orb.setState('error');
+            orb.pulse(1.2);
+            log('suite finished with 1 failure', 'bad');
+            showCaption(you, 'One test failed.', false);
+            await wait(1600, token);
+            await say(you, '628 of 629 tests passed. One snapshot drifted in the waterfall renderer — probably the font. Want me to open it?', token);
+        }},
+        {keys: ['hello', 'hi ', 'hey', 'morning', 'evening'], run: async (you, token) => {
+            await think(400, token);
+            const h = new Date().getHours();
+            await say(you, `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}. What do you need?`, token);
+        }}
+    ];
+    const fallback = async (you, token) => {
+        await think(700, token);
+        await say(you, 'I can give you a status report, the time, the weather, your agenda, scan the network or run the tests.', token);
+    };
+
+    const ask = async (text) => {
+        const you = text.trim();
+        if (!you) return;
+        const token = ++busy;
+        stopMic();
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        log(`> ${you}`, 'hi');
+        showCaption(you, null);
+        orb.pulse(0.8);
+        const low = ` ${you.toLowerCase()} `;
+        const intent = intents.find((i) => i.keys.some((k) => low.includes(k)));
+        try {
+            await (intent ? intent.run : fallback)(you, token);
+            if (token === busy) orb.setState('idle');
+        } catch (e) {
+            // cancelled by a newer command
+        }
+    };
+
+    // ------------------------------------------------------------ listening: keyboard, orb click, microphone
+    const input = $('input');
+    let typingTimer = 0;
+    input.addEventListener('input', () => {
+        if (orb.getState() === 'idle' || orb.getState() === 'speaking' && busy === 0) orb.setState('listening');
+        if (orb.getState() === 'listening') {
+            orb.setLevel(0.35 + Math.random() * 0.4);
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => { orb.setLevel(null); if (!input.value && orb.getState() === 'listening') orb.setState('idle'); }, 260);
+        }
+    });
+    $('cmd').addEventListener('submit', (e) => {
+        e.preventDefault();
+        orb.setLevel(null);
+        const v = input.value;
+        input.value = '';
+        ask(v);
+    });
+    const listen = () => {
+        busy++;
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        orb.setState('listening');
+        orb.pulse(0.7);
+        showCaption('', 'Listening.', true);
+        input.focus();
+    };
+    orb.on('orbClick', ({state}) => state === 'listening' ? (orb.setState('idle'), showCaption('', null)) : listen());
+    addEventListener('keydown', (e) => {
+        if (e.key === ' ' && document.activeElement !== input) { e.preventDefault(); listen(); }
+        if (e.key === 'Escape') { busy++; stopMic(); if ('speechSynthesis' in window) speechSynthesis.cancel(); orb.setState('idle'); orb.setProgress(null); load = 0.1; }
+    });
+
+    let mic = null;
+    const stopMic = () => {
+        if (!mic) return;
+        mic.stream.getTracks().forEach((t) => t.stop());
+        mic.ctx.close();
+        mic = null;
+        orb.attachAnalyser(null);
+        $('mic').classList.remove('on');
+    };
+    $('mic').addEventListener('click', async () => {
+        if (mic) { stopMic(); orb.setState('idle'); log('microphone off'); return; }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+            const ctx = new AudioContext();
+            const an = ctx.createAnalyser();
+            an.fftSize = 512;
+            an.smoothingTimeConstant = 0.6;
+            ctx.createMediaStreamSource(stream).connect(an);
+            mic = {stream, ctx};
+            orb.attachAnalyser(an);
+            orb.setState('listening');
+            $('mic').classList.add('on');
+            log('microphone on — the orb follows your voice', 'ok');
+            showCaption('', 'Listening to the microphone. Type a command to answer.', false);
+        } catch (err) {
+            log('microphone not available', 'warn');
+        }
+    });
+
+    // ------------------------------------------------------------ buttons
+    const quick = [['Status report', 'status report'], ['Weather', 'what is the weather'], ['Agenda', 'what is next on my agenda'],
+        ['Scan network', 'scan the network'], ['Run tests', 'run the tests'], ['Time', 'what time is it']];
+    for (const [label, cmd] of quick) {
+        const b = document.createElement('button');
+        b.className = 'btn'; b.textContent = label;
+        b.addEventListener('click', () => ask(cmd));
+        $('quick').appendChild(b);
+    }
+    const modes = [['voice', 'Voice: off'], ['rings', 'Rings: on']];
+    for (const [id, label] of modes) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (id === 'rings' ? ' on' : ''); b.textContent = label;
+        b.addEventListener('click', () => {
+            if (id === 'voice') { voiceOn = !voiceOn; b.textContent = `Voice: ${voiceOn ? 'on' : 'off'}`; b.classList.toggle('on', voiceOn); }
+            else { const on = !b.classList.contains('on'); orb.setRings(on); b.textContent = `Rings: ${on ? 'on' : 'off'}`; b.classList.toggle('on', on); }
+        });
+        $('modes').appendChild(b);
+    }
+
+    // ------------------------------------------------------------ start
+    tickClock(); tickSystem(); drawAgenda();
+    setInterval(tickClock, 1000);
+    setInterval(tickSystem, 1000);
+    setInterval(drawAgenda, 30000);
+    log('VEGA online · 6 sensors · 3 services', 'ok');
+    log(`agenda loaded: ${agenda.length} items`);
+    if (q.has('state')) {
+        orb.setState(q.get('state'));
+        if (q.has('progress')) orb.setProgress(Number(q.get('progress')));
+        if (q.get('state') === 'speaking') showCaption('status report', 'All systems nominal. CPU at 18 percent, memory 46 percent', true);
+    } else if (q.has('say')) {
+        ask(q.get('say'));
+    } else if (!q.has('quiet')) {
+        setTimeout(() => ask('hello'), 600);
+    }
+})();
+</script>
+</body>
+</html>

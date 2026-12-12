@@ -142,3 +142,7 @@ export type {
     PackGraphItem, PackGraphLink, PackGraphData, PackGraphKind, PackGraphNode, PackGraphLayout, PackGraphOptions, PackGraphHover,
     PackGraphEvents
 } from './chart/PackGraph';
+export { OrbMath } from './chart/OrbMath';
+export type { OrbState, OrbPoint3, OrbMotion } from './chart/OrbMath';
+export { VoiceOrb } from './chart/VoiceOrb';
+export type { OrbAnalyser, VoiceOrbOptions, VoiceOrbEvents } from './chart/VoiceOrb';

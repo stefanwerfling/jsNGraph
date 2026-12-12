@@ -514,6 +514,18 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   "Fernhall": 4 groups, ~90 notes by people and agents, sidebar with groups + open questions, search, note drawer;
   `?focus=&note=`).
 
+  `VoiceOrb` (canvas, `jsngraph/chart`): a voice-assistant orb — glowing core, wobbling plasma outline (layered travelling
+  harmonics), a turning sphere of dots, ambient glow, and HUD rings (tick ring, counter-rotating arc segments, dashed ring,
+  mirrored spectrum bars, progress arc via `setProgress`), orbiting sparks while thinking, `pulse()` ripples, state label.
+  States idle/listening/thinking/speaking/error (`setState`, `stateChange`) ease their `OrbMotion` (wobble, spin, breath,
+  react, swirl, ring speed) and colour (`colors`). Level/spectrum from an analyser (`attachAnalyser`, any
+  `getByteFrequencyData`), the host (`setLevel`/`setBands`), or made up (`simulate`: speech-like syllables while speaking).
+  Transparent background by default; `orbClick`/`orbHover`, `setPaused`, `advance(s)`. Pure `OrbMath` (`sphere`, `rotate`,
+  `wobble`, `speech`, `bands` log-spaced, `level`, frame-rate independent `ease`, `mix`; `test/VoiceOrb.test.ts`). Example:
+  `examples/assistant.html` (invented assistant "VEGA": HUD panels with simulated system/network/weather/agenda/log,
+  scripted intents — status, time, weather, agenda, network scan, test run ending in the error state —, typing makes it
+  listen, real microphone via the Mic button, optional speech synthesis; `?state=&progress=`, `?say=`, `?quiet=1`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =
