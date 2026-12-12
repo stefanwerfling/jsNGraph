@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — team memory map</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --side: #1d2226; --panel: #23292e; --line: #343c43; --ink: #e6ebef; --muted: #98a3ad; --accent: #e8875a; }
+    html, body { background: #15191c; }
+    .tm { display: grid; grid-template-columns: 250px minmax(0, 1fr); height: calc(100vh - 43px); min-height: 560px; color: var(--ink);
+        font-family: system-ui, sans-serif; }
+    aside.side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+    .brand2 { display: flex; align-items: center; gap: 9px; padding: 14px 16px; font-weight: 650; font-size: 15px; border-bottom: 1px solid var(--line); }
+    .brand2 svg { flex-shrink: 0; }
+    .side h4 { margin: 14px 16px 6px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+        display: flex; justify-content: space-between; }
+    .groups { padding: 0 8px; }
+    .groups button { display: flex; width: 100%; align-items: center; gap: 8px; background: none; border: 0; color: var(--ink);
+        padding: 7px 10px; border-radius: 7px; font: 13px system-ui, sans-serif; cursor: pointer; text-align: left; }
+    .groups button:hover { background: rgba(255,255,255,0.05); }
+    .groups button.on { background: rgba(100,160,220,0.16); }
+    .groups button span { margin-left: auto; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    .groups button i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); flex-shrink: 0; }
+    .groups .sub { padding-left: 26px; font-size: 12.5px; color: #c4ccd3; }
+    .questions { flex: 1; overflow-y: auto; padding: 0 12px 12px; min-height: 0; }
+    .q { font-size: 12.5px; line-height: 1.4; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 7px;
+        cursor: pointer; background: rgba(255,255,255,0.02); }
+    .q:hover { border-color: #55616b; }
+    .q small { display: flex; justify-content: space-between; color: var(--muted); margin-top: 4px; font-size: 11px; }
+    .q b { color: var(--accent); font-weight: 600; }
+    .main { position: relative; min-width: 0; min-height: 0; overflow: hidden;
+        background: linear-gradient(180deg, #2a3236 0%, #263034 45%, #1d2427 100%); }
+    .main svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; padding: 10px 16px; z-index: 3;
+        background: linear-gradient(180deg, rgba(20,24,27,0.85), rgba(20,24,27,0)); }
+    .search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; background: rgba(15,18,21,0.7);
+        border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+    .search input { flex: 1; background: none; border: 0; color: var(--ink); font: 13px system-ui, sans-serif; outline: none; }
+    .search span { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+    .newnote { margin-left: auto; background: var(--accent); color: #1e120b; border: 0; border-radius: 18px; padding: 7px 14px;
+        font: 600 13px system-ui, sans-serif; cursor: pointer; }
+    .head { position: absolute; left: 22px; top: 58px; z-index: 2; pointer-events: none; }
+    .head h1 { margin: 0; font-size: 34px; font-weight: 650; }
+    .head p { margin: 2px 0 0; color: #b5bfc7; font-size: 12.5px; }
+    .mode { position: absolute; right: 16px; top: 62px; z-index: 3; display: inline-flex; background: rgba(15,18,21,0.75);
+        border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+    .mode button { background: none; border: 0; color: var(--muted); font: 12px system-ui, sans-serif; padding: 5px 10px; cursor: pointer; }
+    .mode button.on { background: rgba(255,255,255,0.12); color: var(--ink); }
+    #graph { position: absolute; inset: 0; z-index: 1; }
+    .legend { position: absolute; left: 14px; bottom: 12px; z-index: 2; display: flex; gap: 14px; align-items: center;
+        background: rgba(15,18,21,0.72); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 11.5px;
+        color: #c4ccd3; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { display: inline-block; }
+    .drawer { position: absolute; right: 14px; top: 100px; bottom: 14px; width: 330px; z-index: 4; background: rgba(29,34,38,0.97);
+        border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-y: auto; transform: translateX(380px);
+        transition: transform .25s ease; font-size: 13px; line-height: 1.5; box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+    .drawer.open { transform: none; }
+    .drawer .path { font-size: 11.5px; color: var(--muted); }
+    .drawer h2 { margin: 4px 0 8px; font-size: 18px; }
+    .drawer .meta { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12px; color: var(--muted); margin: 10px 0; }
+    .drawer .meta b { color: var(--ink); font-weight: 500; }
+    .drawer .badge { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; font-weight: 600; }
+    .badge.agent { background: rgba(110,190,255,0.16); color: #8fd0ff; }
+    .badge.person { background: rgba(130,220,150,0.15); color: #92e0a4; }
+    .drawer h3 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+    .drawer a.lnk { display: block; color: #f09a8a; cursor: pointer; padding: 3px 0; }
+    .drawer a.lnk small { color: var(--muted); margin-left: 6px; }
+    .drawer .x { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; }
+    @media (max-width: 860px) {
+        .tm { grid-template-columns: 1fr; height: auto; }
+        aside.side { display: none; }
+        .main { height: 80vh; }
+        .drawer { width: calc(100% - 28px); }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="teammemory.html" class="active">Team memory</a>
+</nav>
+
+<div class="tm">
+    <aside class="side">
+        <div class="brand2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e8875a" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="3.2"/><circle cx="15.5" cy="14" r="2.4"/><circle cx="12" cy="4.5" r="1" fill="#e8875a"/></svg>
+            Fernhall memory</div>
+        <h4><span>Groups</span><span id="noteCount"></span></h4>
+        <div class="groups" id="groups"></div>
+        <h4><span>Open questions</span><span id="qCount"></span></h4>
+        <div class="questions" id="questions"></div>
+    </aside>
+
+    <section class="main">
+        <svg class="bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <defs>
+                <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4448" stop-opacity="0"/>
+                    <stop offset="1" stop-color="#3a4448" stop-opacity="0.55"/></linearGradient>
+            </defs>
+            <path d="M0 520 L120 430 L210 470 L330 330 L420 410 L520 300 L640 420 L760 340 L880 450 L1010 310 L1120 390 L1240 280 L1360 400 L1480 350 L1600 420 L1600 900 L0 900Z" fill="#323c40" opacity="0.55"/>
+            <path d="M0 600 L150 500 L260 560 L400 450 L540 540 L690 470 L820 560 L960 480 L1100 560 L1250 470 L1400 540 L1600 490 L1600 900 L0 900Z" fill="#2b3437" opacity="0.7"/>
+            <rect x="0" y="420" width="1600" height="300" fill="url(#fog)"/>
+            <path d="M0 720 L180 650 L330 700 L520 640 L700 700 L900 650 L1080 710 L1280 655 L1460 700 L1600 670 L1600 900 L0 900Z" fill="#1f2729" opacity="0.85"/>
+        </svg>
+        <div id="graph"></div>
+        <div class="top">
+            <label class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#98a3ad" stroke-width="2">
+                <circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                <input id="q" placeholder="Search notes in all groups" autocomplete="off"><span id="hits"></span></label>
+            <button class="newnote" id="ask">Ask like an agent</button>
+        </div>
+        <div class="head"><h1 id="title">All</h1><p id="subtitle">every signed-in person</p></div>
+        <div class="mode" id="mode"><button data-v="graph" class="on">Graph</button><button data-v="map">Topic map</button></div>
+        <div class="legend">
+            <span><i style="width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.45)"></i>Group</span>
+            <span><i style="width:12px;height:12px;border-radius:50%;border:1.5px solid #4fa3e0;background:rgba(79,163,224,0.2)"></i>Topic</span>
+            <span><i style="width:6px;height:6px;border-radius:50%;background:#bfe0f7"></i>Note</span>
+            <span><i style="width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.55)"></i>No topic</span>
+            <span><i style="width:16px;height:2px;background:#e5484d;opacity:.8"></i>Link</span>
+        </div>
+        <div class="drawer" id="drawer"></div>
+    </section>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = window.JSNGraph;
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const rnd = J.Random.mulberry32(17);
+
+    // ==== an invented team memory =====================================================================================
+    // Fernhall is a made-up software company. Groups → topics (→ sub-topics) → notes; a string is a note, an object a topic.
+    const TREE = {
+        Engineering: {
+            Frontend: ['Design tokens', 'Form validation rules', 'Browser support matrix', 'Why we chose signals for state', 'Icon pipeline'],
+            API: ['Why /v2 keeps snake_case', 'Rate limits per customer tier', 'Pagination contract', 'Webhook retries', 'Auth token lifetime',
+                'Error codes'],
+            Security: ['Secrets rotation', 'Pen test 2026 findings', 'SSO for the admin panel', 'Dependency audit routine'],
+            Incidents: {
+                Infrastructure: ['Load balancer failover', 'DNS TTL lesson', 'Disk full on build agents', 'Certificate expiry checklist'],
+                Monitoring: ['Alert thresholds', 'On-call dashboard', 'Synthetic checks', 'Log retention'],
+                Systems: ['Queue backlog runbook', 'Cache stampede fix', 'Search index rebuild']
+            },
+            'Code review': ['Review checklist', 'Two approvals for migrations', 'Naming conventions', 'When to squash', 'Test coverage gate'],
+            Deployment: {
+                Releases: ['Release train schedule', 'Hotfix procedure', 'Feature flag cleanup', 'Changelog style'],
+                _: ['Blue-green switch', 'Rollback steps']
+            },
+            Operations: {
+                Backups: ['Nightly backup check', 'Restore drill results', 'Offsite copies'],
+                Architecture: ['Service map', 'Why we left the monolith', 'Event bus decision']
+            },
+            Databases: ['Index naming', 'Migration window', 'Read replica lag', 'Tenant isolation via row-level security'],
+            _: ['Old wiki link list', 'Coffee machine API (joke)']
+        },
+        'Customer service': {
+            Billing: ['Invoice address changes', 'Refund limits', 'Dunning steps', 'Halvorsen GmbH pays quarterly'],
+            Escalation: ['Escalation contacts', 'VIP customers', 'Outage status page wording'],
+            Features: ['Export to CSV limits', 'Calendar sync explained', 'Bulk import tips', 'Known quirks in reports', 'Two-factor reset'],
+            Calendar: ['Hotline hours on holidays', 'Announcing maintenance windows'],
+            _: ['Tone of voice', 'Template: apology', 'Template: feature request reply']
+        },
+        Team: {
+            Meetings: ['Weekly sync format', 'Retro rules', 'No-meeting Wednesday'],
+            Onboarding: ['First week plan', 'Laptop setup', 'Accounts to request', 'Buddy system'],
+            Learning: ['Conference budget', 'Book club list'],
+            _: ['Parking', 'Lunch spots nearby']
+        },
+        Sales: {
+            'Product demos': ['Demo dataset', 'Twenty-minute demo script', 'Demo pitfalls', 'Demo environment reset'],
+            'Customer profiles': ['Halvorsen GmbH', 'Brightwater Clinics', 'Nordlicht Logistics', 'Velo Union', 'Kestrel Insurance', 'Marlow Schools'],
+            Pricing: ['Discount authority', 'Annual vs monthly', 'Nonprofit pricing'],
+            Partners: ['Integration partners', 'Reseller terms'],
+            _: ['Competitor comparison']
+        }
+    };
+    const LINKS = [
+        ['Halvorsen GmbH pays quarterly', 'Halvorsen GmbH'], ['Rate limits per customer tier', 'Kestrel Insurance'],
+        ['Rate limits per customer tier', 'Export to CSV limits'], ['Tenant isolation via row-level security', 'Pen test 2026 findings'],
+        ['Tenant isolation via row-level security', 'Why we left the monolith'], ['Webhook retries', 'Queue backlog runbook'],
+        ['Alert thresholds', 'On-call dashboard'], ['Alert thresholds', 'Synthetic checks'], ['Hotfix procedure', 'Rollback steps'],
+        ['Two approvals for migrations', 'Migration window'], ['Calendar sync explained', 'Auth token lifetime'],
+        ['Demo dataset', 'Bulk import tips'], ['First week plan', 'Laptop setup'], ['First week plan', 'Accounts to request'],
+        ['First week plan', 'Review checklist'], ['Restore drill results', 'Nightly backup check'],
+        ['Restore drill results', 'Disk full on build agents'], ['Announcing maintenance windows', 'Release train schedule'],
+        ['VIP customers', 'Brightwater Clinics'], ['Escalation contacts', 'On-call dashboard'], ['Refund limits', 'Discount authority'],
+        ['Integration partners', 'Webhook retries'], ['Error codes', 'Known quirks in reports'], ['Secrets rotation', 'Auth token lifetime'],
+        ['DNS TTL lesson', 'Load balancer failover'], ['Event bus decision', 'Queue backlog runbook'],
+        ['Outage status page wording', 'Load balancer failover'], ['Two-factor reset', 'SSO for the admin panel'],
+        ['Annual vs monthly', 'Nonprofit pricing'], ['Marlow Schools', 'Nonprofit pricing'], ['Velo Union', 'Integration partners'],
+        ['Nordlicht Logistics', 'Read replica lag'], ['Why /v2 keeps snake_case', 'Naming conventions'],
+        ['Search index rebuild', 'Known quirks in reports'], ['Feature flag cleanup', 'Demo environment reset'],
+        ['Certificate expiry checklist', 'Secrets rotation'], ['Buddy system', 'Weekly sync format'], ['Competitor comparison', 'Twenty-minute demo script']
+    ];
+    const BODIES = {
+        'Why /v2 keeps snake_case': 'The mobile apps of two large customers parse field names literally. Switching to camelCase would have broken them, so /v2 kept snake_case and /v3 will move with a compatibility header.',
+        'Halvorsen GmbH pays quarterly': 'Special rule from the 2024 contract: Halvorsen is invoiced every three months, not monthly. Dunning starts 30 days after the quarter, not 14.',
+        'Tenant isolation via row-level security': 'Every table carries tenant_id; policies compare it with the session setting. The assistant queries the same way, so it only sees what the signed-in person may see.',
+        'Rate limits per customer tier': 'Basic 60 req/min, Team 300, Enterprise by contract (Kestrel: 1 200). Bursts of 2× for ten seconds are allowed.',
+        'Rollback steps': 'Switch the router back to the previous colour, then check the queue consumers — they do not follow the switch on their own.',
+        'Migration window': 'Schema migrations run Tuesdays 06:00–07:00 UTC; anything longer than five minutes needs a dry run on the replica first.'
+    };
+    const PEOPLE = ['Mara K.', 'Jonas P.', 'Ilse W.', 'Tom R.', 'Aylin S.', 'Ben H.'];
+    const AGENTS = ['Claude (support desk)', 'Claude (code review)', 'Release bot'];
+
+    const items = [];
+    const byTitle = new Map();
+    let seq = 0;
+    const slug = (s) => `${s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${++seq}`;
+    const addNote = (title, parent, topicPath) => {
+        const agent = rnd() < 0.38;
+        const id = slug(title);
+        const day = 1 + Math.floor(rnd() * 330);
+        const date = new Date(Date.UTC(2026, 0, day));
+        const note = {id, label: title, parent, size: 0.8 + rnd() * 0.6, data: {
+            body: BODIES[title] ?? (agent
+                ? `Written down by an agent while answering a question about ${topicPath.toLowerCase()}. A person confirmed it afterwards.`
+                : `Team knowledge on ${topicPath.toLowerCase()} that never made it into the wiki.`),
+            author: agent ? AGENTS[Math.floor(rnd() * AGENTS.length)] : PEOPLE[Math.floor(rnd() * PEOPLE.length)],
+            source: agent ? 'agent' : 'person',
+            updated: date.toISOString().slice(0, 10),
+            used: Math.floor(Math.pow(rnd(), 2) * 60)
+        }};
+        items.push(note);
+        byTitle.set(title, id);
+    };
+    const walk = (node, parent, path) => {
+        for (const [key, value] of Object.entries(node)) {
+            if (key === '_') {
+                value.forEach((t) => addNote(t, parent, path));
+                continue;
+            }
+            const id = slug(key);
+            items.push({id, label: key, parent});
+            if (Array.isArray(value)) {
+                value.forEach((t) => addNote(t, id, key));
+            } else {
+                walk(value, id, key);
+            }
+        }
+    };
+    const groups = [];
+    for (const [g, node] of Object.entries(TREE)) {
+        const id = slug(g);
+        groups.push({id, label: g});
+        items.push({id, label: g});
+        walk(node, id, g);
+    }
+    const links = LINKS.filter(([a, b]) => byTitle.has(a) && byTitle.has(b)).map(([a, b]) => ({from: byTitle.get(a), to: byTitle.get(b)}));
+
+    const QUESTIONS = [
+        {text: 'Which customers still call the v1 API?', group: 'Engineering', topic: 'API', asked: 7},
+        {text: 'Who may approve a discount above 20 %?', group: 'Sales', topic: 'Pricing', asked: 5},
+        {text: 'How do we delete a person from the backups (GDPR)?', group: 'Engineering', topic: 'Backups', asked: 4},
+        {text: 'What response time did we promise Brightwater Clinics?', group: 'Sales', topic: 'Customer profiles', asked: 4},
+        {text: 'Is the staging database refreshed automatically?', group: 'Engineering', topic: 'Databases', asked: 3},
+        {text: 'Can a customer move from monthly to annual mid-term?', group: 'Customer service', topic: 'Billing', asked: 2},
+        {text: 'Who owns the on-call rota in August?', group: 'Team', topic: 'Meetings', asked: 2}
+    ];
+
+    // ==== the chart ===================================================================================================
+    const graph = new J.PackGraph($('graph'), {
+        data: {hub: 'All', items, links},
+        theme: {...J.ChartTheme.dark, background: 'rgba(0,0,0,0)', title: '#eef2f5', text: '#b8c2ca', axis: 'rgba(255,255,255,0.25)',
+            marker: '#ffb36b'},
+        format: (item) => item.data ? [`${item.data.source === 'agent' ? 'by an agent' : 'by'} ${item.data.author} · ${item.data.updated}`,
+            `used in ${item.data.used} answers`] : []
+    });
+    window.memory = graph;
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    const topicId = (label) => items.find((i) => i.label === label && !i.data)?.id;
+
+    // ==== sidebar =====================================================================================================
+    const notesIn = (id) => items.filter((i) => i.data && isInside(i.id, id)).length;
+    const isInside = (id, anc) => {
+        let n = itemById.get(id);
+        while (n) {
+            if (n.id === anc) return true;
+            n = n.parent ? itemById.get(n.parent) : undefined;
+        }
+        return false;
+    };
+    const total = items.filter((i) => i.data).length;
+    $('noteCount').textContent = `${total} notes`;
+    const renderGroups = () => {
+        const f = graph.getFocus();
+        const focusGroup = f ? graph.getNode(f)?.group : null;
+        $('groups').innerHTML = `<button data-id="" class="${f === null ? 'on' : ''}"><i></i>All<span>${total}</span></button>`
+            + groups.map((g) => {
+                const subs = focusGroup === g.id ? items.filter((i) => i.parent === g.id && !i.data)
+                    .map((t) => `<button data-id="${t.id}" class="sub${f === t.id ? ' on' : ''}">${esc(t.label)}<span>${notesIn(t.id)}</span></button>`).join('') : '';
+                return `<button data-id="${g.id}" class="${f === g.id ? 'on' : ''}"><i></i>${esc(g.label)}<span>${notesIn(g.id)}</span></button>${subs}`;
+            }).join('');
+    };
+    $('groups').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        graph.focus(b.dataset.id || null);
+    });
+    $('qCount').textContent = QUESTIONS.length;
+    $('questions').innerHTML = QUESTIONS.map((q, i) => `<div class="q" data-i="${i}">${esc(q.text)}
+        <small><span>${esc(q.group)} › ${esc(q.topic)}</span><b>asked ${q.asked}×</b></small></div>`).join('');
+    $('questions').addEventListener('click', (e) => {
+        const d = e.target.closest('.q');
+        if (!d) return;
+        const q = QUESTIONS[+d.dataset.i];
+        const id = topicId(q.topic);
+        if (id) { graph.highlight([id]); graph.focus(id); }
+    });
+
+    // ==== header, search, mode ========================================================================================
+    const renderHead = () => {
+        const f = graph.getFocus();
+        const path = f ? graph.pathOf(f) : [];
+        $('title').textContent = path[path.length - 1] ?? 'All';
+        $('subtitle').textContent = f ? `${path.slice(0, -1).join(' › ') || 'group'} · ${notesIn(f)} notes` : 'every signed-in person';
+    };
+    const search = () => {
+        const q = $('q').value;
+        const ids = graph.find(q);
+        graph.highlight(q.trim() === '' ? null : ids);
+        $('hits').textContent = q.trim() === '' ? '' : `${ids.length} hit${ids.length === 1 ? '' : 's'}`;
+        return ids;
+    };
+    $('q').addEventListener('input', search);
+    $('q').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            const ids = search();
+            const first = ids.find((id) => itemById.get(id)?.data);
+            if (first) { graph.select(first); graph.focus(graph.getNode(first)?.parent ?? null); }
+        } else if (e.key === 'Escape') {
+            $('q').value = '';
+            search();
+        }
+    });
+    $('ask').addEventListener('click', () => {
+        // pick an open question and "search" its words — what an agent would do before giving up
+        const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+        const word = q.topic.split(' ')[0];
+        $('q').value = word;
+        search();
+        const id = topicId(q.topic);
+        if (id) graph.focus(id);
+    });
+    $('mode').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        document.querySelectorAll('#mode button').forEach((x) => x.classList.toggle('on', x === b));
+        graph.setShowNotes(b.dataset.v === 'graph');
+    });
+
+    // ==== note drawer =================================================================================================
+    const renderDrawer = () => {
+        const id = graph.getSelection();
+        const item = id ? itemById.get(id) : null;
+        const d = $('drawer');
+        if (!item || !item.data) { d.classList.remove('open'); return; }
+        const path = graph.pathOf(id);
+        const linked = graph.linksOf(id).map((l) => itemById.get(l)).filter(Boolean);
+        d.innerHTML = `<button class="x" id="close" title="Close">×</button>
+            <div class="path">${esc(path.slice(0, -1).join(' › '))}</div>
+            <h2>${esc(item.label)}</h2>
+            <span class="badge ${item.data.source}">${item.data.source === 'agent' ? 'written by an agent' : 'written by a person'}</span>
+            <p>${esc(item.data.body)}</p>
+            <div class="meta"><span>Author</span><b>${esc(item.data.author)}</b><span>Updated</span><b>${item.data.updated}</b>
+                <span>Used</span><b>in ${item.data.used} answers</b></div>
+            <h3>Links (${linked.length})</h3>
+            ${linked.length ? linked.map((l) => `<a class="lnk" data-id="${l.id}">${esc(l.label)}<small>${esc(graph.pathOf(l.id).slice(0, -1).join(' › '))}</small></a>`).join('')
+                : '<span style="color:var(--muted)">No links yet.</span>'}`;
+        d.classList.add('open');
+    };
+    $('drawer').addEventListener('click', (e) => {
+        if (e.target.id === 'close') { graph.select(null); return; }
+        const a = e.target.closest('a.lnk');
+        if (a) graph.select(a.dataset.id);
+    });
+
+    const syncUrl = () => {
+        const q = new URLSearchParams();
+        if (graph.getFocus()) q.set('focus', graph.getFocus());
+        if (graph.getSelection()) q.set('note', graph.getSelection());
+        const s = q.toString();
+        history.replaceState(null, '', s ? `?${s}` : location.pathname);
+    };
+    graph.on('select', () => { renderDrawer(); syncUrl(); });
+    graph.on('focusChange', () => { renderGroups(); renderHead(); syncUrl(); });
+    renderGroups();
+    renderHead();
+    // wait one frame so the chart knows its size before zooming
+    requestAnimationFrame(() => {
+        if (params.get('focus')) graph.focus(params.get('focus'), false);
+        if (params.get('note')) graph.select(params.get('note'));
+    });
+})();
+</script>
+</body>
+</html>

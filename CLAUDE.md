@@ -480,6 +480,17 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `test/LinkBudgetDom.test.ts`. Example: `examples/fiber.html` (invented FTTH/FTTB/rural plants; editable element list,
   cables, rules; KPIs, breakdown; `?template=&scenario=&select=&theme=dark`).
 
+  Nested circles (canvas, `jsngraph/chart`): pure `CirclePack` — `siblings` (front-chain packing as in d3-hierarchy),
+  `enclose` (Welzl, seeded shuffle, falls back instead of throwing), `pack(root, {children, radius, padding})` = absolute
+  circles in pre-order. `PackGraph`: `{hub, items (id, label, parent, color, size, data), links}`; top-level items are groups
+  in a row under the hub (curved edges to their tops), topics packed inside (palette per group, sub-topics inherit), notes
+  as dots (a note directly in a group = "no topic", grey), links as red curves; `arrange` is the pure placement. Camera
+  pan/zoom (fit until moved), click circle = `focus` (fly), click note = `select`, hub / double-click = `resetView`; hover
+  lights a note's links or a circle's contents, `highlight(ids)` for search, `find`, `pathOf`, `linksOf`, `setShowNotes`
+  (topic map), labels by screen size. Tests `test/PackGraph.test.ts`. Example: `examples/teammemory.html` (invented company
+  "Fernhall": 4 groups, ~90 notes by people and agents, sidebar with groups + open questions, search, note drawer;
+  `?focus=&note=`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

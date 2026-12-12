@@ -5,7 +5,7 @@
  * multiples), LineChart, BarChart, UnitHistogram, AreaChart, TimeSeriesChart
  * (price history with zoom presets), DepthChart (order book depth) and RadarScope
  * (radar PPI with sweep, echoes and clusters), LayerTreemap + LayerHistory (container image contents and versions),
- * LinkBudget + LinkBudgetView (optical power budget of a fibre path).
+ * LinkBudget + LinkBudgetView (optical power budget of a fibre path), CirclePack + PackGraph (nested circles with links).
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -135,3 +135,10 @@ export type {
 } from './chart/LinkBudgetLayout';
 export { LinkBudgetView } from './chart/LinkBudgetView';
 export type { LinkBudgetViewOptions, LinkBudgetViewEvents, LinkBudgetHover } from './chart/LinkBudgetView';
+export { CirclePack } from './chart/CirclePack';
+export type { PackCircle, PackedNode, CirclePackOptions } from './chart/CirclePack';
+export { PackGraph } from './chart/PackGraph';
+export type {
+    PackGraphItem, PackGraphLink, PackGraphData, PackGraphKind, PackGraphNode, PackGraphLayout, PackGraphOptions, PackGraphHover,
+    PackGraphEvents
+} from './chart/PackGraph';
