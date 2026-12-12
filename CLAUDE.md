@@ -562,6 +562,21 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   (seeded textures: spiral/lens/elliptical/irregular, every stage protected — halo, armHaze, bulgeHaze, dustRing, dustLanes,
   stars, nebulae, bar, core —, palette registry, lengths scale with `radius`). `test/Atlas.test.ts`. Used by
   `examples/galaxy-atlas.js`.
+  Planets (same subpath): `PlanetNoise` (seeded 3D Perlin, `fbm`, `ridged`, sampled on the unit sphere = no seam);
+  `PlanetSurface` (pure) — `bake(spec, width)` once per spec on an equirectangular grid (elevation with domain warp + ridges,
+  sea level = quantile of `sea`, moisture, temperature from latitude + altitude, `lifeAt` = life level at which a texel turns
+  green — shallow seas first, wet mild coasts next —, clouds, settlement sites by `cityTerrain` land/coast/sea/any with births
+  + light specks; `kind: 'gas'` = turbulent bands + storm), `compose(bake, life, civilization, palette, into)` = albedo, night
+  lights, water mask (cheap, so time can be animated), `network(bake, civ)` = lit cities + nearest-neighbour links,
+  `probe` = biome/altitude/°C at a lat/lon. `PlanetGlobe` (DOM, canvas): a per-pixel table (row, base longitude, light terms)
+  that only changes with size/tilt/light, so spinning is one texture offset per frame; bilinear albedo via packed Uint32
+  reads, clouds drifting faster, sun glint on water, soft terminator, city lights + aurora oval on the night side,
+  atmosphere rim + halo, rings (back half behind the disc), moons on inclined orbits, great-circle city links; drag turns +
+  tilts, hover/click probe (`hitAt`, `project`), `focus(lat, lon)` tween, `setLife`, `setSpec`/`setBake`, `setOptions`,
+  `maxFps` / `maxResolution` for many small globes, pauses off-screen (IntersectionObserver) and in hidden tabs. ~70 ns per
+  disc pixel in headless Chrome, so gallery cards use 300 px / 20 fps. Tests `test/Planet.test.ts`, `test/PlanetGlobe.test.ts`.
+  Example: `examples/worlds.html` (planet forge with dials, star colour, moon/rings/aurora/routes, a 4.5 Gyr clock with a
+  chronicle, hover readout; six invented worlds as cards that load into the forge; `?world=<id>`, `?t=<Gyr>`).
 
 - `ocean/` — kit for illustrated ocean scenes (subpath `jsngraph/ocean`). The land is exchangeable: everything takes an
   `OceanTerrain` (abstract: `bounds`, `height`; `land` > 0 on land and exactly 0 on the coast — override it when the height

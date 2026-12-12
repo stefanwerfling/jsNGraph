@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — planet forge</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    html, body { background: #05070d; }
+    body { background:
+        radial-gradient(1200px 700px at 78% 8%, rgba(60,90,170,0.16), transparent 60%),
+        radial-gradient(900px 600px at 10% 90%, rgba(120,60,140,0.10), transparent 60%), #05070d; }
+    #sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+    main { position: relative; z-index: 1; box-sizing: border-box; width: 100%; max-width: 1320px; margin: 0 auto;
+        padding: 18px 20px 60px; color: #d6deec; font-family: system-ui, sans-serif; }
+    .eyebrow { font-size: 11.5px; letter-spacing: .22em; text-transform: uppercase; color: #7f93b8; display: flex; gap: 12px;
+        align-items: center; }
+    .eyebrow b { color: #8fd3ff; font-weight: 600; }
+    .eyebrow::after { content: ''; width: 60px; height: 1px; background: #2a3a5c; order: 1; }
+    .eyebrow span { order: 2; }
+    h1 { font-size: clamp(28px, 4vw, 46px); line-height: 1.05; margin: 10px 0 10px; font-weight: 650; letter-spacing: -0.01em; color: #eef3fb; }
+    h2 { font-size: clamp(24px, 3vw, 36px); margin: 8px 0 8px; font-weight: 650; color: #eef3fb; }
+    .lead { color: #93a3bf; font-size: 14.5px; line-height: 1.6; max-width: 560px; margin: 0 0 14px; }
+
+    /* forge */
+    .forge { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(220px, 270px); gap: 18px; align-items: stretch;
+        margin-bottom: 64px; }
+    .stage { position: relative; min-height: 560px; height: min(72vh, 700px); }
+    #hero { position: absolute; inset: 0; }
+    .live { position: absolute; left: 6px; top: 4px; font-size: 11.5px; color: #7f93b8; letter-spacing: .08em; }
+    .live i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #45e39a; margin-right: 7px;
+        box-shadow: 0 0 8px #45e39a; }
+    .readout { position: absolute; right: 8px; bottom: 8px; width: 220px; font-size: 12px; background: rgba(9,14,26,0.82);
+        border: 1px solid #1e2b45; border-radius: 8px; padding: 9px 11px; color: #a9b7cf; min-height: 64px; }
+    .readout b { color: #eef3fb; font-weight: 600; text-transform: capitalize; }
+    .readout .k { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .ctrl { display: flex; flex-direction: column; gap: 10px; }
+    .box { background: rgba(10,15,28,0.78); border: 1px solid #1c2944; border-radius: 10px; padding: 12px 14px; }
+    .box h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: #7f93b8; font-weight: 600; }
+    .row { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; align-items: center; font-size: 12.5px; margin: 5px 0; }
+    .row label { color: #93a3bf; }
+    .row output { text-align: right; color: #d6deec; font-variant-numeric: tabular-nums; }
+    input[type=range] { width: 100%; accent-color: #57c6ff; }
+    button, select { font: 12.5px system-ui, sans-serif; color: #d6deec; background: #0f1830; border: 1px solid #263659;
+        border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+    button:hover { border-color: #3c5a8f; }
+    .seg { display: inline-flex; border: 1px solid #263659; border-radius: 8px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; border-right: 1px solid #263659; background: transparent; padding: 5px 9px; }
+    .seg button:last-child { border-right: 0; }
+    .seg button.on { background: #57c6ff; color: #04121f; font-weight: 600; }
+    .flags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .flags button.on { border-color: #57c6ff; color: #8fd3ff; background: rgba(87,198,255,0.08); }
+    .spark { width: 100%; padding: 11px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600;
+        background: linear-gradient(180deg, #11402e, #0b2a20); border-color: #2f8f62; color: #b8f5d6; }
+    .spark i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #45e39a; margin-right: 8px;
+        box-shadow: 0 0 8px #45e39a; }
+    .clock { display: flex; justify-content: space-between; font-size: 12px; color: #93a3bf; margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+    .clock b { color: #eef3fb; font-size: 16px; }
+    .chron { font-size: 12.5px; line-height: 1.5; max-height: 290px; overflow-y: auto; }
+    .chron div { padding: 5px 0 5px 12px; border-left: 2px solid #22314f; color: #a9b7cf; }
+    .chron div.new { border-left-color: #45e39a; color: #e6fff2; }
+    .chron div small { display: block; color: #6c7fa3; font-variant-numeric: tabular-nums; }
+    .chron .empty { border: 0; padding: 0; color: #6c7fa3; }
+
+    /* gallery */
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+    .world { cursor: pointer; }
+    .world .frame { position: relative; aspect-ratio: 1 / 1; border: 1px solid #1a2742; background: rgba(8,12,22,0.7);
+        border-radius: 4px; overflow: hidden; transition: border-color .2s; }
+    .world:hover .frame { border-color: #3c5a8f; }
+    .world .num { position: absolute; right: 12px; top: 10px; font-size: 11px; color: #6c7fa3; letter-spacing: .1em; }
+    .world .name { position: absolute; left: 14px; bottom: 11px; font-size: 11.5px; color: #93a3bf; letter-spacing: .18em; text-transform: uppercase; }
+    .world .globe { position: absolute; inset: 0; }
+    .world .kind { margin: 12px 2px 4px; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #8fd3ff; }
+    .world p { margin: 0 2px; font-size: 13.5px; line-height: 1.5; color: #a9b7cf; }
+    .foot { margin-top: 18px; font-size: 12px; color: #6c7fa3; }
+    @media (max-width: 1100px) {
+        .forge { grid-template-columns: 1fr; }
+        .stage { height: 70vw; min-height: 360px; }
+        .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="worlds.html" class="active">Planet forge</a>
+</nav>
+
+<main>
+    <section class="forge">
+        <div class="ctrl">
+            <div>
+                <div class="eyebrow"><b>01</b><span>Planet forge</span></div>
+                <h1>Wind the clock<br>of a world.</h1>
+                <p class="lead">Every planet on this page comes from the same rules: seeded noise for the crust, sea level by share
+                    of the surface, temperature from latitude and height, life where it is wet and mild, settlements near
+                    coasts. Change a dial and the world is rebuilt; press start and four and a half billion years pass in
+                    half a minute. Drag the globe to turn it, hover to read the ground.</p>
+            </div>
+            <div class="box">
+                <h3>World</h3>
+                <div class="row"><label>Seed</label><input type="range" id="seed" min="1" max="999" step="1"><output id="seedOut"></output></div>
+                <div class="row"><label>Ocean</label><input type="range" id="sea" min="0" max="0.98" step="0.01"><output></output></div>
+                <div class="row"><label>Temperature</label><input type="range" id="temperature" min="-1" max="1" step="0.05"><output></output></div>
+                <div class="row"><label>Moisture</label><input type="range" id="moisture" min="-1" max="1" step="0.05"><output></output></div>
+                <div class="row"><label>Mountains</label><input type="range" id="relief" min="0" max="2" step="0.05"><output></output></div>
+                <div class="row"><label>Continents</label><input type="range" id="scale" min="0.5" max="2.5" step="0.05"><output></output></div>
+                <div class="row"><label>Clouds</label><input type="range" id="clouds" min="0" max="1" step="0.05"><output></output></div>
+            </div>
+            <div class="box">
+                <h3>Sky</h3>
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:12.5px;color:#93a3bf">Star
+                    <span class="seg" id="star"><button data-v="red">Red dwarf</button><button data-v="sun">Yellow</button><button data-v="blue">Blue-white</button></span></div>
+                <div class="flags" id="flags">
+                    <button data-f="moon">Big moon</button><button data-f="rings">Rings</button><button data-f="aurora">Aurora</button>
+                    <button data-f="network">Trade routes</button><button data-f="dice">🎲 Random</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="stage">
+            <div id="hero"></div>
+            <div class="live"><i></i>LIVE · <span id="worldName"></span> · drawn in your browser</div>
+            <div class="readout" id="readout"><span style="color:#6c7fa3">Hover the planet to read the ground.</span></div>
+        </div>
+
+        <div class="ctrl">
+            <div class="box">
+                <h3>Time</h3>
+                <button class="spark" id="spark"><i></i>Start the clock</button>
+                <div class="clock"><span>Age</span><b id="age">0.00 Gyr</b></div>
+                <input type="range" id="epoch" min="0" max="4.5" step="0.01" value="0">
+                <div class="clock"><span>Life <b id="lifeOut" style="font-size:13px">0 %</b></span><span>Cities <b id="civOut" style="font-size:13px">0</b></span></div>
+            </div>
+            <div class="box" style="flex:1">
+                <h3>Chronicle</h3>
+                <div class="chron" id="chron"></div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="eyebrow"><b>02</b><span>One rule set</span></div>
+        <h2>Six worlds, six histories.</h2>
+        <p class="lead">The same generator with different dials: the colour of the star, how much water, how warm, a moon that
+            pulls tides. Click a world to load it into the forge above. All names and stories are invented.</p>
+        <div class="grid" id="grid"></div>
+        <div class="foot">Every globe is a <code>PlanetGlobe</code> on its own canvas; surfaces are baked once by
+            <code>PlanetSurface</code>, and turning them is one texture offset per frame.</div>
+    </section>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = window.JSNGraph;
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+
+    // ==== starry background (static, painted once per resize) =========================================================
+    const sky = $('sky');
+    const paintSky = () => {
+        const dpr = window.devicePixelRatio || 1;
+        sky.width = innerWidth * dpr;
+        sky.height = innerHeight * dpr;
+        const c = sky.getContext('2d');
+        const rnd = J.Random.mulberry32(7);
+        for (let i = 0; i < 520; i++) {
+            const a = Math.pow(rnd(), 3) * 0.9 + 0.08;
+            c.fillStyle = `rgba(${200 + rnd() * 55 | 0},${210 + rnd() * 45 | 0},255,${a})`;
+            c.beginPath();
+            c.arc(rnd() * sky.width, rnd() * sky.height, (0.4 + rnd() * rnd() * 1.4) * dpr, 0, Math.PI * 2);
+            c.fill();
+        }
+    };
+    paintSky();
+    addEventListener('resize', paintSky);
+
+    // ==== the six invented worlds =====================================================================================
+    const STARS = {red: '#ff9d72', sun: '#fff3e2', blue: '#dde9ff'};
+    const WORLDS = [
+        {id: 'vesk', name: 'Vesk-3 b', kind: 'Red dwarf world',
+            text: 'Its star throws out flares for billions of years. Life stays in the deep valleys, and the lights burn under rock.',
+            spec: {seed: 311, sea: 0.42, temperature: -0.05, moisture: -0.25, relief: 1.5, clouds: 0.35, scale: 1.2, cities: 22, cityTerrain: 'land',
+                palette: {dry: '#5e4a44', wet: '#4a3e3c', rock: '#3a3232', sand: '#6e5a50', forest: '#3d3a2a', grass: '#6b5a3a', deep: '#1a1f38', shallow: '#3a4a66'}},
+            look: {star: 'red', aurora: true, moon: false, rings: false, network: false}, life: 1, civ: 0.8},
+        {id: 'maru', name: 'Maru Deep', kind: 'Ocean world',
+            text: 'Water from pole to pole, a few volcanic islands. Its people never had ground to build on, so their towns float.',
+            spec: {seed: 52, sea: 0.96, temperature: 0.25, moisture: 0.4, relief: 0.8, clouds: 0.6, scale: 1.6, cities: 30, cityTerrain: 'sea'},
+            look: {star: 'sun', aurora: false, moon: false, rings: false, network: true}, life: 1, civ: 1},
+        {id: 'ochre', name: 'Ochre Verge', kind: 'Desert world',
+            text: 'Two shallow seas and a belt of dunes around the middle. Every city hugs a shoreline; the routes run along the water.',
+            spec: {seed: 707, sea: 0.2, temperature: 0.6, moisture: -0.7, relief: 1.1, clouds: 0.15, scale: 1, cities: 26, cityTerrain: 'coast',
+                palette: {dry: '#c4975e', wet: '#a7804e', sand: '#e0c48e', rock: '#8a6141', grass: '#8b8a4c', forest: '#556b34'}},
+            look: {star: 'sun', aurora: false, moon: false, rings: false, network: true}, life: 1, civ: 1},
+        {id: 'tessaly', name: 'Tessaly', kind: 'Tidal world',
+            text: 'A moon a quarter its size drags the seas across wide flats twice a day — the place where life first crawled ashore.',
+            spec: {seed: 128, sea: 0.62, temperature: 0.2, moisture: 0.15, relief: 0.9, clouds: 0.5, scale: 0.9, cities: 34, cityTerrain: 'coast'},
+            look: {star: 'sun', aurora: false, moon: true, rings: false, network: true}, life: 1, civ: 1},
+        {id: 'calder', name: 'Calder Major', kind: 'Gas giant',
+            text: 'Bands of ammonia cloud and a storm older than its moons. Its gravity sweeps up comets before they reach the inner worlds.',
+            spec: {seed: 9, kind: 'gas', bands: 6, storm: true},
+            look: {star: 'sun', aurora: false, moon: false, rings: true, network: false, moons: 2}, life: 0, civ: 0},
+        {id: 'rime', name: 'Rime', kind: 'Frozen world',
+            text: 'Ice sheets a kilometre thick still creep downhill. Under them, a dark ocean — nobody has looked yet.',
+            spec: {seed: 444, sea: 0.55, temperature: -0.95, moisture: 0.1, relief: 1.3, clouds: 0.3, scale: 1.1, cities: 0,
+                palette: {ice: '#b9c9d8', snow: '#cfdbe6', rock: '#4a4f5a', deep: '#0a1c30', shallow: '#173a55'}},
+            look: {star: 'blue', aurora: true, moon: false, rings: false, network: false}, life: 0, civ: 0}
+    ];
+
+    const lookOptions = (look, spec) => ({
+        star: STARS[look.star],
+        ambient: look.star === 'red' ? 0.05 : 0.035,
+        atmosphere: spec.kind === 'gas' ? {color: '#e8c79a', strength: 0.35}
+            : spec.temperature < -0.5 ? {color: '#bfe3ff', strength: 0.45}
+            : look.star === 'red' ? {color: '#c79aa0', strength: 0.5} : {color: '#7fb4ff', strength: 0.55},
+        aurora: look.aurora ? {color: look.star === 'red' ? '#67ffb5' : '#6fd8ff', strength: 0.9, latitude: 64} : false,
+        network: look.network ? {color: '#8ff0c8', alpha: 0.55} : false,
+        rings: look.rings ? {inner: 1.3, outer: 2.05, color: '#d9c7a2', opacity: 0.55} : false,
+        moons: [
+            ...(look.moon ? [{size: 0.22, distance: 1.7, period: 38, phase: 200, inclination: 12, color: '#c9c2b8'}] : []),
+            ...(look.moons ? [{size: 0.08, distance: 2.3, period: 22, phase: 40, inclination: 4, color: '#d8cfc0'},
+                {size: 0.06, distance: 2.6, period: 41, phase: 250, inclination: -6, color: '#9fb3c8'}] : [])
+        ],
+        tilt: look.rings ? 22 : 16,
+        light: look.rings ? {azimuth: -40, elevation: 25} : {azimuth: -55, elevation: 18}
+    });
+
+    // ==== gallery =====================================================================================================
+    const cards = [];
+    window.worldGlobes = cards;
+    $('grid').innerHTML = WORLDS.map((w, i) => `<div class="world" data-id="${w.id}">
+        <div class="frame"><div class="globe"></div><span class="num">0${i + 1}</span><span class="name">${w.name}</span></div>
+        <div class="kind">${w.kind}</div><p>${w.text}</p></div>`).join('');
+    document.querySelectorAll('.world').forEach((el, i) => {
+        const w = WORLDS[i];
+        const g = new J.PlanetGlobe(el.querySelector('.globe'), {
+            spec: w.spec, resolution: 384, life: w.life, civilization: w.civ, spin: 5 + (i % 3), interactive: false,
+            ...lookOptions(w.look, w.spec), maxResolution: 300, maxFps: 20
+        });
+        cards.push(g);
+        el.addEventListener('click', () => {
+            loadWorld(w);
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        });
+    });
+
+    // ==== forge =======================================================================================================
+    const state = {
+        spec: {seed: 128, sea: 0.62, temperature: 0.2, moisture: 0.15, relief: 0.9, clouds: 0.5, scale: 0.9, cities: 40, cityTerrain: 'coast'},
+        look: {star: 'sun', aurora: false, moon: true, rings: false, network: true},
+        name: 'Tessaly',
+        epoch: 0,
+        playing: false,
+        logged: new Set()
+    };
+    const hero = new J.PlanetGlobe($('hero'), {spec: state.spec, resolution: 768, life: 0, civilization: 0, ...lookOptions(state.look, state.spec)});
+    window.forge = hero;
+
+    const SLIDERS = ['seed', 'sea', 'temperature', 'moisture', 'relief', 'scale', 'clouds'];
+    const syncSliders = () => {
+        for (const k of SLIDERS) {
+            const v = state.spec[k] ?? (k === 'scale' ? 1 : 0);
+            $(k).value = v;
+            $(k).parentElement.querySelector('output').textContent = k === 'seed' ? v : k === 'sea' || k === 'clouds' ? `${Math.round(v * 100)}%` : (+v).toFixed(2);
+        }
+        document.querySelectorAll('#star button').forEach((b) => b.classList.toggle('on', b.dataset.v === state.look.star));
+        document.querySelectorAll('#flags button[data-f]').forEach((b) => b.classList.toggle('on', state.look[b.dataset.f] === true));
+        $('worldName').textContent = state.name;
+    };
+
+    const isGas = () => state.spec.kind === 'gas';
+    let rebakeTimer = 0;
+    const rebake = () => {
+        clearTimeout(rebakeTimer);
+        rebakeTimer = setTimeout(() => {
+            hero.setSpec(state.spec, 768);
+            applyEpoch(false);
+        }, 60);
+    };
+    const restyle = () => hero.setOptions(lookOptions(state.look, state.spec));
+
+    SLIDERS.forEach((k) => $(k).addEventListener('input', () => {
+        state.spec = {...state.spec, [k]: Number($(k).value)};
+        if (isGas() && k !== 'seed') state.spec = {seed: state.spec.seed, sea: 0.62, temperature: 0.2, moisture: 0, relief: 1, clouds: 0.5, scale: 1, cities: 40, cityTerrain: 'coast'};
+        if (k !== 'seed' || !state.name.startsWith('World')) state.name = `World ${state.spec.seed}`;
+        syncSliders();
+        rebake();
+    }));
+    $('star').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        state.look.star = b.dataset.v;
+        syncSliders();
+        restyle();
+    });
+    $('flags').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.f === 'dice') {
+            const r = J.Random.mulberry32(Date.now() & 0xffff);
+            state.spec = {seed: 1 + Math.floor(r() * 998), sea: +(0.1 + r() * 0.85).toFixed(2), temperature: +(r() * 1.6 - 0.8).toFixed(2),
+                moisture: +(r() * 1.6 - 0.8).toFixed(2), relief: +(0.4 + r() * 1.4).toFixed(2), scale: +(0.6 + r() * 1.6).toFixed(2),
+                clouds: +(0.15 + r() * 0.7).toFixed(2), cities: 40, cityTerrain: 'coast'};
+            state.name = `World ${state.spec.seed}`;
+            syncSliders();
+            rebake();
+            restyle();
+            return;
+        }
+        state.look[b.dataset.f] = !state.look[b.dataset.f];
+        syncSliders();
+        restyle();
+    });
+
+    const loadWorld = (w) => {
+        state.spec = {...w.spec, cities: w.spec.cities ?? 40};
+        state.look = {...w.look};
+        state.name = w.name;
+        syncSliders();
+        hero.setSpec(state.spec, 768);
+        restyle();
+        if (w.life === 0 && w.civ === 0) {
+            setEpoch(4.5);
+        } else {
+            setEpoch(0);
+            play(true);
+        }
+    };
+
+    // ==== time ========================================================================================================
+    const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const levels = (t) => ({life: smooth(0.5, 3.7, t) * 1.05, civ: smooth(4.0, 4.48, t)});
+    const MILESTONES = [
+        {at: (s) => s.t >= 0, key: 'crust', text: () => isGas() ? 'The gas cloud settles into bands.' : 'The crust cools; rain fills the low ground.'},
+        {at: (s) => s.life > 0.06, key: 'films', text: () => 'Living films colour the shallow seas.'},
+        {at: (s) => s.life > 0.3, key: 'shore', text: () => 'Life crawls onto the wet coasts.'},
+        {at: (s) => s.life > 0.65, key: 'forest', text: () => 'Forests close over the mild lowlands.'},
+        {at: (s) => s.civ > 0.01, key: 'fire', text: () => 'The first lights on the night side.'},
+        {at: (s) => s.civ > 0.45, key: 'routes', text: () => 'Routes join the settlements across the water.'},
+        {at: (s) => s.civ > 0.97, key: 'net', text: (s) => `${s.cities} cities, one network.`}
+    ];
+    const applyEpoch = (log = true) => {
+        const t = state.epoch;
+        const {life, civ} = isGas() ? {life: 0, civ: 0} : levels(t);
+        hero.setLife(life, civ);
+        const cities = hero.getCities().length;
+        $('age').textContent = `${t.toFixed(2)} Gyr`;
+        $('epoch').value = t;
+        $('lifeOut').textContent = `${Math.round(Math.min(1, life) * 100)} %`;
+        $('civOut').textContent = cities;
+        const s = {t, life, civ, cities};
+        const chron = $('chron');
+        MILESTONES.forEach((m) => {
+            if (m.at(s) && !state.logged.has(m.key)) {
+                state.logged.add(m.key);
+                if (log) {
+                    chron.querySelectorAll('.new').forEach((d) => d.classList.remove('new'));
+                    const d = document.createElement('div');
+                    d.className = 'new';
+                    d.innerHTML = `<small>${t.toFixed(2)} Gyr</small>${m.text(s)}`;
+                    chron.prepend(d);
+                }
+            }
+        });
+        chron.querySelector('.empty')?.remove();
+        if (chron.children.length === 0) chron.innerHTML = '<div class="empty">Nothing has happened yet.</div>';
+    };
+    const setEpoch = (t) => {
+        state.epoch = t;
+        state.logged.clear();
+        $('chron').innerHTML = '';
+        // replay the milestones up to t silently, then show them
+        const s = isGas() ? {t, life: 0, civ: 0} : {t, ...levels(t)};
+        applyEpoch(false);
+        const cities = hero.getCities().length;
+        $('chron').innerHTML = MILESTONES.filter((m) => m.at({...s, cities})).reverse()
+            .map((m) => `<div>${m.text({...s, cities})}</div>`).join('') || '<div class="empty">Nothing has happened yet.</div>';
+    };
+    let raf = 0, lastT = 0;
+    const play = (on) => {
+        state.playing = on;
+        $('spark').innerHTML = on ? '<i></i>Pause' : state.epoch >= 4.5 ? '<i></i>Run again' : '<i></i>Start the clock';
+        cancelAnimationFrame(raf);
+        if (!on) return;
+        if (state.epoch >= 4.5) setEpoch(0);
+        lastT = performance.now();
+        const step = (now) => {
+            const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000));
+            lastT = now;
+            state.epoch = Math.min(4.5, state.epoch + dt * 0.16);
+            applyEpoch();
+            if (state.epoch >= 4.5) { play(false); return; }
+            raf = requestAnimationFrame(step);
+        };
+        raf = requestAnimationFrame(step);
+    };
+    $('spark').addEventListener('click', () => play(!state.playing));
+    $('epoch').addEventListener('input', () => { play(false); setEpoch(Number($('epoch').value)); });
+
+    // ==== readout =====================================================================================================
+    const deg = (v, p, n) => `${Math.abs(v).toFixed(1)}° ${v >= 0 ? p : n}`;
+    hero.on('hover', (h) => {
+        if (!h) { $('readout').innerHTML = '<span style="color:#6c7fa3">Hover the planet to read the ground.</span>'; return; }
+        const city = h.city >= 0 ? `<div style="color:#8ff0c8;margin-top:4px">Settlement #${h.city + 1}</div>` : '';
+        $('readout').innerHTML = `<b>${h.biome}</b>${h.living && !h.ocean ? ' <span style="color:#45e39a">· alive</span>' : ''}
+            <div class="k"><span>Position</span><span>${deg(h.lat, 'N', 'S')}, ${deg(h.lon, 'E', 'W')}</span>
+            ${isGas() ? '' : `<span>${h.ocean ? 'Depth' : 'Height'}</span><span>${Math.abs(h.altitude).toLocaleString('en')} m</span>`}
+            <span>Temperature</span><span>${h.celsius} °C</span><span>Clouds</span><span>${Math.round(h.clouds * 100)} %</span></div>${city}`;
+    });
+    hero.on('click', (h) => hero.focus(h.lat, h.lon));
+
+    // ==== start =======================================================================================================
+    const start = WORLDS.find((w) => w.id === params.get('world'));
+    syncSliders();
+    if (start) {
+        loadWorld(start);
+    } else {
+        const t = params.has('t') ? Math.max(0, Math.min(4.5, Number(params.get('t')) || 0)) : 0;
+        setEpoch(t);
+        if (!params.has('t')) setTimeout(() => play(true), 900);
+    }
+})();
+</script>
+</body>
+</html>
