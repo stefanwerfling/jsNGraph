@@ -57,3 +57,9 @@ export { HandoffLanes, HandoffStyles } from './widget/HandoffLanes';
 export type {
     HandoffState, HandoffRunStatus, HandoffStyleVar, HandoffStepInfo, HandoffLanesOptions, HandoffLanesEvents
 } from './widget/HandoffLanes';
+export { StepDiagramGeometry } from './widget/StepDiagramGeometry';
+export type { StepSide, StepPoint, StepRect, StepEnds } from './widget/StepDiagramGeometry';
+export { StepDiagram, StepDiagramStyles } from './widget/StepDiagram';
+export type {
+    StepNode, StepGroup, StepEdge, StepItem, StepVariant, StepDiagramData, StepDiagramStyleVar, StepDiagramOptions, StepDiagramEvents
+} from './widget/StepDiagram';

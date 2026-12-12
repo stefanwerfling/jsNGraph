@@ -39,6 +39,8 @@ export interface LineChartOptions {
     xLabels?: string[];
     /** Text of a y tick (e.g. v => '$' + v). */
     yFormat?: (value: number) => string;
+    /** Text of an x tick (default: the decimals the tick step needs, at least one). */
+    xFormat?: (value: number) => string;
 }
 
 export interface LineChartEvents extends Record<string, unknown> {
@@ -63,6 +65,7 @@ export class LineChart extends ChartSurface<LineChartEvents> {
     private readonly grid: boolean;
     private xLabels: string[] | null;
     private readonly yFormat: ((value: number) => string) | undefined;
+    private readonly xFormat: ((value: number) => string) | undefined;
     private plot: ChartRect | null = null;
     /** The x range the last frame was drawn with (hover maps the pointer through it). */
     private xRange: {min: number; max: number} | null = null;
@@ -76,6 +79,7 @@ export class LineChart extends ChartSurface<LineChartEvents> {
         this.grid = options.grid ?? true;
         this.xLabels = options.xLabels?.slice() ?? null;
         this.yFormat = options.yFormat;
+        this.xFormat = options.xFormat;
         this.root.addEventListener('pointermove', this.onMove);
         this.root.addEventListener('pointerleave', this.onLeave);
         this.setSeries(options.series ?? []);
@@ -160,7 +164,7 @@ export class LineChart extends ChartSurface<LineChartEvents> {
         if (this.xLabels !== null) {
             this.drawCategoryAxis(ctx, plot, xRange, this.xLabels);
         } else {
-            this.drawXAxis(plot, xRange, {grid: this.grid});
+            this.drawXAxis(plot, xRange, {grid: this.grid, format: this.xFormat});
         }
         this.drawYAxis(plot, yRange, {grid: this.grid, format: this.yFormat});
 

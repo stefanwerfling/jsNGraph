@@ -228,6 +228,17 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   scrolls sideways. `--hl-*` vars, `:where()` sheet (`HandoffStyles`). `test/Handoff.test.ts`. Example:
   `examples/handoff.html` (invented release / onboarding / incident runs, step panel, busy time per lane, run log;
   `?flow=&t=&auto=1&theme=dark`).
+  `StepDiagram` (same subpath, DOM + one SVG): a step-through architecture diagram on a fixed-size board scaled to the width —
+  `{width, height, nodes (x/y/w/h, kicker, label, sub, group, color, cells + cellLabel, plain), groups (frame around members
+  or fixed rect, dashed, label), edges (from/to, sides + `fromAt`/`toAt`, `via` corners, label, arrow end|both|none), steps
+  (title, text, lit `nodes`/`edges` — a SMIL dot travels lit edges —, `cells` fill per node, kept until a later step changes it,
+  callout `at` node id or point, `hold` ms), variants ({key} placeholders in every text swapped by pills)}`. Pause/Back/Next +
+  "Step n of m", plays while visible (IntersectionObserver), ←/→ keys, events `step`/`variantChange`/`nodeClick`/`playChange`.
+  Pure `StepDiagramGeometry` (anchor, facing `sides`, orthogonal `route` straight/L/Z/via, `simplify`, `frame`, `along`, `fill`);
+  `--sd-*` vars, `:where()` sheet (`StepDiagramStyles`); `test/StepDiagram.test.ts`. Example: `examples/harnessrl.html` (an
+  invented research article on RL across agent harnesses: hero canvas harnesses → capture proxy → tokens, two StepDiagrams,
+  dialect matrix, release timeline, rollout graph, BarChart/LineChart figures with smoothing and toggles, diverging heatmap,
+  SFT-vs-RL scatter; `?theme=dark&step=&harness=`). `LineChart` got `xFormat`.
   Example: `examples/achievements.html` (invented game "Ashfall Ascent": achievement list in plain DOM with SVG stencil
   badges — one shared worn-print `feTurbulence` filter for all —, hidden/bugged entries, filters/sort; RingGauge,
   StatList, DonutChart, ProgressBars, LineChart, TileCalendar fed from the same list; "Play a session" simulates progress;

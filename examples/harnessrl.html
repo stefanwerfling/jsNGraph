@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — training across harnesses</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    body.paper { --bg: #ffffff; --bg-soft: #f7f8fa; --border: #e2e6eb; --text: #1d2430; --text-dim: #6b7480; --accent: #d9774b; }
+    body.paper #nav { background: rgba(255,255,255,0.92); }
+    body.paper #nav .brand { color: #111; }
+    body { --c-base: #9aa3ae; --c-single: #4aa3b8; --c-multi: #e2739c; --c-ssft: #9fd3df; --c-msft: #f2b8cc;
+        --h-quill: #8b7cf6; --h-tern: #e2739c; --h-bramble: #4aa3b8; --h-mini: #e0a43a; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .page { display: grid; grid-template-columns: 220px minmax(0, 760px); gap: 48px; max-width: 1080px; margin: 0 auto; padding: 0 20px 80px; }
+    .hero { max-width: 1080px; margin: 0 auto; padding: 40px 20px 10px; text-align: center; }
+    .hero h1 { font-size: 46px; line-height: 1.08; margin: 0 0 22px; color: var(--text); letter-spacing: -.01em; }
+    .hero .stats { font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); text-align: left; margin: 0 0 4px; }
+    .hero .stats b { font: 700 16px system-ui, sans-serif; color: var(--text); letter-spacing: 0; margin-right: 4px; }
+    #hero { width: 100%; height: 330px; display: block; }
+    .hero .lede { font-style: italic; color: var(--text-dim); max-width: 700px; margin: 14px auto 0; line-height: 1.55; font-size: 15.5px; }
+    .meta { max-width: 1080px; margin: 24px auto 30px; padding: 12px 20px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+        display: flex; flex-wrap: wrap; gap: 14px 60px; font-size: 13px; color: var(--text); }
+    .meta h5 { margin: 0 0 4px; font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); font-weight: 400; }
+    nav.toc { position: sticky; top: 64px; align-self: start; font-size: 13px; padding-top: 6px; border-left: 1px solid var(--border); padding-left: 14px; }
+    nav.toc b { display: block; margin-bottom: 10px; color: var(--text); }
+    nav.toc a { display: block; color: var(--text-dim); padding: 4px 0; font-weight: 600; }
+    nav.toc a.on { color: var(--text); }
+    nav.toc .mode { margin-top: 18px; font: 12px system-ui, sans-serif; background: var(--bg-soft); color: var(--text-dim); border: 1px solid var(--border);
+        border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+    article { color: var(--text); font-size: 16px; line-height: 1.65; min-width: 0; }
+    article h2 { font-size: 26px; margin: 46px 0 10px; scroll-margin-top: 60px; }
+    article h3 { font-size: 17px; margin: 30px 0 8px; }
+    article p { margin: 0 0 14px; }
+    article a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+    figure.fig { margin: 22px 0 30px; }
+    figure.fig .ft { font-weight: 650; font-size: 15px; margin-bottom: 10px; }
+    figcaption { font-size: 12.5px; color: var(--text-dim); margin-top: 10px; line-height: 1.5; }
+    figcaption b { color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11.5px; color: var(--text-dim); margin-top: 8px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+    .legend i.o { background: none !important; border: 1.5px solid; border-radius: 50%; }
+    .legend i.l { height: 3px; border-radius: 2px; }
+    .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 12.5px; color: var(--text-dim); }
+    .ctl .sp { flex: 1; }
+    .pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .pills button { font: 12.5px system-ui, sans-serif; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-radius: 999px;
+        padding: 4px 12px; cursor: pointer; }
+    .pills button.on { color: var(--text); border-color: var(--text); font-weight: 600; }
+    .ctl input[type=range] { accent-color: var(--c-single); width: 140px; }
+    .chart { height: 220px; position: relative; }
+    .chart.tall { height: 300px; }
+    .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .trio h6 { margin: 0 0 2px; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); font-weight: 400; }
+    .readout { font: 11.5px var(--mono); color: var(--text-dim); min-height: 16px; margin-top: 6px; }
+    .readout b { color: var(--text); font-weight: 600; }
+    /* harness matrix */
+    table.mx { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.mx th { font: 10px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); font-weight: 400; padding: 4px 6px;
+        text-align: center; vertical-align: bottom; }
+    table.mx th:first-child { text-align: left; }
+    table.mx th b { display: block; font: 600 11.5px system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+    table.mx td { padding: 5px 6px; text-align: center; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+    table.mx td:first-child { text-align: left; font-weight: 600; }
+    table.mx tr:hover td { background: var(--bg-soft); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+    .dot.o { border: 1.5px solid; background: none !important; width: 8px; height: 8px; }
+    .tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; color: var(--text-dim); }
+    .tag.yes { color: var(--text); border-color: var(--text-dim); }
+    .tip { position: fixed; z-index: 60; pointer-events: none; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px;
+        padding: 7px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px rgba(20,30,50,.14); max-width: 280px; display: none; }
+    .tip b { font-weight: 650; }
+    .tip small { color: var(--text-dim); }
+    /* heat */
+    .heat { display: grid; gap: 2px; font: 11px var(--mono); }
+    .heat .h { color: var(--text-dim); text-align: center; padding: 2px 0; font-size: 10px; }
+    .heat .h.run { font: 600 11.5px system-ui, sans-serif; color: var(--text); border-bottom: 1px solid var(--border); margin-bottom: 2px; }
+    .heat .r { color: var(--text-dim); text-align: right; padding-right: 8px; align-self: center; }
+    .heat .c { height: 24px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10.5px; color: #1d2430; cursor: default; }
+    .heat .c:hover { outline: 1.5px solid var(--text); }
+    .scale { display: flex; align-items: center; gap: 8px; font: 10.5px var(--mono); color: var(--text-dim); margin-top: 8px; }
+    .scale span.bar { width: 180px; height: 8px; border-radius: 4px; }
+    svg.fig { display: block; width: 100%; height: auto; overflow: visible; font-family: system-ui, sans-serif; }
+    svg.fig .ax { stroke: var(--border); }
+    svg.fig text { fill: var(--text-dim); font-size: 11px; }
+    svg.fig text.ink { fill: var(--text); font-weight: 600; }
+    svg.fig text.mono { font-family: var(--mono); font-size: 10px; }
+    .tlrow { cursor: default; }
+    .stats4 { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 12px; }
+    .stats4 div { font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+    .stats4 b { display: block; font: 700 18px system-ui, sans-serif; color: var(--text); letter-spacing: 0; }
+    .note { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin: 0 0 16px; }
+    #matrix { overflow-x: auto; }
+    @media (max-width: 600px) {
+        table.mx { font-size: 12px; }
+        table.mx th, table.mx td { padding: 4px 3px; }
+        table.mx th { font-size: 8.5px; }
+    }
+    @media (max-width: 900px) {
+        .page { grid-template-columns: minmax(0, 1fr); gap: 0; }
+        nav.toc { display: none; }
+        .hero h1 { font-size: 32px; }
+        #hero { height: 240px; }
+        .trio { grid-template-columns: minmax(0, 1fr); }
+    }
+</style>
+</head>
+<body class="paper">
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="harnessrl.html" class="active">Training across harnesses</a>
+</nav>
+
+<header class="hero">
+    <h1>One small model,<br>many agent harnesses</h1>
+    <div class="stats" id="heroStats"><b>9</b>harnesses · <b id="hsCalls">0</b>calls intercepted · <b id="hsTokens">0</b>tokens captured</div>
+    <canvas id="hero"></canvas>
+    <p class="lede">The same model scores differently in every agent harness. Train it with RL inside the harnesses people actually run,
+        unchanged, and it gets better in all of them — including the ones it never trained in.</p>
+</header>
+<div class="meta">
+    <div><h5>Authors</h5>An invented lab, invented people</div>
+    <div><h5>Published</h5>December 2026 (fiction)</div>
+    <div><h5>Note</h5>Every name, model and number on this page is made up.</div>
+</div>
+
+<div class="page">
+<nav class="toc" id="toc">
+    <b>Contents</b>
+    <a href="#basics">The basics</a>
+    <a href="#why">Why several harnesses</a>
+    <a href="#framework">How the framework works</a>
+    <a href="#training">Training a small model</a>
+    <a href="#sft">SFT against RL</a>
+    <button class="mode" id="mode">Dark</button>
+</nav>
+<article>
+    <p class="note">A demo article for jsNGraph's <code>StepDiagram</code> widget and the chart set. The harnesses (Quill, Tern, Bramble,
+        MiniLoop …), the framework "Tackle", the models Finch-2.6B and Kestrel-27B and every result are fiction.</p>
+
+    <h2 id="basics">The basics</h2>
+    <p>An <b>agent harness</b> is the program around a model: it runs the loop, decides what the model sees each turn, offers tools,
+        executes them in a sandbox, and stops when the task looks done. From the outside the model sees none of that — only a stream of
+        requests to one endpoint.</p>
+    <figure class="fig">
+        <div class="ft">Inside a harness</div>
+        <div id="anatomy"></div>
+        <figcaption><b>Figure 1</b> · The loop, the context, the tools, the sandbox — and the single wire to the model. Step through it, or let it play.</figcaption>
+    </figure>
+
+    <h2 id="why">Why several harnesses</h2>
+    <p>Every harness speaks one or more model dialects and has its own idea of a tool call. A model trained in one learns that
+        harness's habits: its argument names, its way of compacting context, its stop rule.</p>
+    <figure class="fig">
+        <div class="ft">The harness landscape</div>
+        <div id="matrix"></div>
+        <div class="legend"><span><i class="dot" style="background:var(--text)"></i>speaks it by default</span><span><i class="dot o" style="border-color:var(--text-dim)"></i>also supports it</span></div>
+        <figcaption><b>Figure 2</b> · The model dialects each harness speaks. Hover a harness for its maker and what sets it apart.</figcaption>
+    </figure>
+    <p>Model reports moved from naming no harness at all to training across several on purpose.</p>
+    <figure class="fig">
+        <div class="ft">From naming no harness to training across several</div>
+        <div class="ctl"><div class="pills"><button id="tlPlay">Replay</button></div></div>
+        <svg class="fig" id="timeline" viewBox="0 0 760 220"></svg>
+        <div class="readout" id="tlRead">Hover a dot for details.</div>
+        <figcaption><b>Figure 3</b> · Invented model releases over time, by the most each report says about harnesses.</figcaption>
+    </figure>
+
+    <h2 id="framework">How the framework works</h2>
+    <p>Tackle sits between the harnesses and the trainer. A <b>capture proxy</b> stands in for the model endpoint: every call passes
+        through it, gets normalised to one shape, goes to the inference engine, and comes back in the harness's own dialect — while the
+        proxy keeps the exact token ids and log-probabilities the trainer needs. Switching the harness changes only the dialect and
+        the tool names.</p>
+    <figure class="fig">
+        <div class="ft">One rollout through Tackle</div>
+        <div id="rollout"></div>
+        <figcaption><b>Figure 4</b> · One three-turn rollout, from the trainer's request to the weight update. ← / → step when the figure has focus.</figcaption>
+    </figure>
+    <p>A trace is not a line but a tree: compaction starts a new root that shares a prefix, a sub-agent opens its own root, a
+        resampled turn leaves a dead branch. Every root-to-leaf path becomes one training sequence.</p>
+    <figure class="fig">
+        <div class="ft">The rollout graph</div>
+        <div class="ctl"><div class="pills" id="rgTabs"></div></div>
+        <svg class="fig" id="rgraph" viewBox="0 0 760 250"></svg>
+        <div class="stats4" id="rgStats"></div>
+        <div class="legend"><span><i style="background:#b9b2f2"></i>system</span><span><i class="o" style="border-color:var(--c-single)"></i>user</span>
+            <span><i style="background:var(--c-single);border-radius:50%"></i>assistant, the sampled part</span><span><i style="background:var(--c-multi);transform:rotate(45deg);width:9px;height:9px"></i>tool result</span></div>
+        <figcaption><b>Figure 5</b> · A trace as a graph of model calls, and its trainable branches.</figcaption>
+    </figure>
+
+    <h2 id="training">Training a small model</h2>
+    <p>Finch-2.6B starts unevenly: the minimal MiniLoop harness gets the most out of it, the heavier harnesses much less.</p>
+    <figure class="fig">
+        <div class="ft">Finch-2.6B on the test set before training</div>
+        <div class="chart" id="base"></div>
+        <figcaption><b>Figure 6</b> · Pass@1 on 250 test tasks under each harness, before any training.</figcaption>
+    </figure>
+    <p>Two runs, same budget: <b style="color:var(--c-single)">single-harness</b> RL inside Bramble only, and
+        <b style="color:var(--c-multi)">multi-harness</b> RL with rollouts spread over all four. The reward is 1 for a correct answer,
+        plus up to 0.1 for using fewer tool calls — only when correct.</p>
+    <figure class="fig">
+        <div class="ft">Training curves</div>
+        <div class="ctl">Smoothing <input type="range" id="smooth" min="0" max="0.98" step="0.01" value="0.9"> <span id="smoothV">0.90</span></div>
+        <div class="trio">
+            <div><h6>Reward</h6><div class="chart" id="cReward"></div></div>
+            <div><h6>Correct answers</h6><div class="chart" id="cCorrect"></div></div>
+            <div><h6>Tool calls per rollout</h6><div class="chart" id="cCalls"></div></div>
+        </div>
+        <div class="readout" id="trRead"></div>
+        <div class="legend"><span><i class="l" style="background:var(--c-single)"></i>single-harness RL</span><span><i class="l" style="background:var(--c-multi)"></i>multi-harness RL</span><span>faint = every optimizer step</span></div>
+        <figcaption><b>Figure 7</b> · Reward, correct answers and tool calls at every optimizer step. Drag the slider to change the smoothing.</figcaption>
+    </figure>
+    <figure class="fig">
+        <div class="ft">Pass@1 during training</div>
+        <div class="ctl"><div class="pills" id="pTabs"></div></div>
+        <div class="chart tall" id="cPass"></div>
+        <div class="readout" id="pRead"></div>
+        <figcaption><b>Figure 8</b> · Pass@1 at every evaluated checkpoint (every 100 steps, 250 tasks × 4 harnesses), overall and per harness.
+            The single-harness run climbs fastest in its own harness and barely moves elsewhere.</figcaption>
+    </figure>
+    <figure class="fig">
+        <div class="ft">Change against the base model</div>
+        <div class="ctl"><div class="pills" id="hTabs"></div></div>
+        <div class="heat" id="heat"></div>
+        <div class="scale"><span>−50%</span><span class="bar" id="heatBar"></span><span>+50%</span><span style="margin-left:10px">blue = fewer</span></div>
+        <figcaption><b>Figure 9</b> · Change in tool calls, output tokens or input tokens against the base model, on the test tasks both solved.
+            Hover a cell for its task count.</figcaption>
+    </figure>
+
+    <h2 id="sft">SFT against RL</h2>
+    <p>Supervised fine-tuning on the successful rollouts of a large teacher, Kestrel-27B, is the cheap alternative. It helps in the
+        harness it saw, and less — or not at all — in the others.</p>
+    <figure class="fig">
+        <div class="ft">SFT and RL on Finch-2.6B</div>
+        <svg class="fig" id="scatter" viewBox="0 0 760 330"></svg>
+        <div class="legend"><span><i style="background:var(--c-base)"></i>base model</span><span><i style="background:var(--c-ssft)"></i>single-harness SFT</span>
+            <span><i style="background:var(--c-msft)"></i>multi-harness SFT</span><span><i style="background:var(--c-single)"></i>single-harness RL</span>
+            <span><i style="background:var(--c-multi)"></i>multi-harness RL</span></div>
+        <figcaption><b>Figure 10</b> · Overall pass@1 against how many fewer tool calls each model makes than the base model. Hollow points: SFT
+            after epoch 1, the dashed arrow leads to epoch 2.</figcaption>
+    </figure>
+    <figure class="fig">
+        <div class="ft">By harness, at the end</div>
+        <div class="ctl"><div class="pills" id="eTabs"></div><span class="sp"></span><div class="pills" id="mTabs"></div></div>
+        <div class="chart tall" id="cEnd"></div>
+        <figcaption><b>Figure 11</b> · Pass@1 or fewer tool calls under each harness. Switch the SFT bars between epoch 1 and epoch 2.</figcaption>
+    </figure>
+    <p>The multi-harness RL run ends ahead everywhere and makes the fewest calls. Training in one harness mostly helps that harness — by
+        imitation or by RL.</p>
+</article>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {StepDiagram, LineChart, BarChart, Random, ColorScale, ChartTheme} = window.JSNGraph;
+    const q = new URLSearchParams(location.search);
+    let dark = q.get('theme') === 'dark';
+    const css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
+    const tip = document.getElementById('tip');
+    const showTip = (e, html) => {
+        tip.innerHTML = html;
+        tip.style.display = 'block';
+        const r = tip.getBoundingClientRect();
+        tip.style.left = `${Math.min(innerWidth - r.width - 8, e.clientX + 14)}px`;
+        tip.style.top = `${Math.min(innerHeight - r.height - 8, e.clientY + 14)}px`;
+    };
+    const hideTip = () => { tip.style.display = 'none'; };
+    const el = (tag, cls, parent, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        if (parent) parent.appendChild(n);
+        return n;
+    };
+    const svgEl = (tag, attrs, parent) => {
+        const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        if (parent) parent.appendChild(n);
+        return n;
+    };
+    const pills = (box, items, on, onPick) => {
+        box.replaceChildren();
+        for (const [id, label] of items) {
+            const b = el('button', id === on ? 'on' : '', box, label);
+            b.addEventListener('click', () => {
+                box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+                onPick(id);
+            });
+        }
+    };
+
+    // ---------------------------------------------------------------- invented data
+    const H = [
+        {id: 'bramble', name: 'Bramble', color: '--h-bramble'},
+        {id: 'quill', name: 'Quill', color: '--h-quill'},
+        {id: 'tern', name: 'Tern', color: '--h-tern'},
+        {id: 'mini', name: 'MiniLoop', color: '--h-mini'}
+    ];
+    const BASE = {bramble: 34.1, quill: 32.8, tern: 39.6, mini: 61.4};
+    const END = {
+        single: {bramble: 57.5, quill: 41.6, tern: 43.0, mini: 62.6},
+        multi: {bramble: 50.2, quill: 49.4, tern: 53.8, mini: 63.2}
+    };
+    const STEPS = [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
+    const rnd = new Random(7);
+    const pass = {};
+    for (const run of ['single', 'multi']) {
+        pass[run] = {};
+        for (const h of H) {
+            const k = run === 'single' && h.id === 'bramble' ? 3.2 : 2.2;
+            pass[run][h.id] = STEPS.map((s, i) => i === 0 ? BASE[h.id]
+                : BASE[h.id] + (END[run][h.id] - BASE[h.id]) * (1 - Math.exp(-k * s / 1000)) / (1 - Math.exp(-k)) + (i < 10 ? rnd.normal() * 1.1 : 0));
+        }
+        pass[run].overall = STEPS.map((_, i) => H.reduce((a, h) => a + pass[run][h.id][i], 0) / H.length);
+    }
+    // per optimizer step: correct share of a 32-rollout batch, tool calls
+    const N = 1000;
+    const train = {};
+    for (const run of ['single', 'multi']) {
+        const correct = [], calls = [], reward = [];
+        for (let s = 0; s < N; s++) {
+            const t = s / N;
+            const p = 0.40 + (run === 'multi' ? 0.19 : 0.17) * (1 - Math.exp(-3 * t));
+            let hits = 0;
+            for (let j = 0; j < 32; j++) if (rnd.next() < p) hits++;
+            const c = run === 'multi' ? 13.2 - 4.4 * (1 - Math.exp(-2.6 * t)) : 13.2 + 4.6 * Math.sin(Math.PI * Math.min(1, t * 1.6)) - 2.4 * t;
+            const calls1 = Math.max(2, c + rnd.normal() * 1.9);
+            correct.push(hits / 32);
+            calls.push(calls1);
+            reward.push(hits / 32 * (1 + 0.1 * Math.max(0, Math.min(1, (16 - calls1) / 12))));
+        }
+        train[run] = {correct, calls, reward};
+    }
+
+    // ---------------------------------------------------------------- hero: harnesses → proxy → tokens
+    const hero = (() => {
+        const cv = document.getElementById('hero');
+        const ctx = cv.getContext('2d');
+        const names = ['bramble', 'quill', 'tern', 'miniloop', 'heron', 'wisp', 'kiln', 'patchwork', 'lattice'];
+        const cols = ['#e2739c', '#f29ac0', '#7fb2e8', '#4aa3b8', '#8b7cf6', '#b49cf0', '#6cc6dc', '#e0a43a', '#c58ae0'];
+        const r = new Random(3);
+        const spark = names.map(() => Array.from({length: 26}, () => 0.2 + r.next() * 0.8));
+        const dots = [];
+        const cloud = [];
+        let calls = 0, tokens = 0, last = 0, w = 0, h = 0, active = 0, pulse = 0;
+        const size = () => {
+            const dpr = Math.min(2, devicePixelRatio || 1);
+            w = cv.clientWidth; h = cv.clientHeight;
+            cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        size();
+        addEventListener('resize', size);
+        const layout = () => {
+            const gw = Math.min(560, w * 0.55), cw = (gw - 30) / 3, ch = Math.min(96, (h - 40) / 3);
+            const tiles = names.map((n, i) => ({x: (i % 3) * (cw + 10), y: 10 + Math.floor(i / 3) * (ch + 10), w: cw, h: ch}));
+            return {tiles, px: gw + Math.min(140, w * 0.12), py: 10 + (ch * 3 + 20) / 2, cloudX: gw + Math.min(160, w * 0.14) + 20, cloudW: w - gw - Math.min(160, w * 0.14) - 30};
+        };
+        const frame = (now) => {
+            requestAnimationFrame(frame);
+            const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0));
+            last = now;
+            if (document.hidden || h === 0) return;
+            const L = layout();
+            const ink = dark ? '#e7ebf1' : '#1d2430', hair = dark ? '#2b323d' : '#e2e6eb', soft = dark ? '#1b2029' : '#f7f8fa', mut = dark ? '#939cab' : '#6b7480';
+            ctx.clearRect(0, 0, w, h);
+            pulse += dt;
+            if (pulse > 0.45) {
+                pulse = 0;
+                active = Math.floor(r.next() * names.length);
+                const t = L.tiles[active];
+                dots.push({i: active, t: 0, x0: t.x + t.w, y0: t.y + t.h / 2});
+                calls++;
+            }
+            // curves
+            ctx.lineWidth = 1;
+            L.tiles.forEach((t, i) => {
+                ctx.strokeStyle = i === active ? cols[i] : hair;
+                ctx.beginPath();
+                ctx.moveTo(t.x + t.w, t.y + t.h / 2);
+                ctx.bezierCurveTo(t.x + t.w + 70, t.y + t.h / 2, L.px - 70, L.py, L.px, L.py);
+                ctx.stroke();
+            });
+            // tiles
+            L.tiles.forEach((t, i) => {
+                ctx.fillStyle = soft;
+                ctx.strokeStyle = i === active ? cols[i] : hair;
+                ctx.lineWidth = i === active ? 1.6 : 1;
+                ctx.beginPath(); ctx.roundRect(t.x + 0.5, t.y + 0.5, t.w - 1, t.h - 1, 8); ctx.fill(); ctx.stroke();
+                const s = Math.min(26, t.h * 0.3);
+                ctx.fillStyle = cols[i] + (i === active ? 'ff' : '88');
+                ctx.beginPath(); ctx.roundRect(t.x + t.w / 2 - s / 2, t.y + t.h * 0.16, s, s, 6); ctx.fill();
+                ctx.fillStyle = i === active ? cols[i] : mut;
+                ctx.font = '10.5px ui-monospace, Menlo, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(names[i], t.x + t.w / 2, t.y + t.h * 0.16 + s + 14);
+                const sp = spark[i], bw = (t.w - 20) / sp.length;
+                ctx.fillStyle = cols[i] + '99';
+                sp.forEach((v, j) => ctx.fillRect(t.x + 10 + j * bw, t.y + t.h - 6 - v * 10, Math.max(1, bw - 1.2), v * 10));
+            });
+            // proxy line
+            ctx.strokeStyle = mut; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(L.px + 12, 14); ctx.lineTo(L.px + 12, h - 14); ctx.stroke();
+            ctx.save(); ctx.translate(L.px + 4, L.py); ctx.rotate(-Math.PI / 2); ctx.fillStyle = mut; ctx.textAlign = 'center';
+            ctx.font = '9.5px ui-monospace, Menlo, monospace'; ctx.fillText('CAPTURE PROXY', 0, 0); ctx.restore();
+            // travelling calls
+            for (let k = dots.length - 1; k >= 0; k--) {
+                const d = dots[k];
+                d.t += dt * 1.3;
+                const t = Math.min(1, d.t), u = 1 - t;
+                const x = u * u * u * d.x0 + 3 * u * u * t * (d.x0 + 70) + 3 * u * t * t * (L.px - 70) + t * t * t * L.px;
+                const y = u * u * u * d.y0 + 3 * u * u * t * d.y0 + 3 * u * t * t * L.py + t * t * t * L.py;
+                ctx.fillStyle = cols[d.i];
+                ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+                if (d.t >= 1) {
+                    dots.splice(k, 1);
+                    const n = 12 + Math.floor(r.next() * 18);
+                    tokens += n * 41;
+                    for (let m = 0; m < n; m++) {
+                        cloud.push({c: d.i, x: L.px + 12, y: L.py, tx: L.cloudX + Math.pow(r.next(), 0.8) * L.cloudW * 0.95,
+                            ty: L.py + r.normal() * (h * 0.17), k: 0, w: 4 + Math.floor(r.next() * 3) * 3});
+                    }
+                    if (cloud.length > 900) cloud.splice(0, cloud.length - 900);
+                }
+            }
+            for (const p of cloud) {
+                p.k = Math.min(1, p.k + dt * 1.6);
+                const e = 1 - Math.pow(1 - p.k, 3);
+                ctx.fillStyle = cols[p.c] + 'b0';
+                ctx.fillRect(p.x + (p.tx - p.x) * e, p.y + (p.ty - p.y) * e, p.w, 3);
+            }
+            ctx.fillStyle = mut; ctx.textAlign = 'left'; ctx.font = '9.5px ui-monospace, Menlo, monospace';
+            ctx.fillText('AGENT HARNESSES', 2, h - 2);
+            ctx.fillText('TRAINABLE TOKENS', L.cloudX, h - 2);
+            document.getElementById('hsCalls').textContent = calls.toLocaleString('en');
+            document.getElementById('hsTokens').textContent = tokens.toLocaleString('en');
+            ctx.fillStyle = ink;
+        };
+        requestAnimationFrame(frame);
+        return {size};
+    })();
+
+    // ---------------------------------------------------------------- figure 1: inside a harness
+    const anatomy = new StepDiagram(document.getElementById('anatomy'), {interval: 3400, data: {
+        width: 760, height: 300,
+        groups: [{id: 'h', label: 'agent harness', padding: 14}],
+        nodes: [
+            {id: 'loop', group: 'h', x: 30, y: 44, w: 420, h: 46, label: 'the loop', sub: 'decides what happens next, and when to stop'},
+            {id: 'ctx', group: 'h', x: 30, y: 100, w: 420, h: 46, label: 'the context', sub: 'what the model is shown this turn, what gets compacted away'},
+            {id: 'tools', group: 'h', x: 30, y: 156, w: 420, h: 46, label: 'the tool surface', sub: 'which tools exist, and the schemas they are called with'},
+            {id: 'box', group: 'h', x: 30, y: 212, w: 420, h: 46, label: 'the sandbox', sub: 'where the tool calls actually run'},
+            {id: 'model', x: 590, y: 44, w: 140, h: 46, label: 'model', sub: 'one endpoint', color: '#4aa3b8'}
+        ],
+        edges: [
+            {id: 'wire', from: 'loop', to: 'model', label: 'one wire', arrow: 'both'},
+            {id: 'call', from: 'loop', to: 'tools', fromSide: 'left', toSide: 'left', via: [{x: 18, y: 179}], arrow: 'end'},
+            {id: 'run', from: 'tools', to: 'box', fromAt: 0.85, toAt: 0.85}
+        ],
+        steps: [
+            {title: 'the loop', text: 'The loop asks the model for the next action, runs it, and asks again — until the model submits or a turn limit hits.',
+                nodes: ['loop'], at: {x: 470, y: 140}},
+            {title: 'the context', text: 'Each turn the harness builds what the model sees: system prompt, task, earlier turns — compacted when it grows too long.',
+                nodes: ['ctx'], at: {x: 470, y: 140}},
+            {title: 'one model call', text: 'All of it goes out as one request to one endpoint. This wire is the only thing a trainer outside the harness can see.',
+                nodes: ['loop', 'model'], edges: ['wire'], at: {x: 470, y: 140}},
+            {title: 'a tool call', text: 'The model answers with a tool call. The harness checks it against its own schema — a wrong argument name is an error here.',
+                nodes: ['loop', 'tools'], edges: ['call'], at: {x: 470, y: 140}},
+            {title: 'the sandbox', text: 'The tool runs in the sandbox; its output goes back into the context for the next turn.',
+                nodes: ['tools', 'box'], edges: ['run'], at: {x: 470, y: 160}}
+        ]
+    }});
+
+    // ---------------------------------------------------------------- figure 2: harness matrix
+    (() => {
+        const dial = [['chat', 'chat', 'completions'], ['events', 'events', 'stream'], ['blocks', 'blocks', 'messages'], ['text', 'plain', 'text']];
+        const rows = [
+            ['Bramble', {chat: 2, events: 2, blocks: 2}, 'yes', 'Northdesk', 'Open source; plugs into any provider, compacts by summary.'],
+            ['Quill', {blocks: 2}, 'yes', 'Quillworks', 'Speaks blocks only; sub-agents with their own system prompt.'],
+            ['Tern', {events: 2}, 'yes', 'Tern Labs', 'Streams events; patch tool with its own diff format.'],
+            ['MiniLoop', {chat: 2, text: 1}, 'one tool', 'a university group', 'One bash tool, no compaction — deliberately minimal.'],
+            ['Heron', {chat: 2, blocks: 2}, 'yes', 'Heron AI', 'Planner and worker roles in one loop.'],
+            ['Wisp', {chat: 2}, 'no', 'hobby project', 'Asks for edits as prose blocks instead of tool calls.'],
+            ['Kiln', {chat: 2, events: 1}, 'yes', 'Kiln Systems', 'Runs tools in parallel; strict JSON schemas.'],
+            ['Patchwork', {chat: 2}, 'yes', 'Patchwork', 'Repository map in every prompt.'],
+            ['Lattice', {chat: 1, events: 1, blocks: 1}, 'yes', 'Lattice', 'Three dialects, switchable per run.']
+        ];
+        const t = el('table', 'mx', document.getElementById('matrix'));
+        const hr = el('tr', '', el('thead', '', t));
+        el('th', '', hr, 'Harness');
+        const colors = {chat: '#4aa3b8', events: '#7fb2e8', blocks: '#e2739c', text: '#9aa3ae'};
+        for (const [id, a, b] of dial) {
+            const th = el('th', '', hr);
+            const bb = el('b', '', th, a);
+            bb.style.color = colors[id];
+            th.append(b);
+        }
+        el('th', '', hr, 'Tool calls');
+        const tb = el('tbody', '', t);
+        for (const [name, sp, tools, maker, note] of rows) {
+            const tr = el('tr', '', tb);
+            el('td', '', tr, name);
+            for (const [id] of dial) {
+                const td = el('td', '', tr);
+                if (sp[id]) {
+                    const d = el('span', sp[id] === 2 ? 'dot' : 'dot o', td);
+                    d.style.background = colors[id];
+                    d.style.borderColor = colors[id];
+                }
+            }
+            el('span', `tag ${tools === 'yes' ? 'yes' : ''}`, el('td', '', tr), tools);
+            tr.addEventListener('pointermove', (e) => showTip(e, `<b>${name}</b> <small>by ${maker}</small><br>${note}`));
+            tr.addEventListener('pointerleave', hideTip);
+        }
+    })();
+
+    // ---------------------------------------------------------------- figure 3: timeline
+    const timeline = (() => {
+        const svg = document.getElementById('timeline');
+        const rows = ['names none', 'names one per row', 'measures across', 'trains across'];
+        const rel = [
+            ['Pike-7B', '2025-04-10', 0, 'No harness named; scores from an internal scaffold.'],
+            ['Orca-32B', '2025-05-22', 0, 'Benchmark table only.'],
+            ['Sable-70B', '2025-07-03', 1, 'Names the harness inside each row label.'],
+            ['Merle-14B', '2025-07-28', 0, 'No harness named.'],
+            ['Gannet-9B', '2025-09-15', 1, 'One harness per benchmark row.'],
+            ['Pike-2', '2025-11-02', 1, 'Two harnesses, never compared.'],
+            ['Orca-2', '2026-01-12', 2, 'Same tasks under three harnesses; reports the spread.'],
+            ['Tansy-4B', '2026-02-20', 1, 'Names one harness per row.'],
+            ['Sable-2', '2026-03-30', 2, 'Reports the best and the worst harness.'],
+            ['Merle-2', '2026-05-08', 3, 'RL rollouts in two harnesses.'],
+            ['Gannet-2', '2026-06-19', 3, 'Trains across five harnesses on purpose.'],
+            ['Kestrel-27B', '2026-08-04', 3, 'Trains across four harnesses; our SFT teacher.'],
+            ['Finch-2.6B', '2026-09-24', 1, 'Base model of this article; one harness named.']
+        ].map(([name, d, rank, note]) => ({name, t: Date.parse(d), rank, note}));
+        const x0 = 130, x1 = 740, t0 = Date.parse('2025-03-15'), t1 = Date.parse('2026-10-15');
+        const X = (t) => x0 + (t - t0) / (t1 - t0) * (x1 - x0), Y = (r) => 170 - r * 40;
+        rows.forEach((r, i) => {
+            svgEl('line', {x1: x0, x2: x1, y1: Y(i), y2: Y(i), class: 'ax', 'stroke-dasharray': '2 4'}, svg);
+            svgEl('text', {x: x0 - 10, y: Y(i) + 4, 'text-anchor': 'end'}, svg).textContent = r;
+        });
+        for (let m = 0; m < 20; m += 3) {
+            const d = new Date(2025, 3 + m, 1);
+            const x = X(d.getTime());
+            svgEl('text', {x, y: 205, 'text-anchor': 'middle'}, svg).textContent = d.toLocaleString('en', {month: 'short'}) + (d.getMonth() === 0 || m === 0 ? ` ${d.getFullYear()}` : '');
+        }
+        const path = svgEl('path', {fill: 'none', stroke: 'var(--c-multi)', 'stroke-width': 1.4, opacity: 0.6}, svg);
+        const cursor = svgEl('line', {y1: 20, y2: 186, stroke: 'var(--text-dim)', 'stroke-width': 1, opacity: 0.5}, svg);
+        // the running maximum as a step line
+        let best = 0;
+        const pts = [];
+        rel.forEach((r) => { if (r.rank > best) { pts.push([X(r.t), Y(best)]); best = r.rank; } pts.push([X(r.t), Y(best)]); });
+        const dots = rel.map((r) => {
+            const g = svgEl('g', {class: 'tlrow', opacity: 0}, svg);
+            svgEl('circle', {cx: X(r.t), cy: Y(r.rank), r: 5.5, fill: r.name === 'Finch-2.6B' ? 'var(--c-single)' : r.rank === 3 ? 'var(--c-multi)' : '#9aa3ae',
+                stroke: 'var(--bg)', 'stroke-width': 2}, g);
+            g.addEventListener('pointerenter', () => {
+                document.getElementById('tlRead').innerHTML = `<b>${r.name}</b> · ${new Date(r.t).toLocaleString('en', {month: 'short', year: 'numeric'})} · ${rows[r.rank]} — ${r.note}`;
+            });
+            return {g, r};
+        });
+        let start = 0, raf = 0;
+        const play = () => {
+            cancelAnimationFrame(raf);
+            start = 0;
+            const step = (now) => {
+                if (!start) start = now;
+                const tt = t0 + Math.min(1, (now - start) / 4500) * (t1 - t0);
+                cursor.setAttribute('x1', X(tt)); cursor.setAttribute('x2', X(tt));
+                dots.forEach((d) => d.g.setAttribute('opacity', d.r.t <= tt ? 1 : 0));
+                const vis = pts.filter((p) => p[0] <= X(tt));
+                path.setAttribute('d', vis.length ? 'M' + vis.map((p) => p.join(' ')).join(' L') + ` L${Math.min(X(tt), vis[vis.length - 1][0] + 1e6)} ${vis[vis.length - 1][1]}` : '');
+                if (tt < t1) raf = requestAnimationFrame(step);
+                else cursor.setAttribute('opacity', 0);
+            };
+            cursor.setAttribute('opacity', 0.5);
+            raf = requestAnimationFrame(step);
+        };
+        document.getElementById('tlPlay').addEventListener('click', play);
+        new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { play(); o.disconnect(); } }).observe(svg);
+        return {play};
+    })();
+
+    // ---------------------------------------------------------------- figure 4: one rollout through Tackle
+    const mid = {x: 305, y: 118};
+    const rollout = new StepDiagram(document.getElementById('rollout'), {interval: 3800, calloutWidth: 280, data: {
+        width: 880, height: 540, variantLabel: 'Harness',
+        variants: [
+            {id: 'quill', label: 'Quill', vars: {harness: 'Quill', path: '/v1/blocks', dialect: 'blocks', edit: 'edit_file', seam: 'an env var at start-up'}},
+            {id: 'tern', label: 'Tern', vars: {harness: 'Tern', path: '/v1/events', dialect: 'events', edit: 'apply_patch', seam: 'its config file'}},
+            {id: 'bramble', label: 'Bramble', vars: {harness: 'Bramble', path: '/v1/chat', dialect: 'chat', edit: 'write', seam: 'a provider entry'}}
+        ],
+        groups: [
+            {id: 'server', label: 'tackle server', color: '#7fb2e8', padding: 14},
+            {id: 'sandbox', label: 'sandbox · container', dashed: true, padding: 14}
+        ],
+        nodes: [
+            {id: 'trainer', x: 20, y: 20, w: 260, h: 62, kicker: 'trainer', label: 'Trainer, async GRPO', sub: 'computes the policy update', color: '#8b7cf6'},
+            {id: 'engine', x: 600, y: 20, w: 260, h: 62, kicker: 'inference engine', label: 'Finch-2.6B, the policy', sub: 'returns token ids + logprobs', color: '#8b7cf6'},
+            {id: 'api', group: 'server', x: 20, y: 262, w: 260, h: 56, label: 'Task API', sub: 'lists tasks, takes rollouts'},
+            {id: 'runner', group: 'server', x: 310, y: 262, w: 260, h: 56, label: 'Task runner', sub: 'one trial per rollout'},
+            {id: 'proxy', group: 'server', x: 600, y: 262, w: 260, h: 72, label: 'Capture proxy', sub: 'records every model call', cells: 3, cellLabel: 'turns recorded', color: '#4aa3b8'},
+            {id: 'work', group: 'sandbox', x: 20, y: 430, w: 260, h: 54, label: 'Task workspace', sub: 'data files, shell, editor'},
+            {id: 'verify', group: 'sandbox', x: 310, y: 430, w: 260, h: 54, label: 'Verifier', sub: 'tests/check.sh, runs last'},
+            {id: 'harness', group: 'sandbox', x: 600, y: 430, w: 260, h: 54, label: '{harness}', sub: 'POST {path}', color: '#e2739c'}
+        ],
+        edges: [
+            {id: 'sync', from: 'trainer', to: 'engine', label: 'sync weights'},
+            {id: 'req', from: 'trainer', to: 'api', fromSide: 'bottom', toSide: 'top', fromAt: 0.6, toAt: 0.6, label: 'request'},
+            {id: 'res', from: 'api', to: 'trainer', fromSide: 'top', toSide: 'bottom', fromAt: 0.9, toAt: 0.9, label: 'result'},
+            {id: 'start', from: 'api', to: 'runner'},
+            {id: 'session', from: 'runner', to: 'proxy', toAt: 0.39},
+            {id: 'boot', from: 'runner', to: 'verify', fromSide: 'bottom', toSide: 'top', fromAt: 0.66, toAt: 0.66, label: 'boot', labelAt: 0.4},
+            {id: 'reward', from: 'verify', to: 'runner', fromSide: 'top', toSide: 'bottom', fromAt: 0.33, toAt: 0.33, label: 'reward', labelAt: 0.6},
+            {id: 'call', from: 'harness', to: 'proxy', fromSide: 'top', toSide: 'bottom', fromAt: 0.33, toAt: 0.33, label: '{dialect}', labelAt: 0.55},
+            {id: 'reply', from: 'proxy', to: 'harness', fromSide: 'bottom', toSide: 'top', fromAt: 0.66, toAt: 0.66, label: 'reply', labelAt: 0.45},
+            {id: 'up', from: 'proxy', to: 'engine', fromSide: 'top', toSide: 'bottom', fromAt: 0.33, toAt: 0.33, label: 'chat + ids'},
+            {id: 'down', from: 'engine', to: 'proxy', fromSide: 'bottom', toSide: 'top', fromAt: 0.66, toAt: 0.66, label: 'tokens'},
+            {id: 'tool', from: 'harness', to: 'work', fromSide: 'bottom', toSide: 'bottom', via: [{x: 150, y: 512}], label: '{edit}, shell', labelAt: 0.5}
+        ],
+        steps: [
+            {title: 'rollout request', text: 'The trainer asks for one rollout: a task, a harness ({harness}) and a sandbox.', nodes: ['trainer', 'api'], edges: ['req'], at: mid},
+            {title: 'a trial starts', text: 'The task API hands the request to the runner, which owns this one trial from start to reward.', nodes: ['api', 'runner'], edges: ['start'], at: mid},
+            {title: 'session', text: 'The runner registers a session with the capture proxy, so every call can be tied to this rollout.', nodes: ['runner', 'proxy'], edges: ['session'], at: mid},
+            {title: 'sandbox boots', text: 'A container comes up with the task files, the verifier, and {harness} — unmodified. It finds the proxy through {seam}.',
+                nodes: ['runner', 'work', 'verify', 'harness'], edges: ['boot'], at: mid},
+            {title: 'turn 1 · model call', text: '{harness} sends its first request in the {dialect} dialect to POST {path}. It thinks it talks to a model.',
+                nodes: ['harness', 'proxy'], edges: ['call'], at: mid},
+            {title: 'normalise', text: 'The proxy turns the {dialect} request into one chat shape and asks for token ids and logprobs back.',
+                nodes: ['proxy', 'engine'], edges: ['up'], at: mid},
+            {title: 'tokens', text: 'The engine samples with the current policy. The proxy keeps the exact prompt and completion tokens — nothing is re-tokenised later.',
+                nodes: ['engine', 'proxy'], edges: ['down'], cells: {proxy: 1}, at: mid},
+            {title: 'reply', text: 'The answer goes back to {harness} in its own dialect, with its own tool names.', nodes: ['proxy', 'harness'], edges: ['reply'], at: mid},
+            {title: 'tool call', text: 'The model called {edit}; the harness runs it in the workspace and reads the result.', nodes: ['harness', 'work'], edges: ['tool'], at: mid},
+            {title: 'turns 2 and 3', text: 'Two more rounds the same way. Each one adds a recorded turn at the proxy.',
+                nodes: ['harness', 'proxy', 'engine'], edges: ['call', 'up', 'down', 'reply'], cells: {proxy: 3}, at: mid, hold: 4400},
+            {title: 'verify', text: '{harness} submits. The verifier runs last, inside the same sandbox, and scores the result.',
+                nodes: ['verify'], at: mid},
+            {title: 'reward', text: 'Reward 1.0 for a correct answer, plus a small bonus for few tool calls.', nodes: ['verify', 'runner'], edges: ['reward'], at: mid},
+            {title: 'rollout returns', text: 'Tokens, logprobs and reward go back to the trainer as one sample of the GRPO group.', nodes: ['api', 'trainer'], edges: ['res'], at: mid},
+            {title: 'weight update', text: 'After a group of rollouts the trainer updates the policy and syncs the new weights to the engine.',
+                nodes: ['trainer', 'engine'], edges: ['sync'], cells: {proxy: 0}, at: mid}
+        ]
+    }});
+
+    // ---------------------------------------------------------------- figure 5: rollout graph
+    (() => {
+        const svg = document.getElementById('rgraph');
+        const N = {};
+        const node = (id, x, y, kind, label, branches) => { N[id] = {id, x, y, kind, label, branches}; };
+        const xs = (i) => 30 + i * 110;
+        node('sys', xs(0), 40, 'system', 'system', [1, 2]);
+        node('task', xs(1), 40, 'user', 'task', [1, 2]);
+        node('t1', xs(2), 40, 'assistant', 'turn 1', [1, 2]);
+        node('r1', xs(3), 40, 'tool', 'result', [1, 2]);
+        node('t2', xs(4), 40, 'assistant', 'turn 2', [1, 2]);
+        node('r2', xs(5), 40, 'tool', 'result', [1]);
+        node('sum', xs(6), 40, 'assistant', 'summary', [1]);
+        node('drop', xs(5) - 10, 82, 'dropped', 'discarded resample', []);
+        node('c0', xs(2), 130, 'system', 'summary-in', [2]);
+        node('c1', xs(3), 130, 'assistant', 'turn 3', [2]);
+        node('c2', xs(4), 130, 'tool', 'result', [2]);
+        node('c3', xs(5), 130, 'assistant', 'submit', [2]);
+        node('s0', xs(1), 205, 'system', 'subagent', [3]);
+        node('s1', xs(2), 205, 'user', 'subtask', [3]);
+        node('s2', xs(3), 205, 'assistant', 'turn 1', [3]);
+        node('s3', xs(4), 205, 'assistant', 'return', [3]);
+        const E = [['sys', 'task'], ['task', 't1'], ['t1', 'r1'], ['r1', 't2'], ['t2', 'r2'], ['r2', 'sum'], ['t2', 'drop'],
+            ['t2', 'c0'], ['c0', 'c1'], ['c1', 'c2'], ['c2', 'c3'], ['t1', 's0'], ['s0', 's1'], ['s1', 's2'], ['s2', 's3']];
+        const notes = [[xs(2) + 30, 118, 'compaction starts a new root'], [xs(1) + 30, 193, 'subagent: its own root']];
+        const edgeEls = E.map(([a, b]) => {
+            const A = N[a], B = N[b];
+            const d = A.y === B.y ? `M${A.x} ${A.y} L${B.x} ${B.y}` : `M${A.x} ${A.y} C${A.x + 30} ${A.y} ${B.x - 50} ${B.y} ${B.x} ${B.y}`;
+            return {a, b, el: svgEl('path', {d, fill: 'none', stroke: 'var(--c-single)', 'stroke-width': 1.6, 'stroke-dasharray': b === 'drop' ? '3 3' : ''}, svg)};
+        });
+        notes.forEach(([x, y, t]) => { svgEl('text', {x, y, class: 'mono'}, svg).textContent = t; });
+        const nodeEls = Object.values(N).map((n) => {
+            const g = svgEl('g', {}, svg);
+            const fill = {system: '#b9b2f2', user: 'var(--bg)', assistant: 'var(--c-single)', tool: 'var(--c-multi)', dropped: '#9aa3ae'}[n.kind];
+            if (n.kind === 'tool') svgEl('rect', {x: n.x - 5, y: n.y - 5, width: 10, height: 10, fill, transform: `rotate(45 ${n.x} ${n.y})`}, g);
+            else if (n.kind === 'system') svgEl('rect', {x: n.x - 6, y: n.y - 6, width: 12, height: 12, rx: 2, fill}, g);
+            else svgEl('circle', {cx: n.x, cy: n.y, r: 6, fill, stroke: 'var(--c-single)', 'stroke-width': n.kind === 'user' ? 1.6 : 0}, g);
+            svgEl('text', {x: n.x + (n.kind === 'dropped' ? 10 : 0), y: n.y + (n.kind === 'dropped' ? 4 : 20), 'text-anchor': n.kind === 'dropped' ? 'start' : 'middle', class: 'mono'}, g).textContent = n.label;
+            return {n, g};
+        });
+        const stats = document.getElementById('rgStats');
+        const show = (b) => {
+            const on = (n) => b === 0 || n.branches.includes(b);
+            nodeEls.forEach(({n, g}) => g.setAttribute('opacity', on(n) ? 1 : 0.18));
+            edgeEls.forEach((e) => e.el.setAttribute('opacity', on(N[e.a]) && on(N[e.b]) ? 1 : 0.12));
+            const uniq = Object.values(N).filter((n) => n.kind !== 'dropped').length;
+            const inBranch = b === 0 ? uniq : Object.values(N).filter((n) => n.branches.includes(b)).length;
+            stats.innerHTML = `<div><b>${uniq}</b>unique messages</div><div><b>3</b>branches, so 3 samples</div><div><b>${uniq * 3 - 6}</b>copies if stored per turn</div><div><b>${inBranch}</b>messages ${b === 0 ? 'in all' : 'in this branch'}</div>`;
+        };
+        pills(document.getElementById('rgTabs'), [[1, 'Branch 1'], [2, 'Branch 2'], [3, 'Branch 3'], [0, 'All']], 1, show);
+        show(1);
+    })();
+
+    // ---------------------------------------------------------------- charts
+    const charts = [];
+    const chartTheme = () => dark ? {...ChartTheme.dark, background: '#14181f', band: 'rgba(255,255,255,0.02)'} : 'light';
+    const themed = (c) => { charts.push(c); c.setTheme(chartTheme()); return c; };
+    const pct = (v) => `${Math.round(v)}%`;
+    const kfmt = (v) => v >= 1000 ? `${v / 1000}k` : String(v);
+
+    // figure 6: base by harness
+    themed(new BarChart(document.getElementById('base'), {
+        categories: [...H.map((h) => h.name), 'Overall'],
+        series: [{name: 'Finch-2.6B', color: '#4aa3b8', values: [...H.map((h) => BASE[h.id]), H.reduce((a, h) => a + BASE[h.id], 0) / 4]}],
+        yRange: {min: 0, max: 70}, yFormat: pct, format: (v) => `${v.toFixed(1)}%`, valueLabels: true, legend: false
+    }));
+
+    // figure 7: training curves with smoothing
+    const ema = (ys, a) => { const out = []; let m = ys[0]; for (const y of ys) { m = a * m + (1 - a) * y; out.push(m); } return out; };
+    const xs = Array.from({length: N}, (_, i) => i + 1);
+    const tc = {
+        reward: themed(new LineChart(document.getElementById('cReward'), {legend: false, xFormat: kfmt, yFormat: (v) => v.toFixed(2)})),
+        correct: themed(new LineChart(document.getElementById('cCorrect'), {legend: false, xFormat: kfmt, yFormat: (v) => `${Math.round(v * 100)}%`})),
+        calls: themed(new LineChart(document.getElementById('cCalls'), {legend: false, xFormat: kfmt, yFormat: (v) => v.toFixed(0)}))
+    };
+    const colorOf = {single: '#4aa3b8', multi: '#e2739c'};
+    const drawTrain = () => {
+        const a = Number(document.getElementById('smooth').value);
+        document.getElementById('smoothV').textContent = a.toFixed(2);
+        for (const key of ['reward', 'correct', 'calls']) {
+            const series = [];
+            for (const run of ['single', 'multi']) {
+                series.push({x: xs, y: train[run][key], color: colorOf[run] + '30', width: 1});
+            }
+            for (const run of ['single', 'multi']) {
+                series.push({x: xs, y: ema(train[run][key], a), color: colorOf[run], width: 2});
+            }
+            tc[key].setSeries(series);
+        }
+    };
+    document.getElementById('smooth').addEventListener('input', drawTrain);
+    drawTrain();
+    for (const key of ['reward', 'correct', 'calls']) {
+        tc[key].on('hover', ({x}) => {
+            const r = document.getElementById('trRead');
+            if (x === null) { r.textContent = ''; return; }
+            const i = Math.max(0, Math.min(N - 1, Math.round(x) - 1));
+            const a = Number(document.getElementById('smooth').value);
+            const v = (run, k) => ema(train[run][k], a)[i];
+            r.innerHTML = `step <b>${i + 1}</b> · reward <b style="color:${colorOf.single}">${v('single', 'reward').toFixed(3)}</b> / <b style="color:${colorOf.multi}">${v('multi', 'reward').toFixed(3)}</b>`
+                + ` · correct ${Math.round(v('single', 'correct') * 100)}% / ${Math.round(v('multi', 'correct') * 100)}% · calls ${v('single', 'calls').toFixed(1)} / ${v('multi', 'calls').toFixed(1)}`;
+        });
+    }
+
+    // figure 8: pass@1 during training
+    const pc = themed(new LineChart(document.getElementById('cPass'), {legend: true, yFormat: pct, xFormat: kfmt, xRange: {min: 0, max: 1000}}));
+    let passKey = 'overall';
+    const drawPass = () => {
+        pc.setSeries([
+            {name: 'base', x: [0, 1000], y: [pass.single[passKey][0], pass.single[passKey][0]], color: '#9aa3ae', dash: [4, 4], width: 1.2},
+            {name: 'single-harness RL', x: STEPS, y: pass.single[passKey], color: colorOf.single, width: 2.2, markers: true},
+            {name: 'multi-harness RL', x: STEPS, y: pass.multi[passKey], color: colorOf.multi, width: 2.2, markers: true}
+        ]);
+        const i = STEPS.length - 1;
+        document.getElementById('pRead').innerHTML = `step 1,000 · single <b>${pass.single[passKey][i].toFixed(1)}%</b> · multi <b>${pass.multi[passKey][i].toFixed(1)}%</b> · base ${pass.single[passKey][0].toFixed(1)}%`;
+    };
+    pills(document.getElementById('pTabs'), [['overall', 'Overall'], ...H.map((h) => [h.id, h.name])], 'overall', (k) => { passKey = k; drawPass(); });
+    drawPass();
+    pc.on('hover', ({x}) => {
+        if (x === null) { drawPass(); return; }
+        const i = Math.max(0, Math.min(STEPS.length - 1, Math.round(x / 100)));
+        document.getElementById('pRead').innerHTML = `step ${STEPS[i].toLocaleString('en')} · single <b>${pass.single[passKey][i].toFixed(1)}%</b> · multi <b>${pass.multi[passKey][i].toFixed(1)}%</b>`;
+    });
+
+    // figure 9: heatmap of change against the base model
+    (() => {
+        const box = document.getElementById('heat');
+        const scale = ColorScale.diverging([-50, 0, 50], ['#3b82c4', '#f4f5f7', '#e0703c']);
+        document.getElementById('heatBar').style.background = `linear-gradient(90deg, ${scale(-50)}, ${scale(0)}, ${scale(50)})`;
+        const rh = new Random(11);
+        // change in % per run × harness × checkpoint × metric
+        const val = {};
+        for (const m of ['calls', 'out', 'in']) {
+            val[m] = {};
+            for (const run of ['single', 'multi']) {
+                val[m][run] = {};
+                for (const h of H) {
+                    val[m][run][h.id] = STEPS.slice(1).map((s) => {
+                        const t = s / 1000;
+                        let v;
+                        if (run === 'multi') v = -34 * (1 - Math.exp(-2.4 * t)) * (h.id === 'mini' ? 0.5 : 1);
+                        else if (h.id === 'bramble') v = -22 * (1 - Math.exp(-3 * t));
+                        else v = (h.id === 'quill' ? 48 : 18) * Math.sin(Math.PI * Math.min(1, t * 1.25)) - 8 * t;
+                        if (m === 'out') v *= run === 'single' && h.id === 'quill' ? 1.3 : 0.9;
+                        if (m === 'in') v *= 0.7;
+                        return v + rh.normal() * 3;
+                    });
+                }
+            }
+        }
+        const draw = (m) => {
+            box.replaceChildren();
+            box.style.gridTemplateColumns = `56px repeat(4, minmax(0, 1fr)) 10px repeat(4, minmax(0, 1fr))`;
+            el('div', 'h', box, '');
+            const r1 = el('div', 'h run', box, 'single-harness RL'); r1.style.gridColumn = 'span 4';
+            el('div', '', box);
+            const r2 = el('div', 'h run', box, 'multi-harness RL'); r2.style.gridColumn = 'span 4';
+            el('div', 'h', box, 'step');
+            for (const run of ['single', 'multi']) {
+                for (const h of H) el('div', 'h', box, h.name);
+                if (run === 'single') el('div', '', box);
+            }
+            STEPS.slice(1).forEach((s, i) => {
+                el('div', 'r', box, s.toLocaleString('en'));
+                for (const run of ['single', 'multi']) {
+                    for (const h of H) {
+                        const v = val[m][run][h.id][i];
+                        const c = el('div', 'c', box, `${v > 0 ? '+' : ''}${Math.round(v)}`);
+                        c.style.background = scale(Math.max(-50, Math.min(50, v)));
+                        if (Math.abs(v) > 35) c.style.color = '#fff';
+                        const n = 60 + Math.round(Math.abs(Math.sin(i * 7 + h.id.length * 3)) * 40) + (run === 'multi' ? 12 : 0);
+                        c.addEventListener('pointermove', (e) => showTip(e, `<b>${run === 'single' ? 'single' : 'multi'}-harness RL</b> · ${h.name} · step ${s}<br>${v > 0 ? '+' : ''}${v.toFixed(1)}% ${{calls: 'tool calls', out: 'output tokens', in: 'input tokens'}[m]}<br><small>${n} tasks both solved</small>`));
+                        c.addEventListener('pointerleave', hideTip);
+                    }
+                    if (run === 'single') el('div', '', box);
+                }
+            });
+        };
+        pills(document.getElementById('hTabs'), [['calls', 'Tool calls'], ['out', 'Output tokens'], ['in', 'Input tokens']], 'calls', draw);
+        draw('calls');
+    })();
+
+    // figure 10: SFT vs RL scatter
+    (() => {
+        const svg = document.getElementById('scatter');
+        const P = [
+            {id: 'base', label: 'Base', x: 42.0, y: 0, c: '--c-base'},
+            {id: 'ssft1', label: 'epoch 1', x: 45.2, y: 13.8, c: '--c-ssft', hollow: true},
+            {id: 'ssft', label: 'Single-harness SFT', x: 47.1, y: 8.2, c: '--c-ssft', from: 'ssft1'},
+            {id: 'msft1', label: 'epoch 1', x: 38.0, y: 22.5, c: '--c-msft', hollow: true},
+            {id: 'msft', label: 'Multi-harness SFT', x: 43.4, y: 24.1, c: '--c-msft', from: 'msft1'},
+            {id: 'srl', label: 'Single-harness RL', x: 52.8, y: 12.9, c: '--c-single'},
+            {id: 'mrl', label: 'Multi-harness RL', x: 54.9, y: 27.3, c: '--c-multi'}
+        ];
+        const x0 = 60, x1 = 740, y0 = 290, y1 = 20;
+        const X = (v) => x0 + (v - 36) / (58 - 36) * (x1 - x0), Y = (v) => y0 + (v + 2) / 32 * (y1 - y0);
+        for (let v = 36; v <= 58; v += 2) {
+            svgEl('line', {x1: X(v), x2: X(v), y1: y1, y2: y0, class: 'ax', opacity: 0.5}, svg);
+            svgEl('text', {x: X(v), y: y0 + 16, 'text-anchor': 'middle'}, svg).textContent = `${v}%`;
+        }
+        for (let v = 0; v <= 30; v += 10) {
+            svgEl('line', {x1: x0, x2: x1, y1: Y(v), y2: Y(v), class: 'ax', opacity: 0.5}, svg);
+            svgEl('text', {x: x0 - 8, y: Y(v) + 4, 'text-anchor': 'end'}, svg).textContent = `${v}%`;
+        }
+        svgEl('line', {x1: X(42), x2: X(42), y1: y1, y2: y0, stroke: 'var(--text-dim)', 'stroke-dasharray': '3 3', opacity: 0.6}, svg);
+        svgEl('text', {x: (x0 + x1) / 2, y: y0 + 34, 'text-anchor': 'middle'}, svg).textContent = 'Pass@1, all 1,000 test cells →';
+        svgEl('text', {x: 14, y: (y0 + y1) / 2, 'text-anchor': 'middle', transform: `rotate(-90 14 ${(y0 + y1) / 2})`}, svg).textContent = 'fewer tool calls than base →';
+        const byId = Object.fromEntries(P.map((p) => [p.id, p]));
+        for (const p of P) {
+            if (!p.from) continue;
+            const f = byId[p.from];
+            svgEl('path', {d: `M${X(f.x)} ${Y(f.y)} L${X(p.x)} ${Y(p.y)}`, stroke: `var(${p.c})`, 'stroke-width': 1.6, 'stroke-dasharray': '4 3', fill: 'none'}, svg);
+        }
+        for (const p of P) {
+            const g = svgEl('g', {}, svg);
+            svgEl('circle', {cx: X(p.x), cy: Y(p.y), r: p.hollow ? 5 : 8, fill: p.hollow ? 'var(--bg)' : `var(${p.c})`, stroke: p.hollow ? `var(${p.c})` : 'var(--text)',
+                'stroke-width': p.hollow ? 1.6 : 1}, g);
+            const right = p.x < 53;
+            const t = svgEl('text', {x: X(p.x) + (right ? 12 : -12), y: Y(p.y) - 2, 'text-anchor': right ? 'start' : 'end', class: p.hollow ? '' : 'ink'}, g);
+            t.textContent = p.label;
+            if (!p.hollow) {
+                svgEl('text', {x: X(p.x) + (right ? 12 : -12), y: Y(p.y) + 11, 'text-anchor': right ? 'start' : 'end'}, g).textContent = `${p.x.toFixed(1)}%, ${p.y.toFixed(1)}% calls`;
+            }
+        }
+    })();
+
+    // figure 11: by harness at the end, SFT epoch toggle
+    (() => {
+        const sft = {
+            1: {single: {bramble: 46.0, quill: 33.0, tern: 41.2, mini: 60.4}, multi: {bramble: 36.1, quill: 39.0, tern: 44.8, mini: 32.1}},
+            2: {single: {bramble: 51.2, quill: 33.4, tern: 42.0, mini: 61.8}, multi: {bramble: 38.0, quill: 42.6, tern: 47.0, mini: 46.0}}
+        };
+        const fewer = {base: 0, single: {bramble: 21, quill: -9, tern: 4, mini: 6}, multi: {bramble: 26, quill: 31, tern: 28, mini: 14},
+            ssft: {1: {bramble: 18, quill: 9, tern: 12, mini: 16}, 2: {bramble: 12, quill: 4, tern: 8, mini: 9}},
+            msft: {1: {bramble: 24, quill: 26, tern: 21, mini: 19}, 2: {bramble: 25, quill: 27, tern: 22, mini: 22}}};
+        let epoch = 2, metric = 'pass';
+        const chart = themed(new BarChart(document.getElementById('cEnd'), {categories: H.map((h) => h.name), yFormat: pct, format: (v) => `${v.toFixed(1)}%`}));
+        const draw = () => {
+            const last = STEPS.length - 1;
+            const series = metric === 'pass' ? [
+                {name: 'base', color: '#9aa3ae', values: H.map((h) => BASE[h.id])},
+                {name: `single SFT, epoch ${epoch}`, color: '#9fd3df', values: H.map((h) => sft[epoch].single[h.id])},
+                {name: `multi SFT, epoch ${epoch}`, color: '#f2b8cc', values: H.map((h) => sft[epoch].multi[h.id])},
+                {name: 'single RL', color: colorOf.single, values: H.map((h) => pass.single[h.id][last])},
+                {name: 'multi RL', color: colorOf.multi, values: H.map((h) => pass.multi[h.id][last])}
+            ] : [
+                {name: `single SFT, epoch ${epoch}`, color: '#9fd3df', values: H.map((h) => fewer.ssft[epoch][h.id])},
+                {name: `multi SFT, epoch ${epoch}`, color: '#f2b8cc', values: H.map((h) => fewer.msft[epoch][h.id])},
+                {name: 'single RL', color: colorOf.single, values: H.map((h) => fewer.single[h.id])},
+                {name: 'multi RL', color: colorOf.multi, values: H.map((h) => fewer.multi[h.id])}
+            ];
+            chart.setYRange(metric === 'pass' ? {min: 0, max: 70} : {min: -10, max: 35});
+            chart.setData([{series}]);
+        };
+        pills(document.getElementById('eTabs'), [[1, 'SFT epoch 1'], [2, 'SFT epoch 2']], 2, (e) => { epoch = e; draw(); });
+        pills(document.getElementById('mTabs'), [['pass', 'Pass@1'], ['calls', 'Fewer tool calls']], 'pass', (m) => { metric = m; draw(); });
+        draw();
+    })();
+
+    // ---------------------------------------------------------------- theme, toc
+    const applyTheme = () => {
+        document.body.style.setProperty('--bg', dark ? '#14181f' : '#ffffff');
+        document.body.style.setProperty('--bg-soft', dark ? '#1b2029' : '#f7f8fa');
+        document.body.style.setProperty('--border', dark ? '#2b323d' : '#e2e6eb');
+        document.body.style.setProperty('--text', dark ? '#e7ebf1' : '#1d2430');
+        document.body.style.setProperty('--text-dim', dark ? '#939cab' : '#6b7480');
+        document.getElementById('nav').style.background = dark ? 'rgba(20,24,31,.92)' : '';
+        document.querySelector('#nav .brand').style.color = dark ? '#fff' : '';
+        anatomy.setTheme(dark ? 'dark' : 'light');
+        rollout.setTheme(dark ? 'dark' : 'light');
+        charts.forEach((c) => c.setTheme(chartTheme()));
+        document.getElementById('mode').textContent = dark ? 'Light' : 'Dark';
+    };
+    document.getElementById('mode').addEventListener('click', () => { dark = !dark; applyTheme(); });
+    applyTheme();
+    const links = [...document.querySelectorAll('#toc a')];
+    const heads = links.map((a) => document.querySelector(a.getAttribute('href')));
+    addEventListener('scroll', () => {
+        let k = 0;
+        heads.forEach((h, i) => { if (h.getBoundingClientRect().top < 120) k = i; });
+        links.forEach((a, i) => a.classList.toggle('on', i === k));
+    }, {passive: true});
+    if (q.has('step')) { rollout.pause(); rollout.goTo(Number(q.get('step')) - 1); }
+    if (q.has('harness')) rollout.setVariant(q.get('harness'));
+    window.rollout = rollout;
+})();
+</script>
+</body>
+</html>

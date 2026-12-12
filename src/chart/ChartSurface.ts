@@ -102,7 +102,8 @@ export abstract class ChartSurface<Events extends Record<string, unknown>> {
     }
 
     /** Tick labels and short tick marks under `rect`; with `grid`, vertical grid lines (and bands) inside it. */
-    protected drawXAxis(rect: ChartRect, range: ChartRange, options: {grid?: boolean; maxTicks?: number; line?: boolean} = {}): void {
+    protected drawXAxis(rect: ChartRect, range: ChartRange,
+        options: {grid?: boolean; maxTicks?: number; line?: boolean; format?: (v: number) => string} = {}): void {
         const {ctx, theme} = this;
         const maxTicks = options.maxTicks ?? Math.max(2, Math.floor(rect.w / 90));
         const ticks = ChartScale.ticks(range, maxTicks);
@@ -150,7 +151,8 @@ export abstract class ChartSurface<Events extends Record<string, unknown>> {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         for (const v of ticks) {
-            ctx.fillText(ChartScale.format(v, step), ChartScale.toPx(v, range, rect.x, rect.x + rect.w), bottom + 7);
+            ctx.fillText(options.format !== undefined ? options.format(v) : ChartScale.format(v, step),
+                ChartScale.toPx(v, range, rect.x, rect.x + rect.w), bottom + 7);
         }
         ctx.restore();
     }
