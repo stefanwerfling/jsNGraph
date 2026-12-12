@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — handoff swimlanes</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    body.light { --bg: #eef1f5; --bg-soft: #ffffff; --border: #d5dbe4; --text: #1c2430; --text-dim: #5f6b7a; --accent: #2f7de1; }
+    body.light #nav { background: rgba(255,255,255,0.9); }
+    body.light #nav .brand { color: #111; }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 22px 18px 40px; }
+    .intro h1 { margin: 0 0 4px; font-size: 24px; color: var(--text); }
+    .intro p { margin: 0 0 16px; color: var(--text-dim); max-width: 760px; line-height: 1.5; font-size: 14px; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .tabs button, .bar > button, .bar label { font: 13px system-ui, sans-serif; }
+    .tabs button { background: var(--bg-soft); color: var(--text-dim); border: 0; padding: 7px 12px; cursor: pointer; }
+    .tabs button.on { background: var(--accent); color: #fff; }
+    .bar > button { background: var(--bg-soft); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+        cursor: pointer; }
+    .bar > button.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 76px; }
+    .bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); }
+    .bar .sp { flex: 1; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+    .side { display: flex; flex-direction: column; gap: 12px; }
+    .box { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 13px; }
+    .box h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-dim); }
+    .detail h4 { margin: 2px 0 6px; font-size: 16px; }
+    .detail .who { color: var(--text-dim); font-size: 12px; }
+    .detail p { margin: 8px 0; line-height: 1.45; }
+    .detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; font-size: 12px; }
+    .detail dt { color: var(--text-dim); }
+    .detail dd { margin: 0; }
+    .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 9px; background: rgba(127,140,160,0.18); }
+    .pill.running { color: #2f7de1; } .pill.waiting { color: #d98a0b; } .pill.done { color: #1f9d63; } .pill.failed { color: #d64545; }
+    .log { max-height: 300px; overflow-y: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .log div { display: grid; grid-template-columns: 42px 1fr; gap: 6px; padding: 3px 0; border-bottom: 1px dashed rgba(127,140,160,0.2); }
+    .log time { color: var(--text-dim); }
+    .log b { font-weight: 600; }
+    .who-time { margin-top: 12px; }
+    .who-time .row { display: grid; grid-template-columns: 82px 1fr 40px; align-items: center; gap: 8px; font-size: 12px; margin: 5px 0; }
+    .who-time .track { height: 8px; border-radius: 4px; background: rgba(127,140,160,0.18); overflow: hidden; }
+    .who-time .track i { display: block; height: 100%; border-radius: 4px; }
+    .who-time .n { text-align: right; color: var(--text-dim); }
+    .flowhint { color: var(--text-dim); font-size: 12px; margin-top: 10px; line-height: 1.45; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="handoff.html" class="active">Handoff swimlanes</a>
+</nav>
+
+<div class="wrap">
+    <div class="intro">
+        <h1>Handoff swimlanes</h1>
+        <p>Who does what in an agent run, and where the work changes hands: one lane per person, agent and tool, handoffs as arrows,
+            approvals as diamonds you approve right in the diagram. Press <b>Run</b> and watch the work move; hover a lane or a
+            step to light its handoffs.</p>
+    </div>
+    <div class="bar">
+        <div class="tabs" id="tabs"></div>
+        <button class="primary" id="play">Run</button>
+        <button id="reset">Reset</button>
+        <label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+            <option value="2">2×</option><option value="4">4×</option></select></label>
+        <label><input type="checkbox" id="auto"> Auto-approve</label>
+        <span class="sp"></span>
+        <button id="theme">Dark</button>
+    </div>
+    <div class="grid">
+        <div>
+            <div id="lanes"></div>
+            <div class="flowhint" id="hint"></div>
+        </div>
+        <div class="side">
+            <div class="box detail" id="detail"><h3>Step</h3><span class="who">Click a step to see what it does.</span></div>
+            <div class="box"><h3>Busy time per lane</h3><div class="who-time" id="whoTime"></div></div>
+            <div class="box"><h3>Run log</h3><div class="log" id="log"></div></div>
+        </div>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = window.JSNGraph;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const params = new URLSearchParams(location.search);
+
+    // ==== three invented runs ========================================================================================
+    const FLOWS = {
+        release: {
+            name: 'Mobile release',
+            hint: 'The release waits for you twice: the plan and the store submission. Reject the submission to see what gets skipped.',
+            flow: {
+                title: 'Ship Tidewater 4.2 to the app stores',
+                lanes: [
+                    {id: 'you', label: 'You', role: 'Release owner', kind: 'person', color: '#5b6cff'},
+                    {id: 'lead', label: 'Lead agent', role: 'Plans and hands out work', kind: 'agent', color: '#2f9bd6'},
+                    {id: 'dev', label: 'Coding agent', role: 'Fixes and code changes', kind: 'agent', color: '#9b5de5'},
+                    {id: 'qa', label: 'Test agent', role: 'Device farm runs', kind: 'agent', color: '#12a873'},
+                    {id: 'docs', label: 'Docs agent', role: 'Notes and store texts', kind: 'agent', color: '#e08a1e'},
+                    {id: 'store', label: 'Store upload', role: 'CI job · signs and submits', kind: 'tool', color: '#64748b'}
+                ],
+                steps: [
+                    {id: 'start', lane: 'you', label: 'Release requested', kind: 'start'},
+                    {id: 'plan', lane: 'lead', label: 'Collect fixed issues', after: ['start'], duration: 1.4,
+                        detail: 'Reads the milestone, groups 14 closed issues into crash fixes, UI polish and store texts.'},
+                    {id: 'ok-plan', lane: 'you', label: 'Approve scope', kind: 'approval', after: ['plan'],
+                        detail: 'Two issues were left out because their pull requests are not merged yet.'},
+                    {id: 'bump', lane: 'dev', label: 'Bump version, build', after: ['ok-plan'], duration: 1.8,
+                        detail: 'Sets 4.2.0 (build 4207), updates the lock file, builds both platforms.'},
+                    {id: 'notes', lane: 'docs', label: 'Draft release notes', after: ['ok-plan'], duration: 2.4,
+                        detail: 'Release notes in English and German from the issue titles, in the house tone.'},
+                    {id: 'shots', lane: 'docs', label: 'Refresh screenshots', after: ['bump'], duration: 1.6,
+                        detail: 'Six screenshots per device size taken from the new build.'},
+                    {id: 'test', lane: 'qa', label: 'Device farm tests', after: ['bump'], duration: 2.6,
+                        detail: '212 UI tests on 9 devices; the login flow is run three times because it was flaky last release.'},
+                    {id: 'ok-ship', lane: 'you', label: 'Approve submission', kind: 'approval', after: ['test', 'notes', 'shots'],
+                        detail: 'Last look: test report, release notes, screenshots.'},
+                    {id: 'submit', lane: 'store', label: 'Sign and submit', after: ['ok-ship'], duration: 1.5,
+                        detail: 'Signs with the release key and submits to both stores for review.'},
+                    {id: 'tag', lane: 'dev', label: 'Tag v4.2.0', after: ['submit'], duration: 0.8},
+                    {id: 'end', lane: 'you', label: 'In review', kind: 'end', after: ['tag']}
+                ]
+            }
+        },
+        onboarding: {
+            name: 'Customer onboarding',
+            hint: 'Legal is a person, not an agent: the contract waits for them. Everything after the contract runs in parallel.',
+            flow: {
+                title: 'Onboard Brightwater Clinics',
+                lanes: [
+                    {id: 'am', label: 'Account manager', role: 'Owns the customer', kind: 'person', color: '#5b6cff'},
+                    {id: 'intake', label: 'Intake agent', role: 'Reads forms and lists', kind: 'agent', color: '#2f9bd6'},
+                    {id: 'contract', label: 'Contract agent', role: 'Drafts from templates', kind: 'agent', color: '#9b5de5'},
+                    {id: 'legal', label: 'Legal', role: 'Ines, counsel', kind: 'person', color: '#c2410c'},
+                    {id: 'prov', label: 'Provisioning', role: 'Admin API', kind: 'tool', color: '#64748b'},
+                    {id: 'support', label: 'Support agent', role: 'First contact', kind: 'agent', color: '#12a873'}
+                ],
+                steps: [
+                    {id: 'start', lane: 'am', label: 'Deal signed', kind: 'start'},
+                    {id: 'form', lane: 'intake', label: 'Read sign-up form', after: ['start'], duration: 1.2,
+                        detail: '4 sites, 310 staff accounts, single sign-on wanted, data must stay in the EU.'},
+                    {id: 'draft', lane: 'contract', label: 'Draft data processing terms', after: ['form'], duration: 2,
+                        detail: 'From the health-care template; adds the EU hosting clause and the four sites.'},
+                    {id: 'review', lane: 'legal', label: 'Legal review', kind: 'approval', after: ['draft'],
+                        detail: 'Counsel signs off the data processing terms before any data is imported.'},
+                    {id: 'tenant', lane: 'prov', label: 'Create tenant (EU)', after: ['review'], duration: 1.2},
+                    {id: 'sso', lane: 'prov', label: 'Connect single sign-on', after: ['tenant'], duration: 1.6},
+                    {id: 'staff', lane: 'intake', label: 'Import staff list', after: ['tenant'], duration: 2.2,
+                        detail: '310 rows; 6 duplicates merged, 2 rows without e-mail sent back to the customer.'},
+                    {id: 'welcome', lane: 'support', label: 'Send welcome + training dates', after: ['sso', 'staff'], duration: 1.2},
+                    {id: 'call', lane: 'am', label: 'Kick-off call', after: ['welcome'], duration: 1.4},
+                    {id: 'end', lane: 'am', label: 'Live', kind: 'end', after: ['call']}
+                ]
+            }
+        },
+        incident: {
+            name: 'Incident',
+            hint: 'The hotfix fails its canary, so the deploy after it is skipped. The rollback runs in its own lane and saves the evening.',
+            flow: {
+                title: 'Checkout errors after 18:40 deploy',
+                lanes: [
+                    {id: 'mon', label: 'Monitoring', role: 'Alert rules', kind: 'tool', color: '#64748b'},
+                    {id: 'triage', label: 'Triage agent', role: 'Reads alerts and logs', kind: 'agent', color: '#2f9bd6'},
+                    {id: 'oncall', label: 'On call', role: 'Kai, platform team', kind: 'person', color: '#5b6cff'},
+                    {id: 'fix', label: 'Coding agent', role: 'Patches', kind: 'agent', color: '#9b5de5'},
+                    {id: 'deploy', label: 'Deploy', role: 'Pipeline', kind: 'tool', color: '#0f766e'},
+                    {id: 'comms', label: 'Status agent', role: 'Status page', kind: 'agent', color: '#e08a1e'}
+                ],
+                steps: [
+                    {id: 'alert', lane: 'mon', label: '5xx rate 4 %', kind: 'start'},
+                    {id: 'logs', lane: 'triage', label: 'Group errors by cause', after: ['alert'], duration: 1.4,
+                        detail: '93 % of the errors are a null tax rate for orders shipped to Norway.'},
+                    {id: 'status', lane: 'comms', label: 'Post "investigating"', after: ['logs'], duration: 0.8},
+                    {id: 'decide', lane: 'oncall', label: 'Patch or roll back?', kind: 'approval', after: ['logs'],
+                        detail: 'Approve = try both: a patch, and the rollback in parallel as a safety net.'},
+                    {id: 'patch', lane: 'fix', label: 'Patch tax lookup', after: ['decide'], duration: 1.8},
+                    {id: 'canary', lane: 'deploy', label: 'Canary 5 %', after: ['patch'], duration: 1.6, fails: true,
+                        detail: 'Fails: the patch fixes Norway, but Iceland orders now error the same way.'},
+                    {id: 'full', lane: 'deploy', label: 'Full rollout', after: ['canary'], duration: 1.2},
+                    {id: 'rollback', lane: 'deploy', label: 'Roll back to 18:10', after: ['decide'], duration: 2.2, column: 3},
+                    {id: 'verify', lane: 'triage', label: 'Watch error rate', after: ['rollback'], duration: 1.6,
+                        detail: '5xx back to 0.02 % within four minutes.'},
+                    {id: 'resolved', lane: 'comms', label: 'Post "resolved"', after: ['verify'], duration: 0.8},
+                    {id: 'review', lane: 'oncall', label: 'Write the review', after: ['resolved'], duration: 1.2},
+                    {id: 'end', lane: 'oncall', label: 'Closed', kind: 'end', after: ['review']}
+                ]
+            }
+        }
+    };
+
+    // ==== chart ======================================================================================================
+    let current = FLOWS[params.get('flow')] ? params.get('flow') : 'release';
+    const lanes = new J.HandoffLanes($('lanes'), {theme: 'light', cardWidth: 124, columnWidth: 150, ariaLabel: 'Handoff swimlanes'});
+    window.lanes = lanes;
+    let selected = null;
+
+    const fmt = (t) => `${t.toFixed(1)}s`;
+    const logLine = (time, html) => {
+        const d = document.createElement('div');
+        d.innerHTML = `<time>${fmt(time)}</time><span>${html}</span>`;
+        $('log').prepend(d);
+    };
+
+    const renderDetail = () => {
+        const info = selected ? lanes.getStep(selected) : null;
+        if (!info) {
+            $('detail').innerHTML = '<h3>Step</h3><span class="who">Click a step to see what it does.</span>';
+            return;
+        }
+        const s = info.step;
+        const took = info.startedAt !== null && info.endedAt !== null ? fmt(info.endedAt - info.startedAt) : '–';
+        $('detail').innerHTML = `<h3>Step</h3>
+            <div class="who">${esc(info.lane.label)} · ${esc(info.lane.role ?? '')}</div>
+            <h4>${esc(s.label)}</h4>
+            <span class="pill ${info.state}">${info.state}</span>
+            ${s.detail ? `<p>${esc(s.detail)}</p>` : ''}
+            <dl><dt>Kind</dt><dd>${s.kind ?? 'task'}</dd>
+                <dt>Gets work from</dt><dd>${(s.after ?? []).map((id) => esc(lanes.getStep(id)?.step.label ?? id)).join(', ') || '–'}</dd>
+                <dt>Started</dt><dd>${info.startedAt !== null ? fmt(info.startedAt) : '–'}</dd>
+                <dt>Took</dt><dd>${took}</dd></dl>`;
+    };
+
+    const renderWhoTime = () => {
+        const flow = lanes.getFlow();
+        const busy = new Map(flow.lanes.map((l) => [l.id, 0]));
+        for (const info of lanes.getSteps()) {
+            if (info.startedAt === null) continue;
+            const end = info.endedAt ?? lanes.getTime();
+            busy.set(info.lane.id, busy.get(info.lane.id) + Math.max(0, end - info.startedAt));
+        }
+        const max = Math.max(1, ...busy.values());
+        $('whoTime').innerHTML = flow.lanes.map((l) => `<div class="row"><span>${esc(l.label)}</span>
+            <span class="track"><i style="width:${(busy.get(l.id) / max) * 100}%;background:${l.color}"></i></span>
+            <span class="n">${fmt(busy.get(l.id))}</span></div>`).join('');
+    };
+
+    const renderButton = () => {
+        $('play').textContent = lanes.playing ? 'Pause' : lanes.getStatus() === 'paused' ? 'Resume' : 'Run';
+    };
+
+    const load = (key) => {
+        current = key;
+        selected = null;
+        lanes.setFlow(FLOWS[key].flow);
+        $('hint').textContent = FLOWS[key].hint;
+        $('log').innerHTML = '';
+        $('tabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === key));
+        renderDetail();
+        renderWhoTime();
+        renderButton();
+        const q = new URLSearchParams(location.search);
+        q.set('flow', key);
+        history.replaceState(null, '', `?${q}`);
+    };
+
+    $('tabs').innerHTML = Object.entries(FLOWS).map(([k, f]) => `<button data-k="${k}">${esc(f.name)}</button>`).join('');
+    $('tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) load(b.dataset.k);
+    });
+
+    lanes.on('stateChange', ({id, state, time}) => {
+        const info = lanes.getStep(id);
+        if (!info || state === 'idle') return;
+        const verb = {running: 'started', waiting: 'waits for approval', done: info.step.kind === 'approval' ? 'approved' : 'done',
+            failed: info.step.kind === 'approval' ? 'rejected' : 'failed', skipped: 'skipped'}[state];
+        if (info.step.kind === 'start' || info.step.kind === 'end') {
+            if (state === 'done') logLine(time, `<b>${esc(info.step.label)}</b>`);
+            return;
+        }
+        if (state === 'running' && info.step.kind === 'approval') return;
+        logLine(time, `${esc(info.lane.label)}: <b>${esc(info.step.label)}</b> ${verb}`);
+        if (id === selected) renderDetail();
+    });
+    lanes.on('approvalRequest', (info) => {
+        selected = info.step.id;
+        lanes.select(selected);
+        lanes.reveal(selected);
+        renderDetail();
+    });
+    lanes.on('runEnd', ({status, time}) => {
+        logLine(time, `<b>Run ${status === 'done' ? 'finished' : 'ended with a failure'}</b>`);
+        renderButton();
+        renderWhoTime();
+    });
+    lanes.on('stepClick', (info) => {
+        selected = lanes.getSelection();
+        renderDetail();
+    });
+
+    $('play').addEventListener('click', () => {
+        if (lanes.playing) lanes.pause(); else lanes.play();
+        renderButton();
+    });
+    $('reset').addEventListener('click', () => {
+        lanes.reset();
+        $('log').innerHTML = '';
+        renderDetail();
+        renderWhoTime();
+        renderButton();
+    });
+    $('speed').addEventListener('change', () => lanes.setSpeed(+$('speed').value));
+    $('auto').addEventListener('change', () => lanes.setAutoApprove($('auto').checked));
+    $('theme').addEventListener('click', () => {
+        const dark = !document.body.classList.contains('light');
+        document.body.classList.toggle('light', dark);
+        lanes.setTheme(dark ? 'light' : 'dark');
+        $('theme').textContent = dark ? 'Dark' : 'Light';
+    });
+    // the page starts light; ?theme=dark switches
+    document.body.classList.add('light');
+    if (params.get('theme') === 'dark') $('theme').click();
+
+    setInterval(() => {
+        if (lanes.playing) {
+            renderWhoTime();
+            if (selected) renderDetail();
+        }
+        renderButton();
+    }, 250);
+
+    load(current);
+    // ?t=seconds: jump the run ahead (approvals still wait unless ?auto=1)
+    if (params.get('auto') === '1') { $('auto').checked = true; lanes.setAutoApprove(true); }
+    if (params.get('t')) {
+        lanes.advance(+params.get('t'));
+        renderWhoTime();
+        renderButton();
+    }
+})();
+</script>
+</body>
+</html>

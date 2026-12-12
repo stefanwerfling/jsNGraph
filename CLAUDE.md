@@ -216,6 +216,18 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `ringFormat`. Example: `examples/skyline.html` (brush drives totals, language donut and kinds radar; donut hover
   highlights days). Example: `examples/dashboard.html` (made-up roastery, all widgets + LineChart +
   RadarChart, live data, theme + map mode toggles).
+  `HandoffLanes` (same subpath, DOM + one SVG): swimlanes of an agent run — `HandoffFlow {title, lanes (label, role, kind
+  person/agent/tool, color, icon), steps (lane, label, kind task/approval/start/end, after, column, duration, fails, detail)}`.
+  Pure `HandoffLayout`: columns = longest path (`column` overrides, cycles broken), marker-only columns narrower, edges
+  orthogonal through the column gaps along the source lane, else the target lane, else a lane border (back edges too), runs
+  sharing a gap spread apart; `path` (rounded corners), `arrow`, `measure`. Built-in run on its own clock (`play`/`pause`/
+  `reset`/`advance(s)`, `setSpeed`): a step starts when all inputs are done, approvals wait (`approve`/`reject` or the
+  in-place buttons; `autoApprove`), `fails` / a rejection skips everything behind it; hosts can drive a real run with
+  `setStepState`. Header "n of m" + status pill; edges idle dashed / done / active (marching dashes + SMIL dot) / dead;
+  hover step or lane lights neighbours, `highlight`, `select`, `reveal` (scroll); lane labels sticky while the board
+  scrolls sideways. `--hl-*` vars, `:where()` sheet (`HandoffStyles`). `test/Handoff.test.ts`. Example:
+  `examples/handoff.html` (invented release / onboarding / incident runs, step panel, busy time per lane, run log;
+  `?flow=&t=&auto=1&theme=dark`).
   Example: `examples/achievements.html` (invented game "Ashfall Ascent": achievement list in plain DOM with SVG stencil
   badges — one shared worn-print `feTurbulence` filter for all —, hidden/bugged entries, filters/sort; RingGauge,
   StatList, DonutChart, ProgressBars, LineChart, TileCalendar fed from the same list; "Play a session" simulates progress;

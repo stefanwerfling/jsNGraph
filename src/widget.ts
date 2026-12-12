@@ -1,7 +1,7 @@
 /**
  * jsngraph/widget — small standalone dashboard widgets (SVG/DOM, no canvas): DayClock, RingGauge,
  * SegmentGauge, SegmentBar, ProgressBars, MonthCalendar, StatList, WorldMap, ParliamentChart,
- * TileCalendar, MajorityBar, ChoroplethMap, CalendarSkyline.
+ * TileCalendar, MajorityBar, ChoroplethMap, CalendarSkyline, HandoffLanes.
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -48,3 +48,12 @@ export { SkylineGeometry } from './widget/SkylineGeometry';
 export type { SkylineDay, SkylineCell, SkylineGrid, SkylineScale, SkylineView, SkylineBox } from './widget/SkylineGeometry';
 export { DonutChart } from './widget/DonutChart';
 export type { DonutChartOptions, DonutChartEvents, DonutSlice } from './widget/DonutChart';
+export { HandoffLayout } from './widget/HandoffLayout';
+export type {
+    HandoffLane, HandoffLaneKind, HandoffStep, HandoffStepKind, HandoffFlow, HandoffBox, HandoffEdge, HandoffLayoutResult,
+    HandoffLayoutOptions
+} from './widget/HandoffLayout';
+export { HandoffLanes, HandoffStyles } from './widget/HandoffLanes';
+export type {
+    HandoffState, HandoffRunStatus, HandoffStyleVar, HandoffStepInfo, HandoffLanesOptions, HandoffLanesEvents
+} from './widget/HandoffLanes';
