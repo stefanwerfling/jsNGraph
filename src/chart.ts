@@ -4,7 +4,8 @@
  * StorylineChart (who was where, when), StreamChart (streamgraph with small
  * multiples), LineChart, BarChart, UnitHistogram, AreaChart, TimeSeriesChart
  * (price history with zoom presets), DepthChart (order book depth) and RadarScope
- * (radar PPI with sweep, echoes and clusters), LayerTreemap + LayerHistory (container image contents and versions).
+ * (radar PPI with sweep, echoes and clusters), LayerTreemap + LayerHistory (container image contents and versions),
+ * LinkBudget + LinkBudgetView (optical power budget of a fibre path).
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -123,3 +124,14 @@ export { LayerTreemap } from './chart/LayerTreemap';
 export type { LayerTreemapOptions, LayerTreemapEvents, LayerTreemapHover, LayerColorBy } from './chart/LayerTreemap';
 export { LayerHistory } from './chart/LayerHistory';
 export type { LayerHistoryOptions, LayerHistoryEvents, LayerHistoryHit } from './chart/LayerHistory';
+export { LinkBudget } from './chart/LinkBudget';
+export type {
+    FiberKind, FiberCable, FiberElement, FiberCableKind, LinkBudgetRules, LinkBudgetScenario, LinkBudgetStatus, LinkBudgetStep,
+    LinkBudgetResult
+} from './chart/LinkBudget';
+export { LinkBudgetLayout } from './chart/LinkBudgetLayout';
+export type {
+    LinkBudgetPoint, LinkBudgetNode, LinkBudgetWire, LinkBudgetBranch, LinkBudgetPlan, LinkBudgetLayoutOptions
+} from './chart/LinkBudgetLayout';
+export { LinkBudgetView } from './chart/LinkBudgetView';
+export type { LinkBudgetViewOptions, LinkBudgetViewEvents, LinkBudgetHover } from './chart/LinkBudgetView';

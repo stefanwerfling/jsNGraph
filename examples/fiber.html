@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — fibre link budget</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #f3f5f8; --panel: #ffffff; --line: #dde2ea; --ink: #1f2733; --muted: #6b7686; --accent: #e8590c; --soft: #f6f7fa;
+        --ok: #22a565; --warn: #e9a23b; --bad: #e5484d; --od: #8b5cf6; }
+    body.dark { --bg: #0d1322; --panel: #121726; --line: #24324f; --ink: #e3e9f4; --muted: #8fa0bd; --accent: #ff8a42; --soft: #16203a; }
+    html, body { background: var(--bg); }
+    main { box-sizing: border-box; width: 100%; padding: 12px 16px 24px; color: var(--ink); font-family: system-ui, sans-serif; }
+    h1 { font-size: 22px; margin: 4px 0 2px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    h1 .ico { width: 34px; height: 34px; border-radius: 9px; background: rgba(232,89,12,0.12); display: inline-grid; place-items: center; }
+    .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; max-width: 1180px; line-height: 1.45; }
+    button, select, input { font: 12.5px system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+        border-radius: 7px; padding: 5px 9px; }
+    input[type=number] { width: 70px; }
+    button { cursor: pointer; }
+    .seg { display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg button { border: 0; background: transparent; border-radius: 6px; padding: 4px 11px; }
+    .seg button.on { background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,0.12); font-weight: 600; }
+    .fb-wrap { display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+    /* setup panel */
+    .setup { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .setup header { background: #14181f; color: #fff; padding: 12px 16px; font-weight: 600; border-bottom: 3px solid var(--accent); }
+    .tabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); }
+    .tabs button { border: 0; background: none; padding: 8px 10px 10px; border-bottom: 2px solid transparent; border-radius: 0;
+        color: var(--muted); display: inline-flex; gap: 7px; align-items: center; }
+    .tabs button i { font-style: normal; width: 19px; height: 19px; border-radius: 50%; display: inline-grid; place-items: center;
+        font-size: 11px; background: var(--soft); border: 1px solid var(--line); }
+    .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+    .tabs button.on i { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+    .pane { padding: 10px 12px 14px; display: none; }
+    .pane.on { display: block; }
+    .pane .meta { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin: 2px 2px 8px; }
+    .pane .meta a { color: var(--accent); cursor: pointer; margin-left: 10px; }
+    .el { border: 1px solid var(--line); border-left: 4px solid var(--c, #888); border-radius: 9px; margin-bottom: 7px; background: var(--panel); }
+    .el.hl { box-shadow: 0 0 0 2px rgba(232,89,12,0.35); }
+    .el.sel { border-color: var(--accent); border-left-color: var(--c, #888); background: rgba(232,89,12,0.04); }
+    .el.off { opacity: 0.5; }
+    .el .row { display: flex; align-items: center; gap: 7px; padding: 7px 8px; }
+    .el .num { width: 22px; height: 22px; border-radius: 50%; background: #14181f; color: #ff8a42; display: grid; place-items: center;
+        font-size: 11.5px; font-weight: 700; flex-shrink: 0; }
+    body.dark .el .num { background: #000; }
+    .el .name { flex: 1; min-width: 0; cursor: pointer; }
+    .el .name b { display: block; font-size: 13.5px; }
+    .el .name span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .el .row button.ic { border: 0; background: none; padding: 3px 4px; color: var(--muted); font-size: 14px; line-height: 1; }
+    .el .row button.ic:hover { color: var(--ink); }
+    .sw { position: relative; width: 32px; height: 18px; border-radius: 9px; background: #c3c9d3; cursor: pointer; flex-shrink: 0; border: 0; padding: 0; }
+    .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .sw.on { background: #14181f; }
+    body.dark .sw.on { background: var(--accent); }
+    .sw.on::after { left: 16px; }
+    .el .edit { display: none; padding: 4px 10px 10px 37px; gap: 6px 10px; grid-template-columns: auto 1fr; font-size: 12px; align-items: center; }
+    .el.open .edit { display: grid; }
+    .el .edit label { color: var(--muted); }
+    .el .edit input[type=text] { width: 100%; box-sizing: border-box; }
+    .add { display: flex; gap: 6px; margin-top: 6px; }
+    .add select { flex: 1; }
+    .add button { flex: 2; border-style: dashed; }
+    .cab { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 8px; border: 1px solid var(--line); border-left: 4px solid var(--c);
+        border-radius: 9px; margin-bottom: 7px; font-size: 12px; align-items: center; }
+    .cab .t { grid-column: 1 / -1; font-weight: 600; font-size: 12.5px; }
+    .cab .t small { color: var(--muted); font-weight: 400; }
+    .cab .f { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .form { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; font-size: 12.5px; align-items: center; }
+    .form label { color: var(--muted); }
+    .form h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+
+    /* right side */
+    .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; font-size: 13px; }
+    .top .lab { color: var(--muted); }
+    .pill { margin-left: auto; padding: 6px 12px; border-radius: 18px; font-weight: 600; font-size: 13px; display: inline-flex; gap: 7px;
+        align-items: center; background: rgba(34,165,101,0.1); color: var(--ok); border: 1px solid rgba(34,165,101,0.3); }
+    .pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .pill.marginal { background: rgba(233,162,59,0.12); color: #b9761c; border-color: rgba(233,162,59,0.4); }
+    .pill.los { background: rgba(229,72,77,0.1); color: var(--bad); border-color: rgba(229,72,77,0.35); }
+    .pill.overload { background: rgba(139,92,246,0.1); color: var(--od); border-color: rgba(139,92,246,0.35); }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
+    .kpi span { display: block; font-size: 12px; color: var(--muted); }
+    .kpi b { font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .kpi b small { font-size: 12px; font-weight: 400; color: var(--muted); }
+    .ok { color: var(--ok); } .marginal { color: #c9831f; } .los { color: var(--bad); } .overload { color: var(--od); }
+    .canvasCard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 9px 14px; font-size: 12.5px; border-bottom: 1px solid var(--line); }
+    .legend span.k { display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+    .legend span.k i { width: 16px; height: 4px; border-radius: 2px; display: inline-block; }
+    .legend .speed { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--muted); }
+    #view { height: min(68vh, 660px); min-height: 460px; }
+    .detail { padding: 10px 14px 12px; border-top: 1px solid var(--line); font-size: 13px; min-height: 44px; }
+    .detail b.n { font-size: 14px; }
+    .detail .nums { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 4px; color: var(--muted); }
+    .detail .nums b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    details.more { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-top: 12px; }
+    details.more summary { padding: 12px 16px; cursor: pointer; font-size: 13.5px; display: flex; gap: 24px; list-style: none; }
+    details.more summary span.r { margin-left: auto; color: var(--muted); }
+    .cols { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; padding: 0 16px 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; color: var(--muted); font-weight: 500; padding: 5px 6px; border-bottom: 1px solid var(--line); }
+    td { padding: 4px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+    td.r, th.r { text-align: right; }
+    tr.click { cursor: pointer; }
+    tr.click:hover td, tr.hl td { background: rgba(232,89,12,0.07); }
+    .bars { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; }
+    .muted { color: var(--muted); }
+    .note { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+    @media (max-width: 1100px) {
+        .fb-wrap { grid-template-columns: 1fr; }
+        .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .cols { grid-template-columns: 1fr; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="fiber.html" class="active">Fibre link budget</a>
+</nav>
+
+<main>
+    <h1><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8590c" stroke-width="2"
+        stroke-linecap="round"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.4" fill="#e8590c"/></svg></span>
+        Link budget calculator</h1>
+    <p class="sub">Received power, total loss and remaining budget of an FTTH / FTTB path: build the chain of devices and cables on
+        the left and watch the light travel along it. Every splitter steps the path down and fans out its other outputs, the profile
+        under the schematic shows the power after each element against the planning target and the loss-of-signal level. Hover any
+        element or cable for its figures, click to pin one. Plants, names and lengths are invented.</p>
+
+    <div class="fb-wrap">
+        <section class="setup">
+            <header>Setup</header>
+            <div class="tabs">
+                <button data-tab="elements" class="on"><i>1</i>Elements</button>
+                <button data-tab="cables"><i>2</i>Cables</button>
+                <button data-tab="general"><i>3</i>General</button>
+            </div>
+            <div class="pane on" id="pane-elements">
+                <div class="meta"><span id="elMeta"></span><span><a id="openAll">Expand all</a><a id="closeAll">Collapse all</a></span></div>
+                <div id="elList"></div>
+                <div class="add">
+                    <select id="addKind">
+                        <option value="closure">Splice closure</option><option value="splitter">Splitter</option>
+                        <option value="adapter">Adapter panel</option><option value="odf">ODF</option><option value="roset">Wall outlet</option>
+                        <option value="generic">Other</option>
+                    </select>
+                    <button id="addBtn">+ Add element</button>
+                </div>
+            </div>
+            <div class="pane" id="pane-cables"><div id="cabList"></div></div>
+            <div class="pane" id="pane-general"><div class="form" id="genForm"></div></div>
+        </section>
+
+        <section>
+            <div class="top">
+                <span class="lab">Template</span>
+                <span class="seg" id="templates"></span>
+                <span class="lab">Scenario</span>
+                <select id="scenario"></select>
+                <button id="theme">Dark</button>
+                <span class="pill" id="pill"></span>
+            </div>
+            <div class="kpis" id="kpis"></div>
+            <div class="canvasCard">
+                <div class="legend" id="legend"></div>
+                <div id="view"></div>
+                <div class="detail" id="detail"></div>
+            </div>
+            <details class="more" id="more">
+                <summary><b>Component breakdown</b><b>Loss figures</b><span class="r" id="sumLine"></span></summary>
+                <div class="cols">
+                    <div><table id="steps"></table></div>
+                    <div id="figures"></div>
+                </div>
+            </details>
+        </section>
+    </div>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = window.JSNGraph;
+    const LB = J.LinkBudget;
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const num = (v, d = 2) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(d).replace('-', '−');
+    const KIND_LABEL = {olt: 'OLT', odf: 'ODF', adapter: 'Adapter panel', closure: 'Splice closure', splitter: 'Splitter',
+        roset: 'Wall outlet', ont: 'ONT', generic: 'Other'};
+    const RATIOS = [2, 4, 8, 16, 32, 64];
+
+    // ==== invented plants =============================================================================================
+    // Each element carries the cable that leads into it. Lengths in metres.
+    const TEMPLATES = {
+        ftth: {label: 'FTTH', elements: [
+            {id: 'olt', kind: 'olt', label: 'OLT', tx: 3, connectors: 1, note: 'GPON class B+ port in the central office.'},
+            {id: 'odf', kind: 'odf', label: 'ODF', connectors: 2, cable: {kind: 'bundled', length: 30},
+                note: 'Optical distribution frame: connector termination between the OLT and the feeder cable.'},
+            {id: 'oa', kind: 'adapter', label: 'OA', connectors: 1, cable: {kind: 'patch', length: 10},
+                note: 'Outdoor adapter panel where the feeder leaves the building.'},
+            {id: 'ucf1', kind: 'closure', label: 'UCF-01', splices: 4, cable: {kind: 'feeder', length: 1500},
+                note: 'Underground feeder joint, two splice trays.'},
+            {id: 'ucf2', kind: 'closure', label: 'UCF-02', splices: 4, cable: {kind: 'feeder', length: 1000}},
+            {id: 'odc', kind: 'splitter', label: 'ODC', ratio: 4, connectors: 2, cable: {kind: 'feeder', length: 500},
+                note: 'Street cabinet with the first-stage 1:4 splitter.'},
+            {id: 'ucd', kind: 'closure', label: 'UCD-01', splices: 2, cable: {kind: 'distribution', length: 500}},
+            {id: 'odp', kind: 'splitter', label: 'ODP-01', ratio: 8, connectors: 2, cable: {kind: 'distribution', length: 300},
+                note: 'Pole-mounted distribution point, 1:8 splitter, eight drop ports.'},
+            {id: 'roset', kind: 'roset', label: 'Outlet', connectors: 1, splices: 0, extra: 0.05, cable: {kind: 'drop', length: 80},
+                note: 'Wall outlet in the customer’s hallway.'},
+            {id: 'ont', kind: 'ont', label: 'ONT', splices: 1, cable: {kind: 'patch', length: 10}}
+        ]},
+        fttb: {label: 'FTTB', elements: [
+            {id: 'olt', kind: 'olt', label: 'OLT', tx: 3.5, connectors: 1},
+            {id: 'odf', kind: 'odf', label: 'ODF', connectors: 2, cable: {kind: 'patch', length: 15}},
+            {id: 'j1', kind: 'closure', label: 'J-Harbour', splices: 2, cable: {kind: 'feeder', length: 2200}},
+            {id: 'cab', kind: 'splitter', label: 'Cabinet', ratio: 4, connectors: 2, cable: {kind: 'feeder', length: 1400}},
+            {id: 'bep', kind: 'closure', label: 'BEP', splices: 2, cable: {kind: 'distribution', length: 620},
+                note: 'Building entry point in the basement.'},
+            {id: 'floor', kind: 'splitter', label: 'Riser 1:16', ratio: 16, connectors: 2, cable: {kind: 'distribution', length: 45},
+                note: 'Riser splitter feeding sixteen flats.'},
+            {id: 'roset', kind: 'roset', label: 'Outlet', connectors: 1, cable: {kind: 'drop', length: 35}},
+            {id: 'ont', kind: 'ont', label: 'ONT', connectors: 1, cable: {kind: 'patch', length: 3}}
+        ]},
+        rural: {label: 'Rural', elements: [
+            {id: 'olt', kind: 'olt', label: 'OLT', tx: 4, connectors: 1, note: 'Class C+ optics for the long reach.'},
+            {id: 'odf', kind: 'odf', label: 'ODF', connectors: 2, cable: {kind: 'patch', length: 20}},
+            {id: 'j1', kind: 'closure', label: 'J-01', splices: 2, cable: {kind: 'feeder', length: 4800}},
+            {id: 'j2', kind: 'closure', label: 'J-02', splices: 2, cable: {kind: 'feeder', length: 5200}},
+            {id: 'j3', kind: 'closure', label: 'J-03', splices: 2, cable: {kind: 'feeder', length: 3900}},
+            {id: 'sp', kind: 'splitter', label: 'Village 1:32', ratio: 32, connectors: 2, cable: {kind: 'feeder', length: 2600}},
+            {id: 'jd', kind: 'closure', label: 'JD-07', splices: 2, cable: {kind: 'distribution', length: 1800}},
+            {id: 'roset', kind: 'roset', label: 'Outlet', connectors: 1, cable: {kind: 'drop', length: 260}},
+            {id: 'ont', kind: 'ont', label: 'ONT', connectors: 1, cable: {kind: 'patch', length: 5}}
+        ]}
+    };
+
+    const state = {
+        template: TEMPLATES[params.get('template')] ? params.get('template') : 'ftth',
+        scenario: LB.SCENARIOS[params.get('scenario')] ? params.get('scenario') : 'normal',
+        theme: params.get('theme') === 'dark' ? 'dark' : 'light',
+        speed: params.has('speed') ? Math.max(0, Number(params.get('speed')) || 0) : 1,
+        rules: JSON.parse(JSON.stringify(LB.RULES)),
+        elements: [],
+        open: new Set(),
+        tab: 'elements'
+    };
+    let seq = 0;
+    const load = (key) => {
+        state.template = key;
+        state.elements = TEMPLATES[key].elements.map((e) => ({...e, cable: e.cable ? {...e.cable} : undefined}));
+        state.open.clear();
+    };
+    load(state.template);
+
+    const view = new J.LinkBudgetView($('view'), {
+        elements: state.elements, rules: state.rules, scenario: LB.SCENARIOS[state.scenario],
+        speed: state.speed, theme: state.theme
+    });
+    window.linkView = view;
+
+    // ==== helpers =====================================================================================================
+    const cableColor = (kind) => state.rules.cables[kind]?.color ?? '#888';
+    const elementColor = (e) => e.kind === 'olt' ? '#8b5cf6' : e.kind === 'ont' ? '#22a565' : e.cable ? cableColor(e.cable.kind) : '#888';
+    const elementLoss = (e) => {
+        const s = view.getResult().steps.find((st) => st.type === 'element' && st.id === e.id);
+        if (s) return s.loss;
+        const one = LB.compute([e], state.rules, LB.SCENARIOS[state.scenario]);
+        return one.total;
+    };
+    const summary = (e) => {
+        const bits = [`${num(elementLoss(e))} dB`];
+        if (e.ratio > 1) bits.push(`1:${e.ratio}`);
+        if (e.kind === 'olt') bits.push(`Tx ${num(e.tx ?? state.rules.tx, 1)} dBm`);
+        if (e.connectors) bits.push(`${e.connectors} connector${e.connectors > 1 ? 's' : ''}`);
+        if (e.splices) bits.push(`${e.splices} splice${e.splices > 1 ? 's' : ''}`);
+        if (e.extra) bits.push(`+${num(e.extra)} extra`);
+        return bits.join(' · ');
+    };
+    const statusClass = (s) => s === 'normal' ? 'ok' : s;
+    const statusName = {normal: 'Normal', marginal: 'Marginal', los: 'No signal', overload: 'Overload'};
+
+    const apply = () => {
+        view.setData(state.elements, state.rules, LB.SCENARIOS[state.scenario]);
+    };
+
+    // ==== setup panel =================================================================================================
+    const renderElements = () => {
+        const sel = view.getSelection();
+        const on = state.elements.filter((e) => e.enabled !== false).length;
+        $('elMeta').textContent = `${state.elements.length} elements · ${on} active`;
+        $('elList').innerHTML = state.elements.map((e, i) => {
+            const field = (label, html) => `<label>${label}</label><div>${html}</div>`;
+            const numIn = (key, step, min, val) => `<input type="number" data-k="${key}" step="${step}" min="${min}" value="${val ?? ''}">`;
+            const edit = [
+                field('Name', `<input type="text" data-k="label" value="${esc(e.label)}">`),
+                field('Type', `<select data-k="kind">${Object.keys(KIND_LABEL).map((k) =>
+                    `<option value="${k}"${k === e.kind ? ' selected' : ''}>${KIND_LABEL[k]}</option>`).join('')}</select>`),
+                i === 0 ? field('Tx power (dBm)', numIn('tx', 0.5, -10, e.tx ?? state.rules.tx)) : '',
+                field('Connectors', numIn('connectors', 1, 0, e.connectors ?? 0)),
+                field('Splices', numIn('splices', 1, 0, e.splices ?? 0)),
+                field('Splitter', `<select data-k="ratio"><option value="">none</option>${RATIOS.map((r) =>
+                    `<option value="${r}"${r === e.ratio ? ' selected' : ''}>1:${r} (${LB.splitterLoss(r, state.rules.splitters)} dB)</option>`).join('')}</select>`),
+                field('Extra loss (dB)', numIn('extra', 0.05, 0, e.extra ?? 0)),
+                e.note ? `<label></label><div class="muted">${esc(e.note)}</div>` : ''
+            ].join('');
+            return `<div class="el${e.enabled === false ? ' off' : ''}${state.open.has(e.id) ? ' open' : ''}${sel === e.id ? ' sel' : ''}"
+                    data-id="${e.id}" style="--c:${elementColor(e)}">
+                <div class="row">
+                    <span class="num">${i + 1}</span>
+                    <span class="name" data-act="select"><b>${esc(e.label)}</b><span>${esc(summary(e))}</span></span>
+                    <button class="ic" data-act="up" title="Move up"${i === 0 ? ' disabled' : ''}>↑</button>
+                    <button class="ic" data-act="down" title="Move down"${i === state.elements.length - 1 ? ' disabled' : ''}>↓</button>
+                    <button class="sw${e.enabled === false ? '' : ' on'}" data-act="toggle" title="In the path"></button>
+                    <button class="ic" data-act="remove" title="Remove">✕</button>
+                    <button class="ic" data-act="open" title="Edit">${state.open.has(e.id) ? '▴' : '▾'}</button>
+                </div>
+                <div class="edit">${edit}</div>
+            </div>`;
+        }).join('');
+    };
+
+    $('elList').addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-act]');
+        const row = ev.target.closest('.el');
+        if (!btn || !row) return;
+        const i = state.elements.findIndex((e) => e.id === row.dataset.id);
+        const e = state.elements[i];
+        switch (btn.dataset.act) {
+            case 'select': view.select(view.getSelection() === e.id ? null : e.id); return;
+            case 'open': state.open.has(e.id) ? state.open.delete(e.id) : state.open.add(e.id); renderElements(); return;
+            case 'toggle': e.enabled = e.enabled === false; break;
+            case 'remove': state.elements.splice(i, 1); break;
+            case 'up': case 'down': {
+                const j = btn.dataset.act === 'up' ? i - 1 : i + 1;
+                [state.elements[i], state.elements[j]] = [state.elements[j], state.elements[i]];
+                // the first element carries no cable; give the one that moved down a patch cord
+                state.elements.forEach((x, k) => { if (k > 0 && !x.cable) x.cable = {kind: 'patch', length: 5}; });
+                break;
+            }
+        }
+        apply();
+    });
+    $('elList').addEventListener('change', (ev) => {
+        const input = ev.target.closest('[data-k]');
+        const row = ev.target.closest('.el');
+        if (!input || !row) return;
+        const e = state.elements.find((x) => x.id === row.dataset.id);
+        const k = input.dataset.k;
+        if (k === 'label' || k === 'kind') e[k] = input.value;
+        else if (k === 'ratio') e.ratio = input.value === '' ? undefined : Number(input.value);
+        else e[k] = Math.max(Number(input.min || -Infinity), Number(input.value) || 0);
+        apply();
+    });
+    $('elList').addEventListener('mouseover', (ev) => {
+        const row = ev.target.closest('.el');
+        view.highlight(row ? row.dataset.id : null);
+    });
+    $('elList').addEventListener('mouseleave', () => view.highlight(null));
+    $('openAll').addEventListener('click', () => { state.elements.forEach((e) => state.open.add(e.id)); renderElements(); });
+    $('closeAll').addEventListener('click', () => { state.open.clear(); renderElements(); });
+    $('addBtn').addEventListener('click', () => {
+        const kind = $('addKind').value;
+        const id = `x${++seq}`;
+        const base = {closure: {splices: 2}, splitter: {ratio: 2, connectors: 2}, adapter: {connectors: 1}, odf: {connectors: 2},
+            roset: {connectors: 1}, generic: {extra: 0.5}}[kind];
+        const at = Math.max(1, state.elements.length - 1);
+        const count = state.elements.filter((e) => e.kind === kind).length + 1;
+        state.elements.splice(at, 0, {id, kind, label: `${KIND_LABEL[kind].split(' ')[0]} ${count}`, ...base,
+            cable: {kind: kind === 'roset' ? 'drop' : 'distribution', length: 100}});
+        state.open.add(id);
+        apply();
+        view.select(id);
+    });
+
+    const renderCables = () => {
+        const kinds = Object.entries(state.rules.cables);
+        $('cabList').innerHTML = state.elements.map((e, i) => {
+            if (i === 0 || !e.cable) return '';
+            const prev = state.elements[i - 1];
+            const step = view.getResult().steps.find((s) => s.type === 'cable' && s.index === i);
+            return `<div class="cab" data-id="${e.id}" style="--c:${cableColor(e.cable.kind)}">
+                <div class="t">${esc(prev.label)} → ${esc(e.label)} <small>${step ? `· ${num(step.loss)} dB` : '· not in the path'}</small></div>
+                <div class="f">
+                    <select data-k="kind">${kinds.map(([k, v]) => `<option value="${k}"${k === e.cable.kind ? ' selected' : ''}>${v.label}</option>`).join('')}</select>
+                    <input type="number" data-k="length" min="0" step="10" value="${e.cable.length}"> m
+                    <input type="number" data-k="attenuation" min="0" step="0.01" value="${e.cable.attenuation ?? ''}"
+                        placeholder="${state.rules.cables[e.cable.kind]?.attenuation ?? ''}" style="width:62px"> dB/km
+                </div>
+            </div>`;
+        }).join('');
+    };
+    $('cabList').addEventListener('change', (ev) => {
+        const input = ev.target.closest('[data-k]');
+        const row = ev.target.closest('.cab');
+        if (!input || !row) return;
+        const e = state.elements.find((x) => x.id === row.dataset.id);
+        const k = input.dataset.k;
+        if (k === 'kind') e.cable.kind = input.value;
+        else if (k === 'attenuation') e.cable.attenuation = input.value === '' ? undefined : Math.max(0, Number(input.value));
+        else e.cable.length = Math.max(0, Number(input.value) || 0);
+        apply();
+    });
+    $('cabList').addEventListener('mouseover', (ev) => {
+        const row = ev.target.closest('.cab');
+        view.highlight(row ? `${row.dataset.id}:cable` : null);
+    });
+    $('cabList').addEventListener('mouseleave', () => view.highlight(null));
+
+    const renderGeneral = () => {
+        const r = state.rules;
+        const f = (label, key, step, obj = r) => `<label>${label}</label><input type="number" data-k="${key}" step="${step}" value="${obj[key]}">`;
+        $('genForm').innerHTML = [
+            '<h4>Receiver (ONT)</h4>',
+            f('Sensitivity — loss of signal (dBm)', 'sensitivity', 0.5),
+            f('Planning target (dBm)', 'ideal', 0.5),
+            f('Overload (dBm)', 'overload', 0.5),
+            '<h4>Per piece</h4>',
+            f('Connector pair (dB)', 'connector', 0.05),
+            f('Fusion splice (dB)', 'splice', 0.01),
+            '<h4>Cable attenuation (dB/km @ 1490 nm)</h4>',
+            ...Object.entries(r.cables).map(([k, v]) =>
+                `<label><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:${v.color};vertical-align:middle;margin-right:6px"></span>${v.label}</label>`
+                + `<input type="number" data-cable="${k}" step="0.01" value="${v.attenuation}">`),
+            '<h4>Scenario</h4>',
+            `<label>Scenarios change connector/splice values, add splitter tolerance, scale the cables and keep a reserve.</label><span></span>`
+        ].join('');
+    };
+    $('genForm').addEventListener('change', (ev) => {
+        const t = ev.target;
+        if (t.dataset.cable) {
+            state.rules.cables = {...state.rules.cables, [t.dataset.cable]: {...state.rules.cables[t.dataset.cable], attenuation: Math.max(0, Number(t.value) || 0)}};
+        } else if (t.dataset.k) {
+            state.rules[t.dataset.k] = Number(t.value) || 0;
+        }
+        apply();
+    });
+
+    document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+        state.tab = b.dataset.tab;
+        document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === `pane-${state.tab}`));
+    }));
+
+    // ==== header, KPIs, legend, details ===============================================================================
+    $('templates').innerHTML = Object.entries(TEMPLATES).map(([k, t]) => `<button data-v="${k}">${t.label}</button>`).join('');
+    $('templates').addEventListener('click', (ev) => {
+        const b = ev.target.closest('button');
+        if (!b) return;
+        load(b.dataset.v);
+        view.select(null);
+        apply();
+    });
+    $('scenario').innerHTML = Object.entries(LB.SCENARIOS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('');
+    $('scenario').value = state.scenario;
+    $('scenario').addEventListener('change', () => { state.scenario = $('scenario').value; apply(); });
+
+    const renderTop = (r) => {
+        document.querySelectorAll('#templates button').forEach((b) => b.classList.toggle('on', b.dataset.v === state.template));
+        const pill = $('pill');
+        pill.className = `pill ${r.status}`;
+        pill.textContent = `${statusName[r.status]} · Rx ${num(r.rx)} dBm`;
+        const cls = statusClass(r.status);
+        const ratios = r.ratios.length > 0 ? r.ratios.map((x) => `1:${x}`).join(' × ') : 'point to point';
+        $('kpis').innerHTML = [
+            ['Tx power', `${num(r.tx)} <small>dBm</small>`, ''],
+            ['Total loss', `${num(r.total)} <small>dB</small>`, ''],
+            ['Rx at the ONT', `${num(r.rx)} <small>dBm</small>`, cls],
+            ['Budget left', `${num(r.margin)} <small>dB</small>`, r.margin < 0 ? 'los' : r.rx < state.rules.ideal ? 'marginal' : 'ok'],
+            ['Status', statusName[r.status], cls],
+            ['ONTs per port', `${r.onts} <small>${ratios}</small>`, '']
+        ].map(([k, v, c]) => `<div class="kpi"><span>${k}</span><b class="${c}">${v}</b></div>`).join('');
+        $('sumLine').textContent = `Total loss ${num(r.total)} dB · Rx ${num(r.rx)} dBm · ${(r.distance / 1000).toFixed(2)} km`;
+    };
+
+    const renderLegend = () => {
+        const used = new Set(state.elements.filter((e, i) => i > 0 && e.enabled !== false && e.cable).map((e) => e.cable.kind));
+        const items = Object.entries(state.rules.cables).filter(([k]) => used.has(k))
+            .map(([k, v]) => `<span class="k" data-kind="${k}"><i style="background:${v.color}"></i>${v.label}</span>`);
+        const splitters = state.elements.filter((e) => e.enabled !== false && e.ratio > 1)
+            .map((e) => `<span class="k"><i style="background:#e8590c;height:10px;width:10px;border-radius:3px"></i>${esc(e.label)}${e.label.includes(`1:${e.ratio}`) ? '' : ` 1:${e.ratio}`}</span>`);
+        $('legend').innerHTML = items.join('') + splitters.join('')
+            + `<span class="speed">Light<span class="seg" id="speed">${[0, 0.5, 1, 2].map((s) =>
+                `<button data-v="${s}"${s === view.getSpeed() ? ' class="on"' : ''}>${s === 0 ? 'off' : `${s}×`}</button>`).join('')}</span></span>`;
+    };
+    $('legend').addEventListener('click', (ev) => {
+        const b = ev.target.closest('#speed button');
+        if (!b) return;
+        view.setSpeed(Number(b.dataset.v));
+        renderLegend();
+    });
+
+    const renderDetail = () => {
+        const id = view.getSelection();
+        const r = view.getResult();
+        const st = r.steps.find((s) => s.type === 'element' && s.id === id);
+        const e = state.elements.find((x) => x.id === id);
+        if (!st || !e) {
+            $('detail').innerHTML = `<span class="muted">Click an element in the schematic or the list for its figures.
+                The worst point of this path is <b>${esc(worstStep(r))}</b>.</span>`;
+            return;
+        }
+        const p = st.parts;
+        const parts = [p.connectors && `${num(p.connectors)} connectors`, p.splices && `${num(p.splices)} splices`,
+            p.splitter && `${num(p.splitter)} splitter`, p.extra && `${num(p.extra)} extra`].filter(Boolean).join(' + ');
+        $('detail').innerHTML = `<b class="n">${esc(e.label)}</b> <span class="muted">${KIND_LABEL[e.kind]}${e.note ? ` — ${esc(e.note)}` : ''}</span>
+            <div class="nums"><span>In <b>${num(st.in)} dBm</b></span><span>Out <b>${num(st.out)} dBm</b></span>
+            <span>Loss <b>${num(st.loss)} dB</b>${parts ? ` <span class="muted">(${parts})</span>` : ''}</span>
+            <span>Distance <b>${Math.round(st.from).toLocaleString('en')} m</b></span>
+            <span>To LOS <b>${num(st.out - state.rules.sensitivity)} dB</b></span></div>`;
+    };
+    const worstStep = (r) => {
+        const s = [...r.steps].sort((a, b) => b.loss - a.loss)[0];
+        return s ? `${s.label} (${num(s.loss)} dB)` : '—';
+    };
+
+    const renderSteps = (r) => {
+        const sel = view.getSelection();
+        $('steps').innerHTML = `<tr><th>#</th><th>Component</th><th class="r">Length</th><th class="r">Loss</th><th class="r">Out</th></tr>`
+            + r.steps.map((s, i) => `<tr class="click${s.id === sel ? ' hl' : ''}" data-id="${s.id}">
+                <td class="muted">${i + 1}</td>
+                <td>${s.type === 'cable' ? `<span style="color:${cableColor(s.kind)}">━</span> ` : ''}${esc(s.label)}</td>
+                <td class="r">${s.type === 'cable' ? `${Math.round(s.to - s.from).toLocaleString('en')} m` : ''}</td>
+                <td class="r">${num(s.loss)} dB</td>
+                <td class="r" style="color:${view.powerColor(s.out)}">${num(s.out)} dBm</td></tr>`).join('')
+            + (r.breakdown.reserve > 0 ? `<tr><td></td><td>Scenario reserve</td><td></td><td class="r">${num(r.breakdown.reserve)} dB</td>
+                <td class="r">${num(r.rx)} dBm</td></tr>` : '');
+        const b = r.breakdown;
+        const parts = [['Splitters', b.splitters, '#e8590c'], ['Cable', b.cable, '#3b74e8'], ['Connectors', b.connectors, '#8b5cf6'],
+            ['Splices', b.splices, '#2f9e8f'], ['Extra', b.extra, '#d4a03a'], ['Reserve', b.reserve, '#9aa3b2']].filter((p) => p[1] > 0.001);
+        const total = parts.reduce((s, p) => s + p[1], 0) || 1;
+        const sc = LB.SCENARIOS[state.scenario];
+        $('figures').innerHTML = `<table><tr><th>Loss by cause</th><th class="r">dB</th><th class="r">share</th></tr>
+            ${parts.map(([n, v, c]) => `<tr><td><span style="color:${c}">■</span> ${n}</td><td class="r">${num(v)}</td>
+                <td class="r">${Math.round(v / total * 100)} %</td></tr>`).join('')}</table>
+            <div class="bars">${parts.map(([, v, c]) => `<div style="width:${v / total * 100}%;background:${c}"></div>`).join('')}</div>
+            <table style="margin-top:10px"><tr><th>Splitter</th>${RATIOS.map((x) => `<th class="r">1:${x}</th>`).join('')}</tr>
+            <tr><td class="muted">dB</td>${RATIOS.map((x) => `<td class="r">${LB.splitterLoss(x, state.rules.splitters)}</td>`).join('')}</tr></table>
+            <div class="note">Scenario <b>${esc(sc.label)}</b>: connector ${num(sc.connector ?? state.rules.connector)} dB,
+                splice ${num(sc.splice ?? state.rules.splice)} dB, splitters ${sc.splitterExtra ? `${sc.splitterExtra > 0 ? '+' : ''}${num(sc.splitterExtra)} dB` : 'as listed'},
+                cables ×${num(sc.cableFactor ?? 1)}${sc.reserve ? `, reserve ${num(sc.reserve)} dB` : ''}.
+                With ${num(r.margin)} dB left, another <b>${(LB.reach(r, state.rules.cables.feeder.attenuation) / 1000).toFixed(1)} km</b> of feeder would still reach LOS.</div>`;
+    };
+    $('steps').addEventListener('click', (ev) => {
+        const tr = ev.target.closest('tr[data-id]');
+        if (tr && !tr.dataset.id.endsWith(':cable')) view.select(tr.dataset.id);
+    });
+    $('steps').addEventListener('mouseover', (ev) => {
+        const tr = ev.target.closest('tr[data-id]');
+        view.highlight(tr ? tr.dataset.id : null);
+    });
+    $('steps').addEventListener('mouseleave', () => view.highlight(null));
+
+    // ==== wiring ======================================================================================================
+    const syncUrl = () => {
+        const q = new URLSearchParams();
+        if (state.template !== 'ftth') q.set('template', state.template);
+        if (state.scenario !== 'normal') q.set('scenario', state.scenario);
+        if (view.getSelection()) q.set('select', view.getSelection());
+        if (state.theme === 'dark') q.set('theme', 'dark');
+        const s = q.toString();
+        history.replaceState(null, '', s ? `?${s}` : location.pathname);
+    };
+    const renderAll = () => {
+        const r = view.getResult();
+        renderTop(r);
+        renderElements();
+        renderCables();
+        renderGeneral();
+        renderLegend();
+        renderDetail();
+        renderSteps(r);
+        syncUrl();
+    };
+    view.on('change', () => renderAll());
+    view.on('select', () => { renderElements(); renderDetail(); renderSteps(view.getResult()); syncUrl(); });
+    view.on('hover', (h) => {
+        document.querySelectorAll('.el').forEach((el) => el.classList.toggle('hl', h !== null && el.dataset.id === h.id));
+        document.querySelectorAll('#steps tr[data-id]').forEach((tr) => tr.classList.toggle('hl', h !== null && tr.dataset.id === h.id
+            || tr.dataset.id === view.getSelection()));
+    });
+
+    const applyTheme = () => {
+        document.body.classList.toggle('dark', state.theme === 'dark');
+        $('theme').textContent = state.theme === 'dark' ? 'Light' : 'Dark';
+        view.setTheme(state.theme === 'dark' ? 'dark' : {...J.ChartTheme.light, background: '#ffffff'});
+    };
+    $('theme').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        syncUrl();
+    });
+
+    applyTheme();
+    renderAll();
+    if (params.get('select')) view.select(params.get('select'));
+})();
+</script>
+</body>
+</html>

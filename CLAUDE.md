@@ -465,6 +465,21 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `quillstack/api`, six tags: pip cache deleted a layer too late, numpy/pandas, cleaned Dockerfile on a patched base,
   .git + dump in the context, multi-stage on python:3.12-slim; `?v=&compare=&color=&path=&file=&theme=`).
 
+  Fibre link budget (canvas, `jsngraph/chart`): pure `LinkBudget` — a chain of `FiberElement`s (kind olt/odf/adapter/closure/
+  splitter/roset/ont/generic, `connectors`, `splices`, `ratio`, `extra`, fixed `loss`, `tx`, the `cable` leading *into* it,
+  `enabled: false` = skipped with its cable) walked from the transmitter: loss = connectors × connector + splices × splice +
+  splitter table (`SPLITTERS`, else 3.4 dB per doubling + 0.3) + cable km × dB/km; `rules` (tx, sensitivity = LOS, ideal =
+  planning target, overload, cable kinds with colour) and `SCENARIOS` normal/best/worst/aged (connector/splice override,
+  splitter tolerance, cable factor, reserve); result = steps with in/out/distance/parts, rx, margin, status
+  normal/marginal/los/overload, onts (product of ratios), breakdown by cause, `reach`. `LinkBudgetLayout` (pure): columns
+  left → right, a splitter steps the main path down and fans out its other outputs as a comb (ghosts of the next element,
+  the last one a "+n" pill), one main polyline for the light. `LinkBudgetView`: glyph per kind, cables by kind with
+  length labels, light dots dimming with the power (`speed`, 0 = still), power under every node (status colours; overload
+  only at the receiver), power profile below aligned to the columns with target/LOS lines, hover tooltip (`hover`), click
+  = `select`, `highlight(id | '<id>:cable')` from outside, `change` with every new result. Tests `test/LinkBudget.test.ts`,
+  `test/LinkBudgetDom.test.ts`. Example: `examples/fiber.html` (invented FTTH/FTTB/rural plants; editable element list,
+  cables, rules; KPIs, breakdown; `?template=&scenario=&select=&theme=dark`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =
