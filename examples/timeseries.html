@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — time series patterns</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --ink: #eef1fb; --sub: #9aa3c4; --dim: #646d8f; --line: rgba(130,150,220,.16); --card: rgba(13,18,40,.72);
+        --trend: #36d6e7; --season: #ff6fb5; --cycle: #f5c542; --noise: #3ddc97; --break: #a98bff; --var: #ff9a4d;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    html, body { background: #0a0d22; }
+    body { color: var(--ink);
+        background:
+            linear-gradient(rgba(120,140,255,.045) 1px, transparent 1px) 0 0 / 34px 34px,
+            linear-gradient(90deg, rgba(120,140,255,.045) 1px, transparent 1px) 0 0 / 34px 34px,
+            radial-gradient(ellipse at 80% 0%, rgba(110,60,200,.35), transparent 55%),
+            radial-gradient(ellipse at 0% 60%, rgba(20,90,160,.25), transparent 50%),
+            #0a0d22; background-attachment: fixed; }
+    #nav { background: rgba(10,13,34,.85); border-bottom-color: var(--line); }
+    main { max-width: 1180px; margin: 0 auto; padding: 34px 20px 70px; }
+    .kicker { font: 500 12px var(--mono); letter-spacing: .18em; color: var(--sub); display: flex; justify-content: space-between; align-items: center; }
+    .kicker .tag { letter-spacing: 0; font: 13px system-ui, sans-serif; color: var(--ink); border: 1px solid var(--line); background: rgba(20,26,60,.7);
+        padding: 6px 12px; border-radius: 99px; }
+    .kicker .tag i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: conic-gradient(var(--season), var(--cycle), var(--trend), var(--break), var(--season)); }
+    h1 { margin: 14px 0 6px; font-size: clamp(32px, 5vw, 54px); line-height: 1.04; letter-spacing: -.03em; }
+    h1 span { display: block; background: linear-gradient(90deg, var(--trend), #5ab8ff 60%, var(--break)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--sub); font-size: 15px; margin: 0 0 26px; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+    .probe { padding: 14px 14px 16px; }
+    .probe .k { font: 600 10.5px var(--mono); letter-spacing: .12em; color: var(--trend); }
+    .probe h3 { margin: 4px 0 12px; font-size: 17px; }
+    .panel { height: 116px; border: 1px solid var(--line); border-radius: 10px; background: rgba(5,8,24,.65); margin-bottom: 9px; overflow: hidden; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+    .kpis div { padding: 2px 12px; border-left: 1px solid var(--line); }
+    .kpis div:first-child { border-left: 0; padding-left: 4px; }
+    .kpis span { display: block; color: var(--sub); font-size: 12px; }
+    .kpis b { display: block; font-size: 26px; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .legend { display: grid; gap: 6px; }
+    .item { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: center; padding: 9px 10px; border-radius: 12px; cursor: pointer;
+        border: 1px solid transparent; transition: background .15s, border-color .15s; }
+    .item:hover, .item.on { background: rgba(30,38,80,.55); border-color: var(--line); }
+    .icon { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+        background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .icon svg { width: 22px; height: 22px; stroke: var(--c); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .item b { display: block; color: var(--c); font-size: 18px; letter-spacing: -.01em; }
+    .item span { color: var(--sub); font-size: 13px; }
+    .tools { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin: 44px 0 16px; padding: 12px 16px; }
+    .tools label { display: flex; align-items: center; gap: 8px; color: var(--sub); font-size: 13px; }
+    .tools input[type=range] { width: 130px; accent-color: var(--trend); }
+    .tools output { font: 12px var(--mono); color: var(--ink); min-width: 34px; }
+    .tools button { background: rgba(30,38,80,.7); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: 13px system-ui, sans-serif; cursor: pointer; }
+    .tools button:hover { border-color: var(--trend); }
+    h2 { font-size: 24px; letter-spacing: -.02em; margin: 34px 0 4px; }
+    h2 + p { color: var(--sub); margin: 0 0 16px; font-size: 14px; max-width: 760px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .pcard { padding: 13px 13px 12px; transition: box-shadow .2s, border-color .2s; }
+    .pcard.flash { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 34px color-mix(in srgb, var(--c) 35%, transparent); }
+    .pcard header { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; margin-bottom: 9px; }
+    .pcard .icon { width: 34px; height: 34px; }
+    .pcard h4 { margin: 0; font-size: 15px; color: var(--c); }
+    .pcard header span { color: var(--sub); font-size: 12px; }
+    .pcard .panel { height: 132px; margin: 0; }
+    .print { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 9px; }
+    .print div { font: 10.5px var(--mono); color: var(--dim); padding: 5px 6px; border-radius: 6px; border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .print div b { display: block; font-weight: 600; font-size: 11.5px; color: var(--sub); }
+    .print div.hit { border-color: color-mix(in srgb, var(--c) 60%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+    .print div.hit b { color: var(--c); }
+    .note { margin-top: 18px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(245,197,66,.35); background: rgba(245,197,66,.07); color: #e9dcae; font-size: 13.5px; line-height: 1.5; }
+    .note b { color: var(--cycle); }
+    .quiz .pcard h4 { color: var(--ink); }
+    .quiz select { width: 100%; background: rgba(20,26,60,.9); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: 13px system-ui, sans-serif; }
+    .quiz .pcard.right { border-color: var(--noise); }
+    .quiz .pcard.wrong { border-color: #ff5c7a; }
+    .quiz .verdict { font: 12px var(--mono); margin-top: 7px; min-height: 16px; }
+    .score { font: 600 15px var(--mono); color: var(--ink); }
+    @media (max-width: 900px) {
+        .hero { grid-template-columns: 1fr; }
+        .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+        main { padding: 22px 12px 50px; }
+        .grid { grid-template-columns: 1fr; }
+        .kpis b { font-size: 20px; }
+        .kicker .tag { display: none; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="timeseries.html" class="active">Time series patterns</a>
+</nav>
+<main>
+    <div class="kicker">TIME SERIES ANALYTICS <span class="tag"><i></i>RollingWindowChart</span></div>
+    <h1>Time series<span>patterns &amp; components</span></h1>
+    <p class="lead">Six core signals, each probed with a live rolling-window band. Point at any chart to move every probe.</p>
+
+    <section class="hero">
+        <div class="card probe">
+            <div class="k">ROLLING WINDOW PROBE · w = <span id="wLabel">13</span></div>
+            <h3>Flat vs. drifting vs. fanning</h3>
+            <div class="panel" id="h-noise"></div>
+            <div class="panel" id="h-trend"></div>
+            <div class="panel" id="h-var"></div>
+            <div class="kpis">
+                <div><span>White noise</span><b id="kNoise" style="color:var(--noise)">FLAT</b></div>
+                <div><span>Trend drift</span><b id="kTrend" style="color:var(--trend)">+0</b></div>
+                <div><span>Variance fan</span><b id="kVar" style="color:var(--var)">σ ×1.0</b></div>
+            </div>
+        </div>
+        <div class="legend" id="legend"></div>
+    </section>
+
+    <div class="card tools">
+        <label>Window <input type="range" id="w" min="5" max="41" step="2" value="13"><output id="wOut">13</output></label>
+        <label>Noise <input type="range" id="noise" min="0.4" max="2" step="0.1" value="1"><output id="noiseOut">1.0×</output></label>
+        <label>Band <select id="sigma" style="background:rgba(20,26,60,.9);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px"><option value="1">± 1σ</option><option value="2">± 2σ</option></select></label>
+        <button id="reseed">New sample</button>
+        <button id="pause">Pause probes</button>
+    </div>
+
+    <h2>Six patterns, side by side</h2>
+    <p>Below each chart its fingerprint over the whole series: least-squares <b>slope</b>, strongest <b>autocorrelation</b> period,
+        most likely <b>break</b> (Welch |t| of the mean shift), and how much the <b>spread</b> grows (σ of the last third ÷ the first).
+        Lit boxes pass the test.</p>
+    <div class="grid" id="grid"></div>
+    <div class="note"><b>Watch out:</b> cycles are often mistaken for seasonality — their waves have no fixed length, so the
+        autocorrelation peak is weak or wanders between samples. A long cycle can also pass for a trend or a break inside a short
+        window, and ignoring a break or growing variance makes forecast intervals too narrow or too wide.</div>
+
+    <h2>Can you tell them apart?</h2>
+    <p>The same six patterns, shuffled from a fresh sample and unlabelled. Pick a name for each, then check.</p>
+    <div class="card tools" style="margin:0 0 14px">
+        <button id="quizNew">New round</button>
+        <button id="quizCheck">Check</button>
+        <span class="score" id="score"></span>
+    </div>
+    <div class="grid quiz" id="quiz"></div>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {RollingWindowChart, RollingStats, Random} = JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const N = 240;
+    const ICONS = {
+        trend: '<path d="M3 18 L10 12 L14 14 L21 5"/><path d="M16 5h5v5"/>',
+        season: '<path d="M2 12c2-6 4-6 5 0s3 6 5 0 3-6 5 0 3 6 5 0"/>',
+        cycle: '<path d="M2 14l3-5 2 6 3-9 3 10 2-4 3 3 4-6"/>',
+        noise: '<path d="M2 12h2l1-3 2 6 1-4 2 3 1-2 2 3 2-5 1 4 2-2h4"/>',
+        break: '<path d="M3 17h8v-9h10"/><path d="M11 4v4" stroke-dasharray="2 2"/>',
+        var: '<path d="M3 12 21 5M3 12l18 7M3 12h18"/>'
+    };
+    const PATTERNS = [
+        {id: 'trend', name: 'Trend', c: 'var(--trend)', hex: '#36d6e7', desc: 'Long-run upward or downward drift.'},
+        {id: 'season', name: 'Seasonality', c: 'var(--season)', hex: '#ff6fb5', desc: 'Fixed-period calendar rhythm.'},
+        {id: 'cycle', name: 'Cyclicality', c: 'var(--cycle)', hex: '#f5c542', desc: 'Multi-year waves of shifting length.'},
+        {id: 'noise', name: 'White Noise', c: 'var(--noise)', hex: '#3ddc97', desc: 'Flat mean and spread; stationary.'},
+        {id: 'break', name: 'Structural Break', c: 'var(--break)', hex: '#a98bff', desc: 'Abrupt regime jump at t = τ.'},
+        {id: 'var', name: 'Non-Stationary Variance', c: 'var(--var)', hex: '#ff9a4d', desc: 'Flat mean; widening volatility.'}
+    ];
+    const byId = Object.fromEntries(PATTERNS.map((p) => [p.id, p]));
+
+    // ── made-up series (seeded) ──
+    const make = (id, seed, k) => {
+        const r = new Random(seed * 101 + id.length * 7);
+        const v = [];
+        if (id === 'trend') for (let t = 0; t < N; t++) v.push(20 + 0.27 * t + r.normal(0, 3 * k));
+        if (id === 'season') { const ph = r.range(0, 6); for (let t = 0; t < N; t++) v.push(10 * Math.sin(2 * Math.PI * t / 12 + ph) + 4 * Math.sin(2 * Math.PI * t / 6 + 1 + ph) + r.normal(0, 1.6 * k)); }
+        if (id === 'cycle') {
+            let phase = r.range(0, 6), period = r.range(30, 55), amp = 8;
+            for (let t = 0; t < N; t++) {
+                period = Math.max(26, Math.min(70, period + r.normal(0, 0.9)));
+                amp = Math.max(4, Math.min(12, amp + r.normal(0, 0.25)));
+                phase += 2 * Math.PI / period;
+                v.push(amp * Math.sin(phase) + r.normal(0, 1.5 * k));
+            }
+        }
+        if (id === 'noise') for (let t = 0; t < N; t++) v.push(r.normal(0, k));
+        if (id === 'break') { const tau = Math.round(N * r.range(0.42, 0.66)); for (let t = 0; t < N; t++) v.push((t >= tau ? 4.5 : 0) + r.normal(0, k)); }
+        if (id === 'var') for (let t = 0; t < N; t++) v.push(r.normal(0, (0.35 + 2.6 * Math.pow(t / N, 1.6)) * k));
+        return v;
+    };
+
+    // ── fingerprints ──
+    const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const sd = (xs) => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); };
+    const fingerprint = (v) => {
+        const slope = RollingStats.slope(v);
+        const resid = sd(RollingStats.detrend(v));
+        const per = RollingStats.period(v, 3, 80, 0.3);
+        const br = RollingStats.breakPoint(v, 12);
+        // a break only counts when one step explains the series better than a straight line (else every trend is a "break")
+        const stepSd = br === null ? Infinity : sd(v.map((x, i) => x - (i < br.index ? mean(v.slice(0, br.index)) : mean(v.slice(br.index)))));
+        const ratio = RollingStats.varianceRatio(v);
+        return {
+            slope: {hit: Math.abs(slope * N) > 2.5 * resid, text: (slope >= 0 ? '+' : '') + (slope * 100).toFixed(1) + '/100'},
+            period: {hit: per !== null && per.r > 0.55, text: per ? `lag ${per.lag} · r ${per.r.toFixed(2)}` : 'none'},
+            brk: {hit: br !== null && br.score > 12 && stepSd < 0.85 * resid, text: br ? `t=${br.index} · |t| ${br.score.toFixed(0)}` : 'none'},
+            ratio: {hit: ratio > 2.5, text: '×' + ratio.toFixed(1)}
+        };
+    };
+
+    // ── readouts in the chart's chip ──
+    const firstWin = (v, w) => RollingStats.window(v, 0, w);
+    const readouts = {
+        noise: (s, v) => { const g = sd(v); return Math.abs(s.mean) < 2.5 * g / Math.sqrt(s.to - s.from + 1) ? 'FLAT μ · σ' : `μ ${s.mean >= 0 ? '+' : ''}${s.mean.toFixed(2)}`; },
+        trend: (s, v) => `μ↑ ${fmtSigned(s.mean - firstWin(v, s.to - s.from + 1).mean)}`,
+        season: (s, v) => { const p = RollingStats.period(v, 3, 80, 0.3); return p ? `P = ${p.lag} · σ ${s.std.toFixed(1)}` : `σ ${s.std.toFixed(1)}`; },
+        cycle: (s) => (s.slope > 0.15 ? '↗ rising' : s.slope < -0.15 ? '↘ falling' : '⟷ turning'),
+        break: (s, v) => { const b = RollingStats.breakPoint(v, 12); if (!b) return ''; return b.index > s.from && b.index <= s.to ? 'BREAK' : `Δμ ${fmtSigned(s.mean - firstWin(v, s.to - s.from + 1).mean)}`; },
+        var: (s, v) => `σ ×${(s.std / Math.max(1e-9, firstWin(v, s.to - s.from + 1).std)).toFixed(1)}`
+    };
+    const fmtSigned = (x) => (x >= 0 ? '+' : '') + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1));
+
+    // ── state ──
+    let seed = Number(q.get('seed') ?? 7) || 7;
+    let noise = 1;
+    let w = Number(q.get('w') ?? 13) || 13;
+    let paused = false;
+    const groups = {hero: [], grid: [], quiz: []};
+
+    const chart = (el, pat, opts = {}) => new RollingWindowChart(el, {
+        color: pat.hex, window: w, readout: readouts[pat.id], ...opts
+    });
+
+    // a group shares one probe: the first chart walks, the others follow; pointing at any moves all
+    const link = (list) => {
+        list.forEach((c, i) => {
+            c.setAuto(i === 0);
+            c.on('probe', (e) => {
+                if (e.source === 'api') return;
+                list.forEach((o) => o !== c && o.setProbe(e.index));
+                if (e.source === 'pointer') list[0].setAuto(false);
+            });
+            c.on('probeRelease', (e) => { list[0].setProbe(e.index); list[0].setAuto(!paused); });
+        });
+    };
+
+    // hero: noise, trend, variance
+    const heroIds = [['h-noise', 'noise'], ['h-trend', 'trend'], ['h-var', 'var']];
+    heroIds.forEach(([el, id]) => groups.hero.push(chart(document.getElementById(el), byId[id], {label: byId[id].name})));
+    link(groups.hero);
+    groups.hero[0].on('probe', () => {
+        const [cn, ct, cv] = groups.hero;
+        const sn = cn.getStats(), st = ct.getStats(), sv = cv.getStats();
+        const vn = cn.getValues(), vt = ct.getValues(), vv = cv.getValues();
+        const g = sd(vn);
+        document.getElementById('kNoise').textContent = Math.abs(sn.mean) < 2.5 * g / Math.sqrt(sn.to - sn.from + 1) ? 'FLAT' : (sn.mean >= 0 ? '+' : '') + sn.mean.toFixed(2);
+        document.getElementById('kTrend').textContent = 'μ ' + fmtSigned(st.mean - firstWin(vt, w).mean);
+        document.getElementById('kVar').textContent = 'σ ×' + (sv.std / Math.max(1e-9, firstWin(vv, w).std)).toFixed(1);
+    });
+
+    // legend
+    const legend = document.getElementById('legend');
+    PATTERNS.forEach((p) => {
+        const d = document.createElement('div');
+        d.className = 'item';
+        d.style.setProperty('--c', p.c);
+        d.innerHTML = `<div class="icon"><svg viewBox="0 0 24 24">${ICONS[p.id]}</svg></div><div><b>${p.name}</b><span>${p.desc}</span></div>`;
+        d.onclick = () => {
+            const card = document.querySelector(`#grid [data-id="${p.id}"]`);
+            card.scrollIntoView({behavior: 'smooth', block: 'center'});
+            card.classList.add('flash');
+            setTimeout(() => card.classList.remove('flash'), 1600);
+        };
+        legend.appendChild(d);
+    });
+
+    // grid of six
+    const grid = document.getElementById('grid');
+    const prints = {};
+    PATTERNS.forEach((p) => {
+        const card = document.createElement('div');
+        card.className = 'card pcard';
+        card.dataset.id = p.id;
+        card.style.setProperty('--c', p.c);
+        card.innerHTML = `<header><div class="icon"><svg viewBox="0 0 24 24">${ICONS[p.id]}</svg></div><div><h4>${p.name}</h4><span>${p.desc}</span></div></header>
+            <div class="panel"></div><div class="print"></div>`;
+        grid.appendChild(card);
+        groups.grid.push(chart(card.querySelector('.panel'), p));
+        prints[p.id] = card.querySelector('.print');
+    });
+    link(groups.grid);
+
+    const renderPrint = (el, v) => {
+        const f = fingerprint(v);
+        el.innerHTML = [['slope', f.slope], ['period', f.period], ['break', f.brk], ['spread', f.ratio]]
+            .map(([k, x]) => `<div class="${x.hit ? 'hit' : ''}" title="${k}: ${x.text}"><b>${k}</b>${x.text}</div>`).join('');
+    };
+
+    const fill = () => {
+        groups.hero.forEach((c, i) => c.setValues(make(heroIds[i][1], seed, noise)));
+        PATTERNS.forEach((p, i) => {
+            const v = make(p.id, seed, noise);
+            groups.grid[i].setValues(v);
+            renderPrint(prints[p.id], v);
+        });
+    };
+
+    // ── quiz ──
+    const quiz = document.getElementById('quiz');
+    let answers = [];
+    const newRound = () => {
+        groups.quiz.forEach((c) => c.destroy());
+        groups.quiz = [];
+        quiz.innerHTML = '';
+        document.getElementById('score').textContent = '';
+        const r = new Random(Date.now() % 100000);
+        answers = r.shuffle(PATTERNS.map((p) => p.id));
+        const qs = r.int(1000, 9999);
+        answers.forEach((id, k) => {
+            const card = document.createElement('div');
+            card.className = 'card pcard';
+            card.style.setProperty('--c', 'var(--trend)');
+            card.innerHTML = `<header><div class="icon" style="--c:#8c95b8"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V14M12 18h.01"/></svg></div>
+                <div><h4>Signal ${String.fromCharCode(65 + k)}</h4><select><option value="">Which pattern?</option>${PATTERNS.map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div></header>
+                <div class="panel"></div><div class="verdict"></div>`;
+            quiz.appendChild(card);
+            groups.quiz.push(new RollingWindowChart(card.querySelector('.panel'), {color: '#b9c3e6', window: w, sigma, readout: RollingWindowChart.defaultReadout, values: make(id, qs, noise)}));
+        });
+        link(groups.quiz);
+        if (paused) groups.quiz.forEach((c) => c.setPaused(true));
+    };
+    document.getElementById('quizNew').onclick = newRound;
+    document.getElementById('quizCheck').onclick = () => {
+        let right = 0;
+        [...quiz.children].forEach((card, k) => {
+            const pick = card.querySelector('select').value;
+            const ok = pick === answers[k];
+            right += ok ? 1 : 0;
+            const p = byId[answers[k]];
+            card.classList.toggle('right', ok);
+            card.classList.toggle('wrong', !ok);
+            card.querySelector('.verdict').innerHTML = ok ? `<span style="color:var(--noise)">✓ ${p.name}</span>` : `<span style="color:#ff5c7a">✗</span> it was <span style="color:${p.c}">${p.name}</span>`;
+            groups.quiz[k].setColor(p.hex);
+        });
+        document.getElementById('score').textContent = `${right} / 6` + (right === 6 ? ' — perfect' : '');
+    };
+
+    // ── controls ──
+    const all = () => [...groups.hero, ...groups.grid, ...groups.quiz];
+    const setW = (v) => {
+        w = v;
+        document.getElementById('wOut').textContent = v;
+        document.getElementById('wLabel').textContent = v;
+        all().forEach((c) => c.setWindow(v));
+    };
+    document.getElementById('w').oninput = (e) => setW(Number(e.target.value));
+    document.getElementById('noise').oninput = (e) => {
+        noise = Number(e.target.value);
+        document.getElementById('noiseOut').textContent = noise.toFixed(1) + '×';
+    };
+    document.getElementById('noise').onchange = () => { fill(); newRound(); };
+    let sigma = q.get('sigma') === '2' ? 2 : 1;
+    document.getElementById('sigma').onchange = (e) => { sigma = Number(e.target.value); all().forEach((c) => c.setSigma(sigma)); };
+    document.getElementById('reseed').onclick = () => { seed = Math.floor(Math.random() * 9000) + 1; fill(); };
+    document.getElementById('pause').onclick = (e) => {
+        paused = !paused;
+        all().forEach((c) => c.setPaused(paused));
+        e.target.textContent = paused ? 'Play probes' : 'Pause probes';
+    };
+
+    document.getElementById('sigma').value = String(sigma);
+    all().forEach((c) => c.setSigma(sigma));
+    document.getElementById('w').value = w;
+    setW(w);
+    fill();
+    newRound();
+    window.charts = groups;
+})();
+</script>
+</body>
+</html>

@@ -546,6 +546,20 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `?example=fox|harbour|code|sky&step=&p=&open=L23&color=kind&tab=params`). Idea after a "Neural Atlas" Qwen infographic,
   own design and data.
 
+  `RollingWindowChart` (canvas, `jsngraph/chart`): a time series with a rolling band (centred mean ± `sigma`·σ, dashed rolling
+  mean) and a probe — a translucent window of `window` points that walks along by itself (`auto`, `speed` pts/s, loops) or
+  follows the pointer, re-strokes its part of the line white and shows mean ± σ; chip top-right from `readout(stats, values)`
+  (default μ · σ), `label` top-left, line drawn in on `setValues` (`reveal` ms), glow. Events `probe {index, stats, source
+  auto|pointer|api}` (also from `setProbe`, so linked charts update their readouts) and `probeRelease`; `setWindow`,
+  `setSigma`, `setColor`, `setLabel`, `setAuto`, `setPaused`, `getStats`, `advance`. Transparent background by default (the
+  page's card shows through; kept across `setTheme`). Pure `RollingStats`: `rolling` (prefix sums, window shrinks at the ends),
+  `window`, `slope`, `detrend`, `acf`, `period` (highest ACF peak of the detrended series that rises `prominence` above the dip
+  before it — a step's slowly decaying ACF has none), `breakPoint` (max Welch |t| split), `varianceRatio` (last ÷ first part of
+  the detrended σ); `test/RollingWindow.test.ts`. Example: `examples/timeseries.html` (after a statsmania reel: six made-up
+  patterns — trend, seasonality, cyclicality, white noise, structural break, non-stationary variance —; hero card with three
+  linked probes + live KPIs, legend, grid with per-pattern readouts and a fingerprint (slope / period / break only when a step
+  beats a line / spread), "watch out" note, shuffled quiz; window / noise / band controls; `?seed=&w=&sigma=2`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

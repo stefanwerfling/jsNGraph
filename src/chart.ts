@@ -152,3 +152,7 @@ export { ModelAtlas } from './chart/ModelAtlas';
 export type {
     AtlasExpertPick, AtlasPass, AtlasModel, AtlasColorBy, ModelAtlasOptions, AtlasStageEvent, ModelAtlasEvents
 } from './chart/ModelAtlas';
+export { RollingStats } from './chart/RollingStats';
+export type { WindowStats, BreakPoint } from './chart/RollingStats';
+export { RollingWindowChart } from './chart/RollingWindowChart';
+export type { RollingWindowChartOptions, RollingWindowChartEvents } from './chart/RollingWindowChart';
