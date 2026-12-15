@@ -23,7 +23,8 @@ const query = {gomera: '?t=95', releases: '?select=lumen@3.0.0', storyboard: '#c
     handoff: '?t=5.4&auto=1', assistant: '?state=speaking', tokenatlas: '?step=3&p=0.62',
     portal: '?live=0',
     gatemap: '?world=abydos',
-    solar: '?live=0'};
+    solar: '?live=0',
+    warehouse: '?intro=0&fault=1'};
 const waits = {harnessrl: 4000, atlas: 6000, vault: 5000, livingmap: 6000, knowledge: 4000, monitoring: 4000, netview: 4000, 'seabird-radar': 6200, gomera: 6000, moonphase: 2500, smartcity: 2500, encounters: 4000, socialsky: 2500, sightingcloud: 3000};
 
 const which = (...names) => {

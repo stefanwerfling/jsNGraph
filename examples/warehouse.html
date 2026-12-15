@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — warehouse twin</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root {
+        --wh-bg: #15171d; --wh-panel: rgba(24, 27, 35, 0.94); --wh-line: #2c313d; --wh-text: #e5e9f0; --wh-dim: #8b93a3;
+        --wh-faint: #5d6474; --wh-accent: #3b82f6; --wh-accent-soft: #1e3a66; --wh-ok: #34d399; --wh-bad: #ef4444;
+        --wh-bad-bg: rgba(127, 29, 29, 0.35); --wh-amber: #f5a524; --wh-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        --wh-cyan: #5eead4;
+    }
+    html, body { background: var(--wh-bg); color: var(--wh-text); }
+    body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    #stage { position: relative; flex: 1; min-height: 0; }
+    #view { position: absolute; inset: 0; }
+
+    .glass { background: var(--wh-panel); border: 1px solid var(--wh-line); border-radius: 14px; backdrop-filter: blur(6px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+
+    /* slice panel */
+    #slice { position: absolute; left: 14px; top: 14px; width: 172px; padding: 12px 12px 14px; user-select: none; }
+    #slice .head { white-space: nowrap; display: flex; align-items: center; gap: 8px; font: 500 13px var(--wh-mono); color: var(--wh-dim); }
+    #slice .head i { width: 10px; height: 10px; border-radius: 3px; background: var(--wh-accent); }
+    #slice .axes { margin-left: auto; display: flex; gap: 2px; }
+    #slice .axes button { font: 600 10.5px var(--wh-mono); color: var(--wh-faint); background: none; border: 1px solid transparent;
+        border-radius: 5px; padding: 1px 5px; cursor: pointer; }
+    #slice .axes button.on { color: var(--wh-text); border-color: var(--wh-line); background: #20242e; }
+    #all { margin: 10px 0 4px; width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+        border-radius: 8px; border: 1px solid var(--wh-line); background: #1d2029; color: var(--wh-text); font: 600 13px system-ui;
+        cursor: pointer; }
+    #all svg { width: 15px; height: 15px; color: var(--wh-dim); }
+    #all span { flex: 1; text-align: center; }
+    #all.on { background: #1f5fbf; border-color: #2f6fd0; }
+    #all.on svg { color: #dbeafe; }
+    #track { position: relative; height: 230px; margin: 18px 0 20px 34px; width: 6px; border-radius: 3px; background: #2a2f3b; }
+    #fill { position: absolute; left: 0; right: 0; border-radius: 3px; background: var(--wh-accent); }
+    #ticks { position: absolute; left: 14px; top: 0; bottom: 0; width: 14px; }
+    #ticks b { position: absolute; left: 0; height: 1px; background: #4b5363; width: 7px; }
+    #ticks b.major { width: 12px; background: #6b7385; }
+    .thumb { position: absolute; left: 50%; transform: translate(-50%, -50%); cursor: grab; touch-action: none; }
+    .thumb span { display: block; font: 500 11.5px var(--wh-mono); color: var(--wh-text); background: #232733; border: 1px solid #3a4050;
+        border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
+    .thumb.drag span { border-color: var(--wh-accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); }
+    #slice .note { font-size: 11px; color: var(--wh-faint); line-height: 1.35; }
+
+    /* alarms + site */
+    #top-right { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    #alarm-pill { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; font: 600 12.5px system-ui; cursor: pointer;
+        color: var(--wh-text); }
+    #alarm-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--wh-ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
+    #alarm-pill.bad i { background: var(--wh-bad); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25); animation: blink 1.2s infinite; }
+    @keyframes blink { 50% { opacity: 0.35; } }
+    #alarms { width: 300px; padding: 6px; display: none; }
+    #alarms.open { display: block; }
+    #alarms button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; text-align: left; padding: 8px 10px;
+        border-radius: 9px; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+    #alarms button:hover { background: #20242e; }
+    #alarms .code { font: 600 11.5px var(--wh-mono); color: #fca5a5; }
+    #alarms .who { font: 600 12.5px system-ui; }
+    #alarms .ago { font: 11px var(--wh-mono); color: var(--wh-dim); }
+    #alarms .msg { grid-column: 1 / -1; font-size: 12px; color: var(--wh-dim); }
+    #alarms .empty { padding: 10px; font-size: 12px; color: var(--wh-dim); }
+    #site { position: absolute; left: 14px; bottom: 14px; padding: 10px 14px; font-size: 12px; color: var(--wh-dim); max-width: 330px; }
+    #site b { color: var(--wh-text); font: 600 12.5px var(--wh-mono); display: block; margin-bottom: 3px; }
+    #site .keys { display: flex; gap: 12px; margin-top: 7px; flex-wrap: wrap; }
+    #site .keys span { display: inline-flex; align-items: center; gap: 5px; }
+    #site .keys i { width: 9px; height: 9px; border-radius: 2px; }
+
+    /* hover tip */
+    #tip { position: absolute; pointer-events: none; padding: 5px 9px; border-radius: 7px; font: 12px system-ui; display: none;
+        background: rgba(17, 19, 25, 0.94); border: 1px solid var(--wh-line); white-space: nowrap; }
+    #tip b { font: 600 11.5px var(--wh-mono); margin-right: 6px; }
+
+    /* detail card */
+    #detail { position: absolute; width: 330px; display: none; overflow: hidden; }
+    #detail.open { display: block; }
+    #detail .x { position: absolute; right: 10px; top: 8px; border: 0; background: none; color: var(--wh-dim); font-size: 18px; cursor: pointer; }
+    .dh { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px; border-bottom: 1px solid var(--wh-line); }
+    .dh .ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: none;
+        background: #2a2418; border: 1px solid #574729; color: #f0b065; }
+    .dh .ico.crane { background: #13282b; border-color: #1f5257; color: var(--wh-cyan); }
+    .dh .ico svg { width: 20px; height: 20px; }
+    .dh h3 { margin: 0; font: 700 15px var(--wh-mono); letter-spacing: .02em; }
+    .dh .sub { font: 12px var(--wh-mono); color: #e0a05a; display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+    .dh .sub i { width: 8px; height: 8px; border-radius: 2px; background: #e0a05a; }
+    .dh .sub.plain { color: var(--wh-dim); font-family: system-ui; }
+    .dh .kind { margin-left: auto; margin-right: 18px; font: 700 10.5px var(--wh-mono); letter-spacing: .08em; padding: 4px 8px;
+        border-radius: 6px; border: 1px solid var(--wh-line); color: var(--wh-text); background: #1d2029; }
+    .db { display: grid; grid-template-columns: 1fr 112px; gap: 14px; padding: 14px 16px; }
+    .pic { position: relative; background: #fff; border-radius: 10px; aspect-ratio: 1; overflow: hidden; }
+    .pic svg { width: 100%; height: 100%; display: block; }
+    .pic .badge { position: absolute; right: 7px; top: 7px; font: 700 10px var(--wh-mono); letter-spacing: .06em; color: #fff;
+        background: var(--wh-bad); border-radius: 5px; padding: 3px 7px; }
+    .kv { font: 11px var(--wh-mono); color: var(--wh-dim); }
+    .kv .t { letter-spacing: .09em; color: var(--wh-faint); margin-bottom: 5px; font-size: 10px; }
+    .kv div.r { display: flex; justify-content: space-between; line-height: 1.6; }
+    .kv div.r b { color: var(--wh-text); font-weight: 600; }
+    .kv hr { border: 0; border-top: 1px solid var(--wh-line); margin: 9px 0; }
+    .chips { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    .chip { font: 700 10.5px var(--wh-mono); letter-spacing: .07em; padding: 4px 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px;
+        border: 1px solid #23464a; color: #6b8a8d; background: #142024; }
+    .chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+    .chip.on { color: var(--wh-cyan); border-color: #2c6a6c; background: #123033; }
+    .chip.on i { opacity: 1; }
+    .chip.bad { color: #fca5a5; border-color: #7f2d2d; background: #2c1517; }
+    .sec { border-top: 1px solid var(--wh-line); padding: 11px 16px; font-size: 13.5px; }
+    .sec .t { font: 10px var(--wh-mono); letter-spacing: .09em; color: var(--wh-faint); margin-bottom: 4px; }
+    .sec .mono { font-family: var(--wh-mono); font-size: 12.5px; }
+    .sec .mono em { font-style: normal; color: #60a5fa; }
+    .sec.ids { font: 11px var(--wh-mono); color: var(--wh-faint); display: flex; gap: 14px; }
+    .sec.ids b { color: var(--wh-dim); font-weight: 500; }
+    .fault { margin: 0 16px 14px; padding: 11px 13px; border-radius: 10px; border: 1px solid #7f2d2d; background: var(--wh-bad-bg); }
+    .fault .row { display: flex; justify-content: space-between; font: 700 12px var(--wh-mono); color: #f87171; }
+    .fault p { margin: 6px 0 10px; font-size: 14px; line-height: 1.35; color: #f3f4f6; }
+    .fault .foot { display: flex; align-items: center; justify-content: space-between; font: 11.5px var(--wh-mono); color: var(--wh-dim); }
+    #reset { position: relative; font: 700 12px var(--wh-mono); letter-spacing: .08em; color: #f87171; background: rgba(127, 29, 29, 0.25);
+        border: 1px solid #9b3434; border-radius: 8px; padding: 7px 14px 7px 30px; cursor: pointer; touch-action: none; user-select: none; }
+    #reset svg { position: absolute; left: 7px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%) rotate(-90deg); }
+    #reset small { display: block; font: 10px system-ui; letter-spacing: 0; color: var(--wh-dim); }
+    .acc { border-top: 1px solid var(--wh-line); }
+    .acc summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; padding: 11px 16px;
+        font: 11px var(--wh-mono); letter-spacing: .09em; color: var(--wh-dim); }
+    .acc summary::after { content: '⌄'; font-size: 14px; line-height: 10px; }
+    .acc[open] summary::after { content: '⌃'; line-height: 16px; }
+    .acc .kv { padding: 0 16px 12px; }
+
+    /* toast */
+    #toast { position: absolute; right: 14px; bottom: 14px; width: 300px; padding: 0; display: none; }
+    #toast.open { display: block; animation: rise .25s ease-out; }
+    @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
+    #toast .th { display: flex; align-items: center; gap: 9px; padding: 11px 14px; border-bottom: 1px solid var(--wh-line); font: 600 13.5px system-ui; }
+    #toast .th svg { width: 17px; height: 17px; color: var(--wh-ok); }
+    #toast .th small { margin-left: auto; font: 11.5px system-ui; color: var(--wh-dim); }
+    #toast p { margin: 0; padding: 11px 14px 13px; font-size: 13px; color: #cbd2dd; line-height: 1.4; }
+
+    /* intro */
+    #intro { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(13, 15, 20, 0.82);
+        transition: opacity .7s; z-index: 5; }
+    #intro.gone { opacity: 0; pointer-events: none; }
+    #intro .k { font: 700 14px system-ui; letter-spacing: .32em; color: #60a5fa; }
+    #intro h2 { margin: 12px 0 8px; font: 800 clamp(30px, 6vw, 54px) system-ui; color: #f3f4f6; }
+    #intro p { margin: 0; color: #b8bfcc; font-size: 18px; }
+
+    @media (max-width: 700px) {
+        #slice { width: 128px; padding: 10px; }
+        #track { height: 170px; margin-left: 30px; }
+        #site { display: none; }
+        #alarms { width: min(300px, calc(100vw - 28px)); }
+        #detail { left: 8px !important; right: 8px; bottom: 8px; top: auto !important; width: auto; max-height: 62%; overflow: auto; }
+        #toast { left: 14px; width: auto; }
+        #detail .db { grid-template-columns: 116px 1fr; }
+        #detail { max-height: 55%; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="rack.html">Rack view</a>
+    <a href="factory.html">Factory</a>
+    <a href="warehouse.html" class="active">Warehouse twin</a>
+</nav>
+
+<div id="stage">
+    <div id="view"></div>
+
+    <div id="slice" class="glass">
+        <div class="head"><i></i><span id="axis-name">Z Axis</span>
+            <div class="axes"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z" class="on">Z</button></div>
+        </div>
+        <button id="all" class="on" title="Show everything">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 1.5v13M13 1.5v13M3 4.5h10M3 8h10M3 11.5h10"/></svg>
+            <span>All</span>
+        </button>
+        <div id="track">
+            <div id="fill"></div>
+            <div id="ticks"></div>
+            <div class="thumb" id="hi"><span>—</span></div>
+            <div class="thumb" id="lo"><span>—</span></div>
+        </div>
+        <div class="note" id="slice-note">Drag a handle to cut the hall open.</div>
+    </div>
+
+    <div id="top-right">
+        <div id="alarm-pill" class="glass"><i></i><span>No active alarms</span></div>
+        <div id="alarms" class="glass"></div>
+    </div>
+
+    <div id="site" class="glass">
+        <b>Hollin DC · Hall B</b>
+        <span id="site-stats">—</span>
+        <div class="keys">
+            <span><i style="background:#d6dae1"></i>Automatic</span>
+            <span><i style="background:#f5a524"></i>Manual</span>
+            <span><i style="background:#ef4444"></i>Fault</span>
+            <span><i style="background:#3b82f6"></i>Selected</span>
+        </div>
+    </div>
+
+    <div id="tip"></div>
+    <div id="detail" class="glass"></div>
+
+    <div id="toast" class="glass">
+        <div class="th"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="8"/><path d="m6.5 10.2 2.4 2.4 4.6-5"/></svg>
+            <span id="toast-title">Alarm reset</span><small>just now</small></div>
+        <p id="toast-text"></p>
+    </div>
+
+    <div id="intro">
+        <div>
+            <div class="k">BAYSIGHT · 3D</div>
+            <h2>Cut it open. Find it.</h2>
+            <p>Every aisle of the hall, pallet by pallet.</p>
+        </div>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const { WarehouseView, WarehouseLayout, Random } = JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const rnd = Random.mulberry32(Number(q.get('seed') ?? 11));
+    const pick = (a) => a[Math.floor(rnd() * a.length)];
+    const STILL = q.get('still') === '1';
+
+    // ── invented hall: 16 aisles × 2 racks × 40 bays × 12 levels ──
+    const spec = { aisles: 16, bays: 40, levels: 12 };
+    const R = WarehouseLayout.resolve(spec);
+    const GOODS = [
+        { name: 'Spaghetti n.5 24×500 g', kind: 'pack', color: '#23418a', label: 'SPAGHETTI', sub: 'n.5 · 500 g', kg: 12 },
+        { name: 'Penne rigate 20×500 g', kind: 'pack', color: '#1f6b47', label: 'PENNE', sub: 'rigate · 500 g', kg: 10 },
+        { name: 'Tomato passata 12×690 g', kind: 'jar', color: '#c0392b', label: 'PASSATA', sub: '690 g', kg: 11 },
+        { name: 'Sparkling water 6×1.5 l', kind: 'bottle', color: '#3b9bd6', label: 'FONTANA', sub: 'sparkling', kg: 9.5 },
+        { name: 'Olive oil 6×1 l', kind: 'bottle', color: '#7c8a2a', label: 'OLIVA', sub: 'extra virgin', kg: 6.6 },
+        { name: 'Oat flakes 16×500 g', kind: 'box', color: '#d9a13b', label: 'OATS', sub: 'whole grain', kg: 8.4 },
+        { name: 'Basmati rice 10×1 kg', kind: 'bag', color: '#b9466b', label: 'BASMATI', sub: '1 kg', kg: 10.4 },
+        { name: 'Coffee beans 8×1 kg', kind: 'bag', color: '#5a3a26', label: 'CAFFÈ', sub: 'crema · beans', kg: 8.3 },
+        { name: 'Chickpeas 12×400 g', kind: 'can', color: '#c98a2c', label: 'CECI', sub: '400 g', kg: 5.4 },
+        { name: 'Dish soap 12×750 ml', kind: 'bottle', color: '#18a39a', label: 'CLEAR', sub: 'lemon', kg: 9.6 },
+        { name: 'Kitchen towels 8 rolls', kind: 'roll', color: '#e2e8f0', label: 'SOFTA', sub: '3-ply', kg: 2.1 },
+        { name: 'Sunflower seeds 20×250 g', kind: 'pack', color: '#b98a12', label: 'SEMI', sub: 'roasted · 250 g', kg: 5.2 }
+    ];
+    const TYPES = ['euro-std', 'euro-big-interlock', 'euro-half-stack', 'block-wrapped', 'euro-column'];
+    const TONES = ['#c8955b', '#c18c52', '#cf9d63', '#bd874c', '#d4a46c', '#c49158'];
+    const meta = new Map();            // pallet id → {goods, type, cases, weight, stored}
+    const occ = new Map();             // "a|side|bay|level" → pallet id
+    const key = (c) => `${c.aisle}|${c.side}|${c.bay}|${c.level}`;
+    let serial = 1000;
+    const newId = () => `STK-${String(serial += 1 + Math.floor(rnd() * 7)).padStart(5, '0')}`;
+    const newMeta = () => {
+        const goods = pick(GOODS), cases = 24 + Math.floor(rnd() * 36);
+
+        return { goods, type: pick(TYPES), cases, weight: Math.round(cases * goods.kg + 25), height: 0.72 + rnd() * 0.42, color: pick(TONES) };
+    };
+    const pallets = [];
+
+    for (let a = 0; a < R.aisles; a++) {
+        const fill = 0.62 + rnd() * 0.3;
+
+        for (const side of ['left', 'right']) {
+            for (let bay = 0; bay < R.bays; bay++) {
+                for (let level = 0; level < R.levels; level++) {
+                    if (rnd() > fill) continue;
+                    const cell = { aisle: a, side, bay, level }, id = newId(), m = newMeta();
+
+                    meta.set(id, m);
+                    occ.set(key(cell), id);
+                    pallets.push({ id, cell, height: m.height, color: m.color });
+                }
+            }
+        }
+    }
+
+    // ── cranes (one stacker crane per aisle) and conveyor state ──
+    const PICK_Y = -0.6, PICK_LIFT = 0.52;
+    const cranes = Array.from({ length: R.aisles }, (_, a) => ({
+        id: `crane${a + 1}`, name: `Crane ${a + 1}`, aisle: a, y: 4 + rnd() * (R.length - 8), lift: 1 + rnd() * 10, fork: 0,
+        carrying: false, load: null, mode: 'auto', steps: [], task: null, v: 0, fault: null, starting: 0,
+        trips: 20 + Math.floor(rnd() * 60), km: 3 + rnd() * 9, wait: rnd() * 4
+    }));
+    const lanes = Array.from({ length: R.aisles }, (_, a) => ({ flow: a % 3 === 2 ? 'out' : 'in', missions: 0, items: [] }));
+    const cross = [];     // outgoing pallets on the cross conveyor
+    let moverSeq = 0;
+
+    const view = new WarehouseView(document.getElementById('view'), {
+        scene: { spec, pallets, cranes: cranes.map(toCrane), movers: [] },
+        view: { yaw: -38, pitch: 32 }
+    });
+    window.warehouse = view;
+
+    function toCrane(c) {
+        return { id: c.id, aisle: c.aisle, y: c.y, lift: c.lift, fork: c.fork, carrying: c.carrying, mode: c.mode };
+    }
+
+    // ── simulation ──
+    const FAULTS = [
+        ['E-214', 'Load overhang on retrieval — light curtain interrupted'],
+        ['E-107', 'Travel drive overcurrent on the X axis'],
+        ['E-331', 'Fork position mismatch — encoder and sensor disagree'],
+        ['E-402', 'Target cell occupied — double storage prevented'],
+        ['E-118', 'Slack hoist rope detected on the lift'],
+        ['E-275', 'Pallet label unreadable at the transfer point']
+    ];
+    const SPEED = { y: 4.2, lift: 1.5, fork: 1.4 };
+
+    function freeCell(a) {
+        for (let k = 0; k < 400; k++) {
+            const c = { aisle: a, side: rnd() < 0.5 ? 'left' : 'right', bay: Math.floor(rnd() * R.bays), level: Math.floor(rnd() * R.levels) };
+            if (!occ.has(key(c))) return c;
+        }
+        return null;
+    }
+    function fullCell(a) {
+        for (let k = 0; k < 400; k++) {
+            const c = { aisle: a, side: rnd() < 0.5 ? 'left' : 'right', bay: Math.floor(rnd() * R.bays), level: Math.floor(rnd() * R.levels) };
+            if (occ.has(key(c))) return c;
+        }
+        return null;
+    }
+    const cellY = (c) => (c.bay + 0.5) * R.bayWidth;
+    const cellLift = (c) => WarehouseLayout.levelZ(R, c.level) - 0.04;
+    const forkTo = (c) => (c.side === 'left' ? -1 : 1);
+
+    function plan(c) {
+        const lane = lanes[c.aisle];
+        const head = lane.items.find((m) => m.t >= 0.999);
+
+        if (lane.flow === 'in' && head) {
+            const cell = freeCell(c.aisle);
+            if (!cell) { lane.flow = 'out'; return; }
+            occ.set(key(cell), 'reserved');
+            c.task = { kind: 'store', cell, id: head.id };
+            c.steps = [
+                { move: [PICK_Y, PICK_LIFT] },
+                { act: () => { lane.items = lane.items.filter((m) => m !== head); c.carrying = true; c.load = head.id; } },
+                { wait: 0.4 },
+                { move: [cellY(cell), cellLift(cell)] },
+                { fork: forkTo(cell) },
+                { act: () => {
+                    const m = meta.get(head.id);
+                    occ.set(key(cell), head.id);
+                    view.addPallet({ id: head.id, cell, height: m.height, color: m.color });
+                    c.carrying = false; c.load = null;
+                } },
+                { fork: 0 },
+                { act: () => finish(c) }
+            ];
+        } else if (lane.flow === 'out' && !lane.items.some((m) => m.t > 0.75)) {
+            const cell = fullCell(c.aisle);
+            if (!cell) { lane.flow = 'in'; return; }
+            const id = occ.get(key(cell));
+            if (id === 'reserved') return;
+            c.task = { kind: 'retrieve', cell, id };
+            c.steps = [
+                { move: [cellY(cell), cellLift(cell)] },
+                { fork: forkTo(cell) },
+                { act: () => { occ.delete(key(cell)); view.setPallet(id, null); c.carrying = true; c.load = id; if (sel?.id === id) closeDetail(); } },
+                { fork: 0 },
+                { move: [PICK_Y, PICK_LIFT] },
+                { act: () => { lane.items.push({ id, t: 1, dir: -1 }); c.carrying = false; c.load = null; } },
+                { act: () => finish(c) }
+            ];
+        } else if (lane.flow === 'in' && c.y > 3) {
+            c.steps = [{ move: [PICK_Y, PICK_LIFT] }];   // wait at the front for the next pallet
+        }
+    }
+
+    function finish(c) {
+        const lane = lanes[c.aisle];
+        c.task = null;
+        c.trips++;
+        lane.missions++;
+        if (lane.missions >= 5 + (c.aisle % 4) && lane.items.length === 0) {
+            lane.flow = lane.flow === 'in' ? 'out' : 'in';
+            lane.missions = 0;
+        }
+    }
+
+    function approach(v, target, rate) {
+        const d = target - v;
+        return Math.abs(d) <= rate ? target : v + Math.sign(d) * rate;
+    }
+
+    function stepCrane(c, dt) {
+        if (c.mode !== 'auto') { c.v = 0; return; }
+        if (c.starting > 0) { c.starting -= dt; c.v = 0; return; }
+        if (c.steps.length === 0) {
+            c.wait -= dt;
+            if (c.wait <= 0) { c.wait = 0.4 + rnd() * 1.5; plan(c); }
+            c.v = 0;
+            return;
+        }
+        const s = c.steps[0];
+        if (s.move) {
+            const y0 = c.y;
+            c.y = approach(c.y, s.move[0], SPEED.y * dt);
+            c.lift = approach(c.lift, s.move[1], SPEED.lift * dt);
+            c.v = Math.abs(c.y - y0) / Math.max(1e-6, dt);
+            c.km += Math.abs(c.y - y0) / 1000;
+            if (c.y === s.move[0] && c.lift === s.move[1]) c.steps.shift();
+        } else if (s.fork !== undefined) {
+            c.v = 0;
+            c.fork = approach(c.fork, s.fork, SPEED.fork * dt);
+            if (c.fork === s.fork) c.steps.shift();
+        } else if (s.wait !== undefined) {
+            s.wait -= dt;
+            if (s.wait <= 0) c.steps.shift();
+        } else if (s.act) {
+            c.steps.shift();
+            s.act();
+        }
+    }
+
+    function stepLanes(dt) {
+        const len = R.conveyorLength, gap = 1.45 / len, v = 0.9 / len;
+
+        lanes.forEach((lane, a) => {
+            if (lane.flow === 'in' && lane.items.length < 4 && !lane.items.some((m) => m.t < gap) && rnd() < dt * 0.35) {
+                const id = newId();
+                meta.set(id, newMeta());
+                lane.items.push({ id, t: 0, dir: 1 });
+            }
+            lane.items.sort((p, q2) => (q2.t - p.t) * (p.dir || 1));
+            for (let i = 0; i < lane.items.length; i++) {
+                const m = lane.items[i];
+                if (m.dir > 0) {
+                    const ahead = lane.items.filter((o) => o !== m && o.dir > 0 && o.t > m.t).reduce((x, o) => Math.min(x, o.t), 1 + gap);
+                    m.t = Math.min(m.t + v * dt, 1, ahead - gap);
+                } else {
+                    m.t -= v * dt;
+                }
+            }
+            for (const m of lane.items.filter((x) => x.dir < 0 && x.t <= 0)) {
+                cross.push({ id: m.id, x: WarehouseLayout.aisleX(R, a) });
+            }
+            lane.items = lane.items.filter((x) => !(x.dir < 0 && x.t <= 0));
+        });
+        const end = WarehouseLayout.aisleX(R, R.aisles - 1) + 1.4;
+        for (const m of cross) m.x += 1.1 * dt;
+        for (let i = cross.length - 1; i >= 0; i--) if (cross[i].x > end) { meta.delete(cross[i].id); cross.splice(i, 1); }
+    }
+
+    function movers() {
+        const out = [];
+        lanes.forEach((lane, a) => {
+            for (const m of lane.items) out.push({ id: m.id, at: WarehouseLayout.feedPoint(R, a, m.t), along: true, height: meta.get(m.id)?.height, color: meta.get(m.id)?.color });
+        });
+        for (const m of cross) out.push({ id: m.id, at: WarehouseLayout.crossPoint(R, m.x), height: meta.get(m.id)?.height, color: meta.get(m.id)?.color });
+        return out;
+    }
+
+    // ── faults ──
+    function raise(c, idx) {
+        if (c.mode === 'fault') return;
+        const [code, text] = FAULTS[idx ?? Math.floor(rnd() * FAULTS.length)];
+        c.mode = 'fault';
+        c.fault = { code, text, since: new Date() };
+        view.updateCrane(c.id, { mode: 'fault' });
+        renderAlarms();
+        if (sel?.kind === 'crane' && sel.id === c.id) renderDetail();
+    }
+    function resetFault(c) {
+        if (!c.fault) return;
+        const f = c.fault;
+        c.fault = null;
+        c.mode = 'auto';
+        c.starting = 2.2;
+        view.updateCrane(c.id, { mode: 'auto' });
+        renderAlarms();
+        toast('Alarm reset', `${f.code} on ${c.id} (${c.name}) reset — back to Automatic.`);
+        if (sel?.kind === 'crane' && sel.id === c.id) renderDetail();
+    }
+    let nextFault = q.get('fault') === '1' ? 0.2 : 6;
+
+    // ── UI: slice panel ──
+    const b = view.bounds();
+    const AXES = {
+        x: { name: 'X Axis', min: b.min[0] - 0.5, max: b.max[0] + 0.5, ticks: [] },
+        y: { name: 'Y Axis', min: b.min[1], max: b.max[1], ticks: [] },
+        z: { name: 'Z Axis', min: 0, max: R.height, ticks: [] }
+    };
+    AXES.x.ticks.push(AXES.x.min, AXES.x.max);
+    for (let a = 0; a <= R.aisles; a++) AXES.x.ticks.push(WarehouseLayout.aisleX(R, a) - R.pitch / 2, ...(a < R.aisles ? [WarehouseLayout.aisleX(R, a)] : []));
+    AXES.y.ticks.push(AXES.y.min, -1.2, AXES.y.max);
+    for (let bay = 0; bay < R.bays; bay += 5) AXES.y.ticks.push(bay * R.bayWidth);
+    AXES.z.ticks.push(0, R.height);
+    for (let l = 0; l <= R.levels; l++) AXES.z.ticks.push(WarehouseLayout.levelZ(R, l) - 0.12);
+    for (const ax of Object.values(AXES)) ax.ticks = [...new Set(ax.ticks.map((t) => Math.round(t * 1000) / 1000))].sort((p, r) => p - r);
+
+    const track = document.getElementById('track'), fill = document.getElementById('fill'), ticksEl = document.getElementById('ticks');
+    const hiEl = document.getElementById('hi'), loEl = document.getElementById('lo'), allBtn = document.getElementById('all');
+    let axis = 'z', lo = AXES.z.min, hi = AXES.z.max;
+
+    const frac = (v) => (v - AXES[axis].min) / (AXES[axis].max - AXES[axis].min);
+    const fmtM = (v) => `${v.toFixed(1)} m`;
+
+    function drawTicks() {
+        const ax = AXES[axis];
+        ticksEl.innerHTML = ax.ticks.map((t, i) => `<b class="${i % 2 ? '' : 'major'}" style="top:${((1 - frac(t)) * 100).toFixed(2)}%"></b>`).join('');
+    }
+    function paintSlider() {
+        const ax = AXES[axis];
+        const fh = frac(hi), fl = frac(lo);
+        hiEl.style.top = `${(1 - fh) * 100}%`;
+        loEl.style.top = `${(1 - fl) * 100}%`;
+        fill.style.top = `${(1 - fh) * 100}%`;
+        fill.style.bottom = `${fl * 100}%`;
+        hiEl.firstElementChild.textContent = fmtM(hi);
+        loEl.firstElementChild.textContent = fmtM(lo);
+        const full = lo <= ax.min + 1e-6 && hi >= ax.max - 1e-6;
+        allBtn.classList.toggle('on', full);
+        document.getElementById('axis-name').textContent = ax.name;
+        view.setClip(full ? null : { [axis]: [lo <= ax.min + 1e-6 ? -1e6 : lo, hi >= ax.max - 1e-6 ? 1e6 : hi] });
+        document.getElementById('slice-note').textContent = full ? 'Drag a handle to cut the hall open.'
+            : axis === 'z' ? `Levels ${levelsIn(lo, hi)} shown.` : axis === 'x' ? `Aisles ${aislesIn(lo, hi)} shown.` : 'Bays in range shown.';
+    }
+    function levelsIn(l, h) {
+        const ls = [];
+        for (let k = 0; k < R.levels; k++) { const z = WarehouseLayout.levelZ(R, k) + 0.6; if (z >= l && z <= h) ls.push(k); }
+        return ls.length ? `L${ls[0]}–L${ls[ls.length - 1]}` : 'none';
+    }
+    function aislesIn(l, h) {
+        const as = R.labels.filter((_, k) => { const x = WarehouseLayout.aisleX(R, k); return x >= l && x <= h; });
+        return as.length ? `${as[0]}–${as[as.length - 1]}` : 'none';
+    }
+    function snap(v) {
+        const ax = AXES[axis];
+        let best = ax.min, bd = Infinity;
+        for (const t of ax.ticks) { const d = Math.abs(t - v); if (d < bd) { bd = d; best = t; } }
+        return best;
+    }
+    for (const [el, which] of [[hiEl, 'hi'], [loEl, 'lo']]) {
+        el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            el.setPointerCapture(e.pointerId);
+            el.classList.add('drag');
+            const move = (ev) => {
+                const r = track.getBoundingClientRect();
+                const f = 1 - Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height));
+                const ax = AXES[axis];
+                const v = snap(ax.min + f * (ax.max - ax.min));
+                if (which === 'hi') hi = Math.max(v, lo); else lo = Math.min(v, hi);
+                if (hi === lo) { const i = AXES[axis].ticks.indexOf(hi); if (which === 'hi') hi = AXES[axis].ticks[Math.min(i + 1, AXES[axis].ticks.length - 1)]; else lo = AXES[axis].ticks[Math.max(i - 1, 0)]; }
+                paintSlider();
+            };
+            const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+            el.addEventListener('pointermove', move);
+            el.addEventListener('pointerup', up);
+            el.addEventListener('pointercancel', up);
+        });
+    }
+    allBtn.addEventListener('click', () => { lo = AXES[axis].min; hi = AXES[axis].max; paintSlider(); });
+    function setAxis(a2) {
+        axis = a2;
+        lo = AXES[axis].min; hi = AXES[axis].max;
+        document.querySelectorAll('#slice .axes button').forEach((x) => x.classList.toggle('on', x.dataset.axis === axis));
+        drawTicks();
+        paintSlider();
+    }
+    document.querySelectorAll('#slice .axes button').forEach((x) => x.addEventListener('click', () => setAxis(x.dataset.axis)));
+
+    // ── UI: alarms, site, toast ──
+    const pill = document.getElementById('alarm-pill'), alarmsEl = document.getElementById('alarms');
+    pill.addEventListener('click', () => alarmsEl.classList.toggle('open'));
+    function ago(d) {
+        const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+        return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`;
+    }
+    function renderAlarms() {
+        const active = cranes.filter((c) => c.fault);
+        pill.classList.toggle('bad', active.length > 0);
+        pill.lastElementChild.textContent = active.length ? `${active.length} active alarm${active.length > 1 ? 's' : ''}` : 'No active alarms';
+        alarmsEl.innerHTML = active.length ? active.map((c) => `<button data-id="${c.id}"><span class="code">${c.fault.code}</span>
+            <span class="who">${c.id} · ${c.name}</span><span class="ago">${ago(c.fault.since)}</span><span class="msg">${c.fault.text}</span></button>`).join('')
+            : '<div class="empty">All cranes in automatic. Faults show up here and as a red mast in the hall.</div>';
+        alarmsEl.querySelectorAll('button').forEach((x) => x.addEventListener('click', () => {
+            alarmsEl.classList.remove('open');
+            openItem({ kind: 'crane', id: x.dataset.id }, true);
+        }));
+    }
+    let toastTimer = 0;
+    function toast(title, text) {
+        document.getElementById('toast-title').textContent = title;
+        document.getElementById('toast-text').textContent = text;
+        const t = document.getElementById('toast');
+        t.classList.remove('open'); void t.offsetWidth; t.classList.add('open');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('open'), 6000);
+    }
+    function renderSite() {
+        const stored = [...occ.values()].filter((v) => v !== 'reserved').length, total = R.aisles * 2 * R.bays * R.levels;
+        document.getElementById('site-stats').textContent =
+            `${R.aisles} aisles · ${total.toLocaleString('en')} places · ${stored.toLocaleString('en')} pallets (${Math.round(stored / total * 100)} %) · ${R.height.toFixed(1)} m high`;
+    }
+
+    // ── UI: hover tip + detail card ──
+    const tip = document.getElementById('tip'), detail = document.getElementById('detail');
+    let sel = null;
+
+    view.on('hover', (h) => {
+        if (!h) { tip.style.display = 'none'; return; }
+        let text;
+        if (h.kind === 'crane') { const c = cranes.find((x) => x.id === h.id); text = `<b>${c.id}</b>${c.mode === 'fault' ? 'Fault · ' + c.fault.code : c.task ? (c.task.kind === 'store' ? 'Storing' : 'Retrieving') : 'Ready'}`; }
+        else { const m = meta.get(h.id); text = `<b>${h.id}</b>${m ? m.goods.name : ''}${h.kind === 'mover' ? ' · on conveyor' : ''}`; }
+        tip.innerHTML = text;
+        tip.style.display = 'block';
+        tip.style.left = `${h.x + 14}px`;
+        tip.style.top = `${h.y + 14}px`;
+    });
+    view.on('click', (h) => openItem(h, h.kind !== 'mover'));
+    view.on('select', (h) => { if (!h) closeDetail(); });
+
+    function openItem(h, fly) {
+        sel = { kind: h.kind, id: h.id };
+        view.select(sel);
+        tip.style.display = 'none';
+        if (fly) view.focus(sel);
+        renderDetail();
+    }
+    function closeDetail() {
+        sel = null;
+        detail.classList.remove('open');
+        view.select(null);
+    }
+
+    const mm = (v) => Math.round(v * 1000).toLocaleString('en').replace(/,/g, ' ');
+    const ICON_BOX = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m10 2.5 7 3.5v8l-7 3.5L3 14V6z"/><path d="m3 6 7 3.5L17 6M10 9.5v8"/></svg>';
+    const ICON_CRANE = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 2v16M15 2v16M5 6h10M5 10h10M5 14h10"/></svg>';
+
+    function renderDetail() {
+        if (!sel) return;
+        let html = '<button class="x" title="Close">×</button>';
+
+        if (sel.kind === 'crane') {
+            const c = cranes.find((x) => x.id === sel.id);
+            const state = c.fault ? 'FAULT' : c.starting > 0 ? 'STARTING' : c.task ? (c.v > 0.05 ? 'TRAVEL' : 'HANDLING') : 'READY';
+            html += `<div class="dh"><div class="ico crane">${ICON_CRANE}</div><div><h3>${c.id}</h3><div class="sub plain">${c.name}</div></div><span class="kind">CRANE</span></div>
+            <div class="db"><div class="pic">${craneSvg(c)}${c.fault ? '<span class="badge">FAULT</span>' : ''}</div>
+                <div class="kv"><div class="t">POSITION</div>
+                    <div class="r">X <b data-k="x">${mm(WarehouseLayout.aisleX(R, c.aisle))}</b></div>
+                    <div class="r">Y <b data-k="y">${mm(c.y)}</b></div>
+                    <div class="r">Z <b data-k="z">${mm(Math.max(0, c.lift - PICK_LIFT))}</b></div>
+                    <div class="r">v <b data-k="v">${c.v.toFixed(1)} <small>m/s</small></b></div>
+                    <div class="chips"><span class="chip ${c.task ? 'on' : ''}"><i></i>MISSION</span><span class="chip ${c.carrying ? 'on' : ''}"><i></i>LOADED</span>
+                    <span class="chip ${c.fault ? 'bad' : state === 'READY' ? '' : 'on'}"><i></i>${state}</span></div>
+                </div></div>
+            ${c.fault ? `<div class="fault"><div class="row"><span>${c.fault.code}</span><span>${ago(c.fault.since)}</span></div><p>${c.fault.text}</p>
+                <div class="foot"><span>since ${c.fault.since.toLocaleTimeString('en-GB')}</span>
+                <button id="reset"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="rgba(248,113,113,.35)" stroke-width="2"/><circle id="ring" cx="10" cy="10" r="7" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="44" stroke-dashoffset="44"/></svg>RESET<small>hold</small></button></div></div>` : ''}
+            <details class="acc"><summary>TRAVEL</summary><div class="kv">
+                <div class="r">Aisle <b>${R.labels[c.aisle]}</b></div><div class="r">Rail <b>${mm(R.length + 2)} mm</b></div>
+                <div class="r">Missions today <b>${c.trips}</b></div><div class="r">Distance today <b>${c.km.toFixed(2)} km</b></div>
+                <div class="r">v max <b>${SPEED.y.toFixed(1)} m/s</b></div></div></details>
+            <details class="acc"><summary>LOAD</summary><div class="kv">
+                <div class="r">Carrying <b>${c.load ?? '—'}</b></div>
+                <div class="r">Goods <b>${c.load && meta.get(c.load) ? meta.get(c.load).goods.label : '—'}</b></div>
+                <div class="r">Task <b>${c.task ? `${c.task.kind} ${WarehouseLayout.cellId(c.task.cell).replace(' · ', ' ')}` : '—'}</b></div></div></details>
+            <details class="acc"><summary>GEOMETRY</summary><div class="kv">
+                <div class="r">Mast <b>${mm(R.height)} mm</b></div><div class="r">Levels <b>${R.levels}</b></div>
+                <div class="r">Bays per side <b>${R.bays}</b></div><div class="r">Lift v max <b>${SPEED.lift.toFixed(1)} m/s</b></div></div></details>`;
+        } else {
+            const m = meta.get(sel.id);
+            const p = view.getPallet(sel.id);
+            const pos = view.positionOf(sel);
+            if (!m || !pos) { closeDetail(); return; }
+            const base = p ? WarehouseLayout.cellPoint(R, p.cell) : [pos[0], pos[1], pos[2] - 0.6];
+            const where = p ? `s${p.cell.aisle + 1}-${p.cell.side}` : 'conveyor';
+            html += `<div class="dh"><div class="ico">${ICON_BOX}</div><div><h3>${sel.id}</h3><div class="sub"><i></i>${m.type}</div></div></div>
+            <div class="db"><div class="pic">${productSvg(m.goods)}</div>
+                <div class="kv"><div class="t">POSITION</div>
+                    <div class="r">X <b data-k="px">${mm(base[0])}</b></div><div class="r">Y <b data-k="py">${mm(base[1])}</b></div><div class="r">Z <b data-k="pz">${mm(base[2])}</b></div>
+                    <hr><div class="t">LOAD</div>
+                    <div class="r">H <b>${mm(m.height + 0.144)} mm</b></div><div class="r">W <b>${m.weight} kg</b></div><div class="r">ON <b>${where}</b></div></div></div>
+            <div class="sec"><div class="t">GOODS</div>${m.goods.name} <span style="color:var(--wh-dim)">· ${m.cases} cases</span></div>
+            <div class="sec"><div class="t">CELL</div><span class="mono">${p ? `<em>${where}</em> L${p.cell.level} · C${p.cell.bay}` : '<em>in-feed</em> moving'}</span></div>
+            <div class="sec ids"><span>ID <b>${m.type}</b></span><span>ON <b>${where}</b></span></div>`;
+        }
+        detail.innerHTML = html;
+        detail.classList.add('open');
+        detail.querySelector('.x').addEventListener('click', closeDetail);
+        const reset = detail.querySelector('#reset');
+        if (reset) wireReset(reset, cranes.find((x) => x.id === sel.id));
+        placeDetail();
+    }
+
+    function wireReset(btn, c) {
+        let t0 = 0, raf = 0;
+        const ring = btn.querySelector('#ring');
+        const tick = (now) => {
+            const f = Math.min(1, (now - t0) / 900);
+            ring.setAttribute('stroke-dashoffset', String(44 * (1 - f)));
+            if (f >= 1) { resetFault(c); return; }
+            raf = requestAnimationFrame(tick);
+        };
+        const stop = () => { cancelAnimationFrame(raf); ring?.setAttribute('stroke-dashoffset', '44'); };
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); t0 = performance.now(); raf = requestAnimationFrame(tick); });
+        btn.addEventListener('pointerup', stop);
+        btn.addEventListener('pointerleave', stop);
+        btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') resetFault(c); });
+    }
+
+    function placeDetail() {
+        if (!sel || !detail.classList.contains('open') || innerWidth <= 700) return;
+        const p = view.pointOf(sel);
+        const W = document.getElementById('stage').clientWidth, H = document.getElementById('stage').clientHeight;
+        const w = detail.offsetWidth, h = detail.offsetHeight;
+        const gap = Math.max(60, W * 0.13);
+        let x = p ? p.x + gap : W - w - 14, y = p ? p.y - h * 0.45 : 70;
+        if (p && x + w > W - 14) x = p.x - w - gap;
+        x = Math.max(14, Math.min(W - w - 14, x));
+        y = Math.max(60, Math.min(H - h - 14, y));
+        detail.style.left = `${x}px`;
+        detail.style.top = `${y}px`;
+    }
+
+    function liveDetail() {
+        if (!sel || !detail.classList.contains('open')) return;
+        if (sel.kind === 'crane') {
+            const c = cranes.find((x) => x.id === sel.id);
+            const set = (k, v) => { const el = detail.querySelector(`[data-k="${k}"]`); if (el) el.innerHTML = v; };
+            set('y', mm(c.y)); set('z', mm(Math.max(0, c.lift - PICK_LIFT))); set('v', `${c.v.toFixed(1)} <small>m/s</small>`);
+        } else if (sel.kind === 'mover') {
+            const pos = view.positionOf(sel);
+            if (!pos) { closeDetail(); return; }
+            const set = (k, v) => { const el = detail.querySelector(`[data-k="${k}"]`); if (el) el.textContent = v; };
+            set('px', mm(pos[0])); set('py', mm(pos[1])); set('pz', mm(pos[2] - 0.6));
+        }
+    }
+
+    // product pictures (own simple drawings)
+    function productSvg(g) {
+        const c = g.color, light = g.kind === 'roll';
+        const label = `<text font-family="system-ui" font-weight="800" font-size="13" fill="${light ? '#334155' : '#fff'}">${g.label}</text>`;
+        let body;
+        switch (g.kind) {
+            case 'jar': body = `<rect x="38" y="30" width="44" height="12" rx="3" fill="#cbd5e1"/><path d="M34 46q0-5 6-5h40q6 0 6 5v46q0 7-7 7H41q-7 0-7-7z" fill="${c}"/>
+                <rect x="34" y="58" width="52" height="22" fill="#fff7ed"/><g transform="translate(60 74)" text-anchor="middle">${label.replace('#fff', c).replace('13', '11')}</g>`; break;
+            case 'bottle': body = `<rect x="53" y="16" width="14" height="10" rx="2" fill="#1e293b"/><path d="M54 26h12v12q14 6 14 20v40q0 6-6 6H46q-6 0-6-6V58q0-14 14-20z" fill="${c}" opacity=".9"/>
+                <rect x="40" y="64" width="40" height="22" fill="#fff"/><g transform="translate(60 80)" text-anchor="middle">${label.replace('#fff', c).replace('13', '10')}</g>`; break;
+            case 'box': body = `<g transform="rotate(-6 60 60)"><rect x="34" y="18" width="52" height="82" rx="3" fill="${c}"/><rect x="34" y="18" width="52" height="16" fill="rgba(0,0,0,.15)"/>
+                <circle cx="60" cy="70" r="15" fill="#fff8e1"/><g transform="translate(60 52)" text-anchor="middle">${label}</g></g>`; break;
+            case 'bag': body = `<path d="M30 30q30-8 60 0l-4 64q-26 8-52 0z" fill="${c}"/><path d="M30 30q30-8 60 0v6q-30-8-60 0z" fill="rgba(0,0,0,.2)"/>
+                <g transform="translate(60 66)" text-anchor="middle">${label}</g><text x="60" y="80" text-anchor="middle" font-family="system-ui" font-size="8" fill="rgba(255,255,255,.8)">${g.sub}</text>`; break;
+            case 'can': body = [0, 1, 2].map((i) => `<g transform="translate(${22 + i * 26} ${40 + (i % 2) * 6})"><rect width="24" height="46" rx="3" fill="${c}"/><ellipse cx="12" cy="1" rx="12" ry="3" fill="#cbd5e1"/>
+                <rect y="16" width="24" height="14" fill="#fff"/></g>`).join('') + `<g transform="translate(60 104)" text-anchor="middle">${label.replace('#fff', '#334155').replace('13', '10')}</g>`; break;
+            case 'roll': body = `<rect x="30" y="34" width="60" height="62" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/><ellipse cx="60" cy="34" rx="30" ry="8" fill="#e2e8f0" stroke="#cbd5e1"/>
+                <ellipse cx="60" cy="34" rx="8" ry="3" fill="#94a3b8"/><g transform="translate(60 70)" text-anchor="middle">${label}</g>`; break;
+            default: body = `<g transform="rotate(-14 60 64)"><rect x="12" y="48" width="96" height="30" rx="3" fill="${c}"/><rect x="64" y="53" width="38" height="20" rx="4" fill="#f3d9a4"/>
+                ${Array.from({ length: 6 }, (_, i) => `<line x1="66" x2="100" y1="${56 + i * 3}" y2="${56 + i * 3}" stroke="#d9b06a" stroke-width=".8"/>`).join('')}
+                <g transform="translate(18 66)">${label}</g><text x="18" y="74" font-family="system-ui" font-size="6" fill="rgba(255,255,255,.8)">${g.sub}</text></g>`;
+        }
+        return `<svg viewBox="0 0 120 120"><ellipse cx="60" cy="104" rx="40" ry="5" fill="#e5e7eb"/>${body}</svg>`;
+    }
+    function craneSvg(c) {
+        const bad = !!c.fault;
+        return `<svg viewBox="0 0 120 120"><path d="M30 96 88 74" stroke="#334155" stroke-width="7" stroke-linecap="round"/><path d="M30 96 88 74" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>
+            <rect x="58" y="10" width="5" height="78" fill="#1f2937"/><rect x="59" y="10" width="2" height="78" fill="#64748b"/>
+            <rect x="52" y="${30 + (1 - Math.min(1, c.lift / R.height)) * 40}" width="18" height="6" rx="1" fill="#334155"/><circle cx="64" cy="76" r="3" fill="#2563eb"/>
+            ${bad ? '<circle cx="58" cy="50" r="22" fill="rgba(239,68,68,.25)"/><circle cx="58" cy="50" r="15" fill="#ef4444"/><path d="m52 44 12 0 4 4v4l-4 4H52l-4-4v-4z" fill="none" stroke="#fff" stroke-width="2"/><path d="M58 45v5M58 53v.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
+                : '<circle cx="84" cy="30" r="11" fill="#d1fae5"/><path d="m79 30 3.5 3.5L89 27" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
+    }
+
+    // ── loop ──
+    let last = null, uiClock = 0;
+    function frame(now) {
+        const dt = last === null ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000));
+        last = now;
+        if (!STILL) {
+            for (const c of cranes) stepCrane(c, dt);
+            stepLanes(dt);
+            nextFault -= dt;
+            if (nextFault <= 0) {
+                const active = cranes.filter((c) => c.fault).length;
+                const busy = cranes.filter((c) => !c.fault && c.task && c.mode === 'auto');
+                if (active < 2 && busy.length) {
+                    raise(!raise.done ? cranes[9] : pick(busy), !raise.done ? 0 : undefined);
+                    raise.done = true;
+                }
+                nextFault = 35 + rnd() * 30;
+            }
+            for (const c of cranes) view.updateCrane(c.id, toCrane(c));
+            view.setMovers(movers());
+        }
+        placeDetail();
+        uiClock += dt;
+        if (uiClock > 0.25) {
+            uiClock = 0;
+            liveDetail();
+            renderSite();
+            if (alarmsEl.classList.contains('open')) renderAlarms();
+        }
+        requestAnimationFrame(frame);
+    }
+
+    // ── start ──
+    setAxis(q.get('axis') && AXES[q.get('axis')] ? q.get('axis') : 'z');
+    if (q.get('lo') !== null || q.get('hi') !== null) {
+        lo = Math.max(AXES[axis].min, Number(q.get('lo') ?? AXES[axis].min));
+        hi = Math.min(AXES[axis].max, Number(q.get('hi') ?? AXES[axis].max));
+        paintSlider();
+    }
+    renderAlarms();
+    renderSite();
+    if (q.get('fault') === '1') { raise(cranes[9], 0); raise.done = true; }
+    const intro = document.getElementById('intro');
+    if (q.get('intro') === '0' || q.has('select')) intro.classList.add('gone');
+    else { setTimeout(() => intro.classList.add('gone'), 1800); intro.addEventListener('click', () => intro.classList.add('gone')); }
+    const pre = q.get('select');
+    if (pre) {
+        const h = /^crane\d+$/.test(pre) ? { kind: 'crane', id: pre } : pre === 'pallet' ? { kind: 'pallet', id: pallets[Math.floor(pallets.length * 0.62)].id } : { kind: 'pallet', id: pre };
+        setTimeout(() => openItem(h, true), 50);
+    }
+    requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

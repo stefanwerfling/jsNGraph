@@ -69,6 +69,11 @@
       "import": "./dist/lab.js",
       "require": "./dist/lab.cjs"
     },
+    "./warehouse": {
+      "types": "./dist/warehouse.d.ts",
+      "import": "./dist/warehouse.js",
+      "require": "./dist/warehouse.cjs"
+    },
     "./energy": {
       "types": "./dist/energy.d.ts",
       "import": "./dist/energy.js",

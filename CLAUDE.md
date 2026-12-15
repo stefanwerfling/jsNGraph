@@ -785,6 +785,27 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   boot, the cable starts behind the boot) → front frame → cable parts in front. Example: `examples/rack.html` (invented
   hotel, MDF 24U + 6U wall cabinet; page = data + panels; `?rack=desk&select=sw01&xray=1&view=front&theme=dark`).
 
+- `warehouse/` — `WarehouseView` (subpath `jsngraph/warehouse`): a high-bay warehouse digital twin (after a SCADA-3D reel,
+  own design + invented data). WebGL2 instanced boxes on a `ChartSurface` (GL canvas under the 2d overlay; no WebGL2 →
+  message, `supported` false) through `Camera3D` up 'z' (`WarehouseGL.viewProjection` rebuilds `Camera3DFrame.project`
+  as a clip matrix, tested against it). `WarehouseGL`: one unit cube per instance (centre, size, colour, `pattern` =
+  divisions per axis for planks/cartons/rollers, flag), face light, screen-space outlines that fade on small faces,
+  distance fog, line layers for the floor grid + plan; clip flag per instance in the vertex shader — 0 = hidden when
+  the centre is outside, 1 = never, 2 = cut to the clip box (uprights, beams, masts) — so slicing never re-uploads;
+  `seeThrough` hides centre-tested boxes on the line eye → selection. Pure `WarehouseLayout`: `resolve(spec)` (aisles
+  along +y side by side in x, bays, levels, sizes), `aisleX`/`rackX`/`levelZ`/`cellPoint`, `cellId` "s3-left L4 · C7" +
+  `parseCell`, `structure` (uprights, one long beam per level/face, rails), `conveyors` (in-feed per aisle + cross),
+  `feedPoint`/`crossPoint`, `sign`, `crane` (carriage, mast, lift, fork, carried pallet), `palletBoxes`, `floorGrid`,
+  `floorPlan`, `inClip`, `rayBox`, `onSightLine`. View: scene `{spec, pallets (cell, height, colour), cranes (aisle, y,
+  lift, fork, carrying, mode auto/manual/fault/off), movers (free pallets)}`, `setClip({x|y|z: [lo, hi]})`, hover/click by
+  ray (`hover`/`click`/`select`), selection blue, `highlight(ids)`, `focus` (pallet = from its aisle, crane = along the
+  rails; `focusPose` pure), `addPallet`/`setPallet`/`updateCrane`/`setMovers` (host-driven), `pointOf` for cards, faulted
+  cranes red with a pulsing marker. `test/Warehouse.test.ts`. Example: `examples/warehouse.html` (invented "Hollin DC ·
+  Hall B": 16 aisles × 2 × 40 bays × 12 levels, ~12k pallets with goods; cranes store from / retrieve to the in-feed
+  conveyors (lanes switch direction), faults with codes, alarm list, hold-to-reset + toast; Z/X/Y slice panel snapping to
+  levels/aisles/bays; pallet / crane cards with own product drawings; `?select=STK-…|crane10|pallet&fault=1&axis=z&lo=&hi=
+  &intro=0&still=1`, `window.warehouse`).
+
 ## Commands
 
 - `npm run dev` — `tsup --watch`. `npm run build` — `dist/index.{js,cjs,d.ts}` (npm) +

@@ -17,6 +17,7 @@ export default defineConfig([
             iso: 'src/iso.ts',
             rack: 'src/rack.ts',
             lab: 'src/lab.ts',
+            warehouse: 'src/warehouse.ts',
             energy: 'src/energy.ts',
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',
