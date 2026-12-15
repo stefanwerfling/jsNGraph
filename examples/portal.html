@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — orbit portal</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #04070d; --panel: rgba(12, 20, 32, .78); --line: rgba(120, 160, 210, .16); --ink: #eef4fb; --sub: #93a6bd; --dim: #5f728a;
+        --cyan: #6fe3ff; --blue: #7aa2ff; --ok: #3ddc97; --exp: #ffb84d; --plan: #a49bff; --priv: #6fb7ff; }
+    html, body { background: var(--bg); color: var(--ink); }
+    #nav { background: rgba(4, 7, 13, .9); border-bottom-color: var(--line); position: relative; z-index: 6; }
+    a { color: var(--cyan); }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+
+    .bar { position: sticky; top: 0; z-index: 5; background: rgba(4, 7, 13, .72); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    .bar .wrap { display: flex; align-items: center; gap: 22px; height: 56px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: .01em; }
+    .logo i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff7d6, #ffb02e 55%, #e0541a); box-shadow: 0 0 18px rgba(255, 176, 46, .45); }
+    .bar nav { display: flex; gap: 20px; margin-left: auto; }
+    .bar nav a { color: var(--sub); text-decoration: none; font-size: 13.5px; font-weight: 500; }
+    .bar nav a:hover { color: var(--ink); }
+
+    .hero { position: relative; height: calc(100vh - 99px); min-height: 560px; overflow: hidden; border-bottom: 1px solid var(--line); }
+    #portal { position: absolute; inset: 0; }
+    .copy { position: relative; z-index: 2; pointer-events: none; padding-top: 9vh; max-width: 520px; }
+    .copy > * { pointer-events: auto; }
+    .kicker { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .22em; color: var(--cyan); text-transform: uppercase; }
+    .copy h1 { font-size: clamp(38px, 5.2vw, 66px); line-height: 1; letter-spacing: -.035em; margin: 14px 0 16px; }
+    .copy h1 span { background: linear-gradient(90deg, #ffd27a, #ff8a4c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .copy p { color: var(--sub); font-size: 16px; line-height: 1.6; margin: 0 0 24px; }
+    .cta { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--line); background: rgba(14, 24, 38, .8); color: var(--ink); border-radius: 10px; padding: 11px 18px; font: 600 14px system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+    .btn:hover { border-color: rgba(111, 227, 255, .5); }
+    .btn.primary { background: linear-gradient(90deg, #7aa2ff, #6fe3ff); color: #04101c; border: 0; box-shadow: 0 0 28px rgba(111, 227, 255, .3); }
+    .toggles { display: flex; gap: 6px; margin-top: 18px; flex-wrap: wrap; }
+    .pill { border: 1px solid var(--line); background: rgba(10, 18, 30, .8); color: var(--sub); border-radius: 99px; padding: 5px 11px; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer; }
+    .pill.on { color: #04101c; background: var(--cyan); border-color: var(--cyan); }
+    .howto { color: var(--dim); font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 18px; letter-spacing: .04em; }
+
+    .tip { position: absolute; z-index: 3; pointer-events: none; min-width: 190px; max-width: 250px; background: rgba(8, 14, 24, .92); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+        font-size: 12.5px; line-height: 1.45; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+    .tip.show { opacity: 1; transform: none; }
+    .tip b { display: block; font-size: 13.5px; }
+    .tip span { color: var(--sub); }
+    .detail { position: absolute; z-index: 3; right: 28px; bottom: 28px; width: 320px; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: none; }
+    .detail.show { display: block; }
+    .detail h3 { margin: 6px 0 6px; font-size: 20px; }
+    .detail p { margin: 0 0 12px; color: var(--sub); font-size: 13.5px; line-height: 1.55; }
+    .detail .row { display: flex; gap: 8px; }
+    .detail .close { position: absolute; right: 12px; top: 10px; background: none; border: 0; color: var(--sub); font-size: 18px; cursor: pointer; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase;
+        border: 1px solid var(--c); color: var(--c); border-radius: 99px; padding: 2px 8px; }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+    .legend { position: absolute; z-index: 2; left: 28px; bottom: 22px; display: flex; gap: 14px; font-size: 12px; color: var(--sub); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 7px; height: 7px; border-radius: 50%; }
+
+    section { padding: 72px 0 8px; }
+    section h2 { font-size: clamp(28px, 3.4vw, 42px); letter-spacing: -.03em; margin: 8px 0 8px; }
+    section .lead { color: var(--sub); max-width: 680px; margin: 0 0 24px; line-height: 1.6; }
+    .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+    .tools input { background: rgba(10, 18, 30, .9); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 9px 12px; font: 13.5px system-ui, sans-serif; width: 240px; }
+    .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+    .chip { background: none; border: 1px solid transparent; color: var(--sub); border-radius: 8px; padding: 6px 11px; font: 13px system-ui, sans-serif; cursor: pointer; }
+    .chip.on { border-color: var(--line); background: rgba(111, 227, 255, .08); color: var(--ink); }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; grid-template-columns: 46px 1fr; gap: 4px 14px; align-content: start; cursor: pointer; transition: border-color .15s, transform .15s; }
+    .card:hover, .card.lit { border-color: rgba(111, 227, 255, .45); transform: translateY(-2px); }
+    .card .orb { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.04); }
+    .card .orb i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset -6px -5px 10px rgba(0,0,0,.55), 0 0 14px var(--glow); }
+    .card h3 { margin: 2px 0 0; font-size: 17px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    .card .cat { font: 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+    .card p { grid-column: 2; margin: 8px 0 0; color: var(--sub); font-size: 13.5px; line-height: 1.55; }
+    .card .note { grid-column: 2; margin-top: 8px; border-left: 2px solid var(--exp); padding-left: 9px; font-size: 12px; color: #c9b48d; }
+
+    .checks { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; font-size: 13.5px; }
+    .checks .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .checks small { color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .checks .btn { margin-left: auto; padding: 7px 12px; font-size: 12.5px; }
+    .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .st { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; }
+    .st .top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+    .st .msg { color: var(--sub); font-size: 12.5px; margin: 6px 0 10px; min-height: 18px; }
+    .st .meta { display: flex; justify-content: space-between; align-items: end; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dim); }
+    .st svg { display: block; }
+
+    .log { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+    .log div { padding: 16px 18px 18px 0; border-right: 1px solid var(--line); margin-right: 18px; }
+    .log div:last-child { border-right: 0; }
+    .log small { color: var(--cyan); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .log b { display: block; margin: 6px 0 4px; font-size: 14px; }
+    .log span { color: var(--sub); font-size: 12.5px; line-height: 1.5; }
+    #topo { height: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; }
+    .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .faq details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+    .faq summary { cursor: pointer; font-weight: 600; }
+    .faq p { color: var(--sub); font-size: 13.5px; line-height: 1.6; margin: 10px 0 0; }
+    .contact { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .contact form { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 10px; }
+    .contact label { font-size: 12px; color: var(--sub); display: grid; gap: 5px; }
+    .contact input, .contact textarea, .contact select { background: rgba(4, 8, 14, .9); border: 1px solid var(--line); border-radius: 9px; color: var(--ink); padding: 9px 11px; font: 13.5px system-ui, sans-serif; }
+    .contact textarea { min-height: 110px; resize: vertical; }
+    .contact .sent { color: var(--ok); font-size: 13px; min-height: 18px; }
+    .ways { display: grid; gap: 10px; }
+    .ways div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; }
+    .ways b { display: block; font-size: 14px; }
+    .ways span { color: var(--sub); font-size: 13px; }
+    footer { margin-top: 70px; border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--dim); font-size: 13px; }
+
+    @media (max-width: 900px) {
+        .hero { height: auto; min-height: 0; }
+        #portal { position: relative; height: 62vh; }
+        .copy { padding: 26px 0 10px; max-width: none; }
+        .detail { left: 16px; right: 16px; width: auto; bottom: 16px; }
+        .legend { display: none; }
+        .grid, .status { grid-template-columns: 1fr; }
+        .log { grid-template-columns: 1fr 1fr; }
+        .faq, .contact { grid-template-columns: 1fr; }
+        .bar nav { display: none; }
+        .chips { margin-left: 0; }
+        .wrap { padding: 0 16px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="portal.html" class="active">Orbit portal</a>
+</nav>
+
+<div class="bar"><div class="wrap">
+    <div class="logo"><i></i>Nightjar</div>
+    <nav><a href="#tools">Tools</a><a href="#status">Status</a><a href="#log">Log</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></nav>
+</div></div>
+
+<div class="hero" id="top">
+    <div id="portal"></div>
+    <div class="wrap">
+        <div class="copy" id="copy">
+            <div class="kicker">✦ small tools · one sky</div>
+            <h1>Every tool<br>a <span>planet</span>.</h1>
+            <p>Nightjar keeps a handful of small, short-lived tools in one place — file drops, throwaway inboxes, a code sandbox,
+                local models. Each one circles the hub at its own pace; drag the sky, click a planet to fly along with it.</p>
+            <div class="cta">
+                <a class="btn primary" href="#tools">Explore the tools</a>
+                <a class="btn" href="#status">Live status</a>
+            </div>
+            <div class="toggles">
+                <button class="pill" id="tMotion">Reduce motion</button>
+                <button class="pill" id="tPower">Low-power mode</button>
+                <button class="pill" id="tOrbits">Hide orbits</button>
+                <button class="pill" id="tFast">Speed ×4</button>
+            </div>
+            <div class="howto">drag to turn · wheel to zoom · double-click to reset</div>
+        </div>
+    </div>
+    <div class="tip" id="tip"></div>
+    <div class="detail" id="detail"></div>
+    <div class="legend" id="legend"></div>
+</div>
+
+<main class="wrap">
+    <section id="tools">
+        <div class="kicker">Tools</div>
+        <h2>What circles the hub</h2>
+        <p class="lead">Online tools come first; experimental and planned ones say so. Hover a card to find its planet in the sky above.</p>
+        <div class="tools">
+            <input type="search" id="search" placeholder="Search tools or descriptions">
+            <div class="chips" id="chips"></div>
+        </div>
+        <div class="grid" id="grid"></div>
+    </section>
+
+    <section id="status">
+        <div class="kicker">Status</div>
+        <h2>Reachability, checked from here</h2>
+        <p class="lead">Simulated checks with the last twenty response times. A planet whose check fails gets a red dot in the sky until it answers again.</p>
+        <div class="checks"><span class="dot" id="sumDot"></span><b id="sumText"></b><small id="sumTime"></small><button class="btn" id="recheck">↻ Recheck</button></div>
+        <div class="status" id="statusGrid"></div>
+    </section>
+
+    <section id="log">
+        <div class="kicker">Log</div>
+        <h2>Recent iterations</h2>
+        <div class="log" id="logList"></div>
+    </section>
+
+    <section id="topology">
+        <div class="kicker">Topology</div>
+        <h2>How the entries connect</h2>
+        <p class="lead">The hub only links; each tool runs on its own backend. Hover a node to light its path.</p>
+        <div id="topo"></div>
+    </section>
+
+    <section id="faq">
+        <div class="kicker">FAQ</div>
+        <h2>Boundaries</h2>
+        <div class="faq" id="faqList"></div>
+    </section>
+
+    <section id="contact">
+        <div class="kicker">Contact</div>
+        <h2>Say hello</h2>
+        <p class="lead">A demo form — nothing is sent anywhere; the message only lands below the button.</p>
+        <div class="contact">
+            <form id="form">
+                <label>Name<input name="name" required placeholder="Ada"></label>
+                <label>About
+                    <select name="topic" id="topic"></select>
+                </label>
+                <label>Message<textarea name="message" required placeholder="What should circle the hub next?"></textarea></label>
+                <button class="btn primary" type="submit">Send (demo)</button>
+                <div class="sent" id="sent"></div>
+            </form>
+            <div class="ways">
+                <div><b>Feature ideas</b><span>Pick a planet in the form — its card lights up while you write.</span></div>
+                <div><b>Something broke</b><span>Check the status board first; a red dot in the sky is a known outage.</span></div>
+                <div><b>Data questions</b><span>Every tool here is short-lived by design: drops and inboxes empty themselves.</span></div>
+            </div>
+        </div>
+    </section>
+
+    <footer>Nightjar is invented for this example · drawn with <code>OrbitPortal</code> + <code>NGraph</code>, no dependencies.</footer>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {OrbitPortal, NGraph, Random} = JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+    const STATES = {
+        online: {label: 'Online', color: '#3ddc97'},
+        experimental: {label: 'Experimental', color: '#ffb84d'},
+        planned: {label: 'Planned', color: '#a49bff'},
+        private: {label: 'Private', color: '#6fb7ff'}
+    };
+    // the tools, as planets: orbit radius, look and colours are pure decoration
+    const TOOLS = [
+        {id: 'drop', label: 'Drop', cat: 'Files', state: 'online', radius: 70, size: 7, look: 'ocean', color: '#2f6fd6', accent: '#7fd0a0',
+            text: 'Hand a file over with a link that expires after one download or a day.', backend: 'Object store'},
+        {id: 'inbox', label: 'Inbox', cat: 'Mail', state: 'online', radius: 105, size: 8, look: 'ice', color: '#a9d8ea', accent: '#ffffff', moons: 1,
+            text: 'A throwaway address for sign-up codes and test mail. Receive only; mail is gone after an hour.', backend: 'Mail relay',
+            note: 'Not for banking, account recovery or anything you need to keep.'},
+        {id: 'sandbox', label: 'Sandbox', cat: 'Browser', state: 'online', radius: 145, size: 9, look: 'rock', color: '#c46a45', accent: '#f0b18a',
+            text: 'Run a snippet of JavaScript in an isolated frame, see its console and timing.', backend: 'Static'},
+        {id: 'ciphers', label: 'Ciphers', cat: 'Browser', state: 'experimental', radius: 190, size: 7.5, look: 'lava', color: '#4a2a24', accent: '#ff8a3c',
+            text: 'Hashes, Base64, JWT decoding, timestamp conversion and text encryption — all in the page.', backend: 'Static'},
+        {id: 'models', label: 'Models', cat: 'Local models', state: 'experimental', radius: 250, size: 17, look: 'gas', color: '#d9b77e', accent: '#f6e6c4',
+            ring: {color: '#e8d6aa', inner: 1.4, outer: 2.3, tilt: 26}, moons: 2,
+            text: 'Small language models that run in your browser on WebGPU. Slow on phones, quick on desktops.', backend: 'WebGPU',
+            note: 'Answers can be wrong; nothing leaves your machine.'},
+        {id: 'grove', label: 'Grove', cat: 'Lab', state: 'experimental', radius: 305, size: 10, look: 'ocean', color: '#1f6a4e', accent: '#9fd36b',
+            text: 'A tree growing from light, water, soil and season — a simulation to play with.', backend: 'Static'},
+        {id: 'cards', label: 'Cards', cat: 'Study', state: 'planned', radius: 350, size: 8.5, look: 'ice', color: '#7ec4cf', accent: '#d6f3f7',
+            text: 'Spaced-repetition flash cards that sync over the local network only.', backend: 'LAN'},
+        {id: 'relay', label: 'Relay', cat: 'Lab', state: 'planned', radius: 395, size: 11, look: 'gas', color: '#3d5fc4', accent: '#9bb6ff', moons: 1,
+            text: 'Research on real-time voice agents: talk, interrupt, hand over to a tool.', backend: 'Voice gateway'},
+        {id: 'vault', label: 'Vault', cat: 'Private', state: 'private', radius: 440, size: 6, look: 'rock', color: '#6b7280', accent: '#c4c9d1',
+            text: 'Private chat and tool experiments, behind a login.', backend: 'Private'}
+    ];
+    const byId = new Map(TOOLS.map((t) => [t.id, t]));
+    const down = new Set();
+
+    // ── the sky ──
+    const wide = () => innerWidth > 900;
+    const bodies = () => TOOLS.map((t, i) => ({
+        id: t.id, label: t.label, sublabel: `${t.cat} · ${STATES[t.state].label}`, radius: t.radius, size: t.size * 1.45, look: t.look,
+        color: t.color, accent: t.accent, ring: t.ring, moons: t.moons,
+        status: down.has(t.id) ? '#ff5d5d' : STATES[t.state].color,
+        period: 30 * Math.pow(t.radius / 70, 1.5), phase: (i * 137.5) % 360, inclination: (i % 3) * 2.5, node: i * 40
+    }));
+    const portal = new OrbitPortal($('portal'), {
+        bodies: bodies(),
+        centre: {label: 'Nightjar hub', size: 26},
+        padding: wide() ? {left: Math.min(560, innerWidth * 0.42), bottom: 30} : {top: 10, bottom: 10},
+        speed: Number(q.get('speed') ?? 1),
+        motion: q.get('motion') ?? 'auto',
+        lowPower: q.get('low') === '1'
+    });
+    window.portal = portal;
+    if (q.has('t')) portal.advance(Number(q.get('t')));
+    $('legend').innerHTML = Object.values(STATES).map((s) => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('');
+
+    const tip = $('tip');
+    portal.on('bodyHover', (e) => {
+        if (!e) { tip.classList.remove('show'); lightCard(null); return; }
+        const t = byId.get(e.id);
+        tip.innerHTML = `<b>${esc(t.label)}</b><span>${esc(t.cat)} · ${down.has(t.id) ? 'not answering' : STATES[t.state].label}</span>`;
+        tip.style.left = Math.min(innerWidth - 270, e.x + 18) + 'px';
+        tip.style.top = (e.y - 18) + 'px';
+        tip.classList.add('show');
+        lightCard(e.id);
+    });
+    portal.on('focusChange', ({id}) => showDetail(id));
+
+    const showDetail = (id) => {
+        const el = $('detail');
+        if (!id) { el.classList.remove('show'); return; }
+        const t = byId.get(id), s = STATES[t.state];
+        el.innerHTML = `<button class="close" id="dClose" aria-label="Close">×</button>
+            <span class="badge" style="--c:${down.has(id) ? '#ff5d5d' : s.color}">${down.has(id) ? 'Not answering' : s.label}</span>
+            <h3>${esc(t.label)}</h3><p>${esc(t.text)}</p>
+            <div class="row"><a class="btn primary" href="#tools" data-card="${id}">Open card</a><button class="btn" id="dNext">Next planet →</button></div>`;
+        el.classList.add('show');
+        $('dClose').onclick = () => portal.focus(null);
+        $('dNext').onclick = () => portal.focus(TOOLS[(TOOLS.indexOf(t) + 1) % TOOLS.length].id);
+        el.querySelector('[data-card]').onclick = () => setTimeout(() => lightCard(id, true), 300);
+    };
+
+    const toggle = (id, on) => $(id).classList.toggle('on', on);
+    $('tMotion').onclick = () => { const on = !$('tMotion').classList.contains('on'); portal.setMotion(on ? 'reduced' : 'full'); toggle('tMotion', on); };
+    $('tPower').onclick = () => { const on = !portal.lowPower; portal.setLowPower(on); toggle('tPower', on); };
+    $('tOrbits').onclick = () => { const on = !$('tOrbits').classList.contains('on'); portal.setOrbits(!on); toggle('tOrbits', on); };
+    $('tFast').onclick = () => { const on = portal.getSpeed() < 2; portal.setSpeed(on ? 4 : 1); toggle('tFast', on); };
+    toggle('tMotion', portal.reducedMotion);
+    toggle('tPower', portal.lowPower);
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') portal.focus(null); });
+
+    // ── tool cards ──
+    const cats = ['All', ...new Set(TOOLS.map((t) => t.cat))];
+    let cat = 'All', term = '';
+    $('chips').innerHTML = cats.map((c) => `<button class="chip ${c === cat ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    $('chips').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; cat = b.dataset.c; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b)); renderCards(); };
+    $('search').oninput = (e) => { term = e.target.value.trim().toLowerCase(); renderCards(); };
+    const order = ['online', 'private', 'experimental', 'planned'];
+    const renderCards = () => {
+        const list = TOOLS.filter((t) => (cat === 'All' || t.cat === cat) && (!term || (t.label + ' ' + t.text + ' ' + t.cat).toLowerCase().includes(term)))
+            .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
+        $('grid').innerHTML = list.map((t) => {
+            const s = STATES[t.state];
+            return `<div class="card" data-id="${t.id}">
+                <div class="orb"><i style="background:radial-gradient(circle at 35% 35%, ${t.accent}, ${t.color});--glow:${t.color}66"></i></div>
+                <div><h3>${esc(t.label)} <span class="badge" style="--c:${s.color}">${s.label}</span></h3><div class="cat">${esc(t.cat)}</div></div>
+                <p>${esc(t.text)}</p>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>`;
+        }).join('') || '<p class="lead">Nothing matches.</p>';
+        portal.highlight(term || cat !== 'All' ? list.map((t) => t.id) : null);
+    };
+    $('grid').onmouseover = (e) => { const c = e.target.closest('.card'); portal.highlight(c ? [c.dataset.id] : null); };
+    $('grid').onmouseleave = () => renderCards();
+    $('grid').onclick = (e) => {
+        const c = e.target.closest('.card'); if (!c) return;
+        $('top').scrollIntoView({behavior: 'smooth'});
+        portal.highlight(null);
+        portal.focus(c.dataset.id);
+    };
+    const lightCard = (id, scroll = false) => {
+        document.querySelectorAll('.card').forEach((c) => c.classList.toggle('lit', c.dataset.id === id));
+        if (scroll && id) document.querySelector(`.card[data-id="${id}"]`)?.scrollIntoView({behavior: 'smooth', block: 'center'});
+    };
+    renderCards();
+
+    // ── status (simulated) ──
+    const rnd = new Random(Number(q.get('seed') ?? 4));
+    const hist = new Map(TOOLS.map((t) => [t.id, []]));
+    const probed = TOOLS.filter((t) => t.state !== 'planned');
+    const check = () => {
+        down.clear();
+        for (const t of probed) {
+            const base = t.backend === 'Static' ? 30 : t.backend === 'WebGPU' ? 60 : 180;
+            const fail = t.state === 'experimental' ? rnd.chance(0.18) : rnd.chance(0.04);
+            const ms = fail ? null : Math.round(base * (0.7 + rnd.next() * 0.9));
+            const h = hist.get(t.id);
+            h.push(ms); if (h.length > 20) h.shift();
+            if (fail) down.add(t.id);
+        }
+        portal.setBodies(bodies());
+        renderStatus();
+    };
+    const spark = (h) => {
+        const vals = h.filter((v) => v !== null), max = Math.max(50, ...vals);
+        const W = 92, H = 22, step = W / 19;
+        const pts = h.map((v, i) => v === null ? null : `${(i * step).toFixed(1)},${(H - 2 - (v / max) * (H - 4)).toFixed(1)}`);
+        const fails = h.map((v, i) => v === null ? `<line x1="${i * step}" x2="${i * step}" y1="2" y2="${H}" stroke="#ff5d5d" stroke-width="1.5"/>` : '').join('');
+        return `<svg width="${W}" height="${H}"><polyline fill="none" stroke="#6fe3ff" stroke-width="1.3" points="${pts.filter(Boolean).join(' ')}"/>${fails}</svg>`;
+    };
+    const renderStatus = () => {
+        const ok = probed.length - down.size;
+        $('sumText').textContent = `${ok} of ${probed.length} checks healthy`;
+        $('sumDot').style.background = down.size ? 'var(--exp)' : 'var(--ok)';
+        $('sumDot').style.boxShadow = `0 0 10px ${down.size ? 'var(--exp)' : 'var(--ok)'}`;
+        $('sumTime').textContent = 'checked ' + new Date().toLocaleTimeString('en-GB');
+        $('statusGrid').innerHTML = TOOLS.map((t) => {
+            const h = hist.get(t.id), last = h[h.length - 1];
+            const planned = t.state === 'planned';
+            const c = planned ? STATES.planned.color : down.has(t.id) ? '#ff5d5d' : STATES[t.state].color;
+            const label = planned ? 'Not probed' : down.has(t.id) ? 'Not answering' : STATES[t.state].label;
+            const msg = planned ? 'Planned; nothing to reach yet.' : down.has(t.id) ? 'The last check timed out.' : `${t.backend} answered.`;
+            return `<div class="st"><div class="top">${esc(t.label)} <span class="badge" style="--c:${c}">${label}</span></div>
+                <div class="msg">${msg}</div><div class="meta"><span>${planned ? 'STATIC' : 'LIVE ' + (last == null ? '—' : last + ' ms')}</span>${planned ? '' : spark(h)}</div></div>`;
+        }).join('');
+        if (portal.getFocus()) showDetail(portal.getFocus());
+    };
+    for (let k = 0; k < 19; k++) check();
+    check();
+    $('recheck').onclick = check;
+    if (q.get('live') !== '0') setInterval(check, 9000);
+
+    // ── log ──
+    $('logList').innerHTML = [
+        ['2026-11', 'The sky got a belt', 'A clumpy dust ring around the outer orbits; stars twinkle unless motion is reduced.'],
+        ['2026-11', 'Inbox receive path rebuilt', 'Fewer dropped messages; mail now expires after one hour instead of four.'],
+        ['2026-12', 'Models on WebGPU', 'A 0.5 B model runs on desktops; phones fall back to a 120 M one.'],
+        ['2026-12', 'Status in the sky', 'A planet whose check fails gets a red dot until it answers again.']
+    ].map(([d, t, s], i) => `<div><small>${String(i + 1).padStart(2, '0')} · ${d}</small><b>${esc(t)}</b><span>${esc(s)}</span></div>`).join('');
+
+    // ── topology: hub → tools → backends ──
+    const backends = [...new Set(TOOLS.map((t) => t.backend))];
+    const topo = new NGraph($('topo'), {
+        theme: 'dark', grid: false, layoutMode: 'layered', edgeStyle: 'curve', detailPanel: false, labelPosition: 'right',
+        edgeColor: 'target', glow: {nodes: 6, edges: 2}, edgeTooltip: false,
+        tooltip: (n) => n.label + (n.meta ? ' · ' + n.meta.cat : ''),
+        styleNode: (n) => n.id === 'hub' ? {labelPosition: 'left'} : null
+    });
+    topo.setData([
+        {id: 'hub', label: 'Nightjar hub', ring: 0, kind: 'gateway', shape: 'dot', color: '#ffb02e', size: 12},
+        ...TOOLS.map((t) => ({id: t.id, label: t.label, ring: 1, shape: 'dot', color: STATES[t.state].color, size: 7, meta: {cat: t.cat}})),
+        ...backends.map((b) => ({id: 'b:' + b, label: b, ring: 2, shape: 'dot', color: '#6f8bd6', size: 6}))
+    ], [
+        ...TOOLS.map((t) => ({id: 'h-' + t.id, source: 'hub', target: t.id, directed: true})),
+        ...TOOLS.map((t) => ({id: 'b-' + t.id, source: t.id, target: 'b:' + t.backend, directed: true, dashed: t.state === 'planned'}))
+    ]);
+    topo.on('layoutSettle', () => topo.fit({padding: 30}));
+    topo.on('nodeHover', (n) => {
+        topo.highlight(n ? topo.lineage(n.id) : null);
+        portal.highlight(n && byId.has(n.id) ? [n.id] : n && n.id.startsWith('b:') ? TOOLS.filter((t) => 'b:' + t.backend === n.id).map((t) => t.id) : null);
+    });
+
+    // ── FAQ ──
+    $('faqList').innerHTML = [
+        ['What is the throwaway inbox for?', 'Sign-up codes, test mail, newsletters you only need once. It cannot send, and every message is deleted after an hour.'],
+        ['Does any key or token live in this page?', 'No. The page only links; secrets stay with the backends, and the browser tools work on text you paste in.'],
+        ['Why does a planet show a red dot?', 'Its last status check failed. The dot turns back to its usual colour on the next successful check.'],
+        ['Can I turn the motion off?', 'Yes — “Reduce motion” stops orbits, turning and twinkling; the system setting is honoured too. “Low-power mode” draws fewer stars and no glow.']
+    ].map(([a, b], i) => `<details ${i === 0 ? 'open' : ''}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join('');
+
+    // ── contact (demo only) ──
+    $('topic').innerHTML = '<option value="">General</option>' + TOOLS.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
+    $('topic').onchange = (e) => { portal.highlight(e.target.value ? [e.target.value] : null); lightCard(e.target.value || null); };
+    $('form').onsubmit = (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        $('sent').textContent = `Thanks, ${f.get('name')} — in a real deployment your note about ${f.get('topic') ? byId.get(f.get('topic')).label : 'Nightjar'} would be on its way. (Nothing was sent.)`;
+        e.target.reset();
+    };
+
+    // ── start: ?focus=<id>&t=<s>&speed=&motion=reduced&low=1&live=0 ──
+    if (q.get('focus')) portal.focus(q.get('focus'));
+})();
+</script>
+</body>
+</html>

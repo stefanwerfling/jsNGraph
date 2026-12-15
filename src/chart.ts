@@ -156,3 +156,7 @@ export { RollingStats } from './chart/RollingStats';
 export type { WindowStats, BreakPoint } from './chart/RollingStats';
 export { RollingWindowChart } from './chart/RollingWindowChart';
 export type { RollingWindowChartOptions, RollingWindowChartEvents } from './chart/RollingWindowChart';
+export { OrbitPortal } from './chart/OrbitPortal';
+export type { OrbitPortalOptions, OrbitPortalEvents, OrbitBody, OrbitBodyEvent, OrbitCentre, OrbitLook, OrbitMotion } from './chart/OrbitPortal';
+export { OrbitGeometry } from './chart/OrbitGeometry';
+export type { OrbitPath, Vec3 as OrbitVec3, StarPoint, BeltPoint, BeltOptions } from './chart/OrbitGeometry';

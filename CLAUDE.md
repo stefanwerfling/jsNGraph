@@ -560,6 +560,24 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   linked probes + live KPIs, legend, grid with per-pattern readouts and a fingerprint (slope / period / break only when a step
   beats a line / spread), "watch out" note, shuffled quiz; window / noise / band controls; `?seed=&w=&sigma=2`).
 
+  `OrbitPortal` (canvas, `jsngraph/chart`): an orbit scene as a landing-page hero — glowing centre (`OrbitCentre` label/size/
+  colours, halo + slow granulation), `OrbitBody` on tilted circular orbits (`radius`, `period`, `phase`, `inclination`, `node`;
+  `look` rock/gas/ice/ocean/lava/plain painted once into a 96 px sprite per body, lit per frame by a gradient towards the
+  centre; `ring` split into back/front quads by depth; `moons`; `status` dot before the label, `sublabel` when lit), a far
+  star shell (twinkle), a clumpy dust belt (1.35 × outermost orbit, still unless `beltSpin`) and a thin turning ring of far
+  stars (`flyers`: 1.7 × outermost orbit, 520 in 26 clumps, tilted 14°, `spin` 4 °/s, each dot ±25 % `drift`, own colour —
+  mostly white, some blue/cyan/amber/rose —, bright ones with a cached soft glow sprite; optional short `trails`;
+  `setFlyerSpin`/`setBeltSpin`); the brightest shell stars are soft coloured blurs too. `Camera3D` up 'z' + `Camera3DControls` (drag turns,
+  wheel zooms about the centre, no smoothing — the portal writes the pose each frame), slow `autoRotate`, fit from the
+  outermost orbit into the free area (`padding`, e.g. a text column). Click = `focus(id)` (eased follow: target onto the
+  moving body, distance to 22 × its size; `focusChange`), double-click / `resetView`, `highlight(ids)`, `bodyHover`/`bodyClick`/
+  `centreClick`, `setSpeed`, `setPaused`, `motion` auto (prefers-reduced-motion) | full | reduced (no orbits/turn/twinkle,
+  instant focus), `lowPower` (a third of the stars, half the belt, no halo), `setLabels`/`setOrbits`, `advance(s)`, `bodyPoint`.
+  Pure `OrbitGeometry` (`position`, `onOrbit`, `tilt`, `path`, Kepler `period`, seeded `stars`/`belt` (colour per dot), `beltAt` (spin + drift), `weighted`, `order`, `hit`, `hash`;
+  `test/OrbitPortal.test.ts`). Example: `examples/portal.html` (invented tools hub "Nightjar": hero copy over the sky, tool
+  cards ↔ planets, simulated status with sparklines turning a planet's dot red, log, NGraph layered topology hub → tools →
+  backends, FAQ, demo contact form whose topic lights a planet; `?focus=&t=&speed=&motion=reduced&low=1&live=0`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =
