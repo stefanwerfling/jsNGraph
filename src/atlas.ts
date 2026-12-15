@@ -24,3 +24,7 @@ export type {
 } from './atlas/PlanetSurface';
 export { PlanetGlobe } from './atlas/PlanetGlobe';
 export type { PlanetRing, PlanetMoon, PlanetAurora, PlanetGlobeOptions, PlanetGlobeHit, PlanetGlobeEvents } from './atlas/PlanetGlobe';
+export { GalaxyScene } from './atlas/GalaxyScene';
+export type { SceneDisc, SceneMarker, SceneMarkerKind, ScenePath, ScenePoint, GalaxySceneData, GalaxySceneOptions, GalaxySceneEvents, SceneMarkerEvent, SceneDiscEvent } from './atlas/GalaxyScene';
+export { GalaxySceneGeometry } from './atlas/GalaxySceneGeometry';
+export type { SceneVec3, DiscBasis, SpiralArmModel, LabelBox } from './atlas/GalaxySceneGeometry';

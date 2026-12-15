@@ -911,6 +911,40 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   ≥ 3 shared events without a relation, secret leak in a public note, unconnected). `?at=<day>&player=1&tab=chron|sug&
   select=&mode=degree|between|rank|groups&from=&to=&path=1`; `window.world` for poking.
 
+## Gate atlas (fan map on real astronomy)
+
+- `atlas/GalaxyScene` (`jsngraph/atlas`, ChartSurface + `Camera3D` up 'z' + `Camera3DControls`, wheel about the centre, pan
+  'screen'): a 3D map of `discs` (galaxies: square texture in a tilted plane — `inclination`/`node`/`spin` or an explicit
+  `basis`; drawn as n × n tiles split into two triangles each, mapped exactly with `triangleAffine` and clipped a hair wider
+  so neighbours meet, 'lighter' composite; more tiles the closer the camera, `tileCount`; under 14 px a soft dot keeps far
+  galaxies findable), `markers` (gate/dot/star/square/diamond/ship with `heading`, fade in by their `disc`'s screen radius
+  `minDiscPx`, label only from `labelMinDiscPx`, `priority` for the greedy `declutter`, `lost` = crossed out), `paths`
+  (dash + `flow`, label at `labelAt`, same disc LOD) and crisp detail `points` (`pointsDisc`). Click flies to a marker
+  (`focusDistance`) or disc (fit), double-click home; `focus`, `resetView`, `setCamera`, `setHome`, `select`, `highlight`,
+  `setVisible`, `updateMarker` (moving ships), `setLabels`, `setAutoRotate`, `markerPoint`, `discPx`; events
+  `markerHover/Click`, `discHover/Click`, `viewChange`, `backgroundClick`. Pure `GalaxySceneGeometry`: `discBasis`, `tilt`,
+  `onDisc`, `direction`/`galactic` (Galactic Centre at 0, Sun at (−R0, 0, z☉), x → l = 0, y → l = 90°, z → NGP),
+  `equatorialToGalactic` (J2000 matrix), `skyDisc(ra, dec, pa, incl)` (plane of a galaxy from its sky orientation),
+  `closestToLines` (least squares), Reid-style `arm` (ln R/Rk = −(β−βk) tan ψ, kinked pitch) / `azimuth`, `tiles`,
+  `triangleAffine`, `declutter`, `hit`, `reveal`; `test/GalaxyScene.test.ts`.
+- `examples/gatemap.html` + generated `examples/gatemap-data.js` (`window.GATEMAP`): unofficial fan map, real series names
+  (user's choice), own glyph drawings only. Data came from research agents (2026-12-15): 139 Milky Way + 121 other worlds
+  from the Stargate fan wiki (names, wiki glyph addresses mapped to constellation names, faction/status/climate are
+  summaries), astronomy (R0 8.15 kpc, z☉ 20.8 pc, bar 5 kpc at 27°, Reid 2019 arms, 22 Local Group/nearby galaxies with
+  l/b/distance/diameter/PA/inclination, 88 constellation centres + Serpens Caput/Cauda). The generator script lived in the
+  session scratchpad (not in the repo); edit the data file directly or regenerate from new research. Planet looks are
+  estimates from memory — the wiki's image server blocked downloads, so nothing was modelled from pictures.
+  Placement rules on the page: Sun measured; a Milky Way world with a canonical 6-constellation address = point closest to
+  the three lines through constellation pairs placed 36 000 ly from the Sun (heights × 0.05, clamped to the disc); others
+  seeded in an arm; Pegasus = the real Pegasus Dwarf Irregular (DDO 216, the series' 3 Mly); Ida (4 Mly), Othala galaxy
+  (2 Mly) and the Ori galaxy are fiction placements, said so in the UI. Destiny's route copies the SGU bridge display
+  (checked on the wiki's flight-path GIF): a zig-zag of straight legs through 40 galaxies (wiki: "at least 38"), seeded, the
+  series' three galaxies = stops 38–40, side view via the "Destiny's route" button / `?route=1`. The Milky Way texture is a
+  `GalaxyPainter` spiral whose arm phases are solved from the Reid arms (painter angle t0 + wind·ln(r/r0) vs. π − β).
+  Levels: space (GalaxyScene) → system (`OrbitPortal`) → planet (`PlanetGlobe`, look from data else from climate tags);
+  canonical addresses shown with constellation names + an animated dialling gate. Starts over the Milky Way;
+  `?world=&galaxy=&site=&level=system|planet&dial=1&route=1`, `window.atlas`.
+
 ## Known gaps (V1)
 
 - No built-in toolbar (pause/labels/etc.) — that's presentation-specific, left to the consuming

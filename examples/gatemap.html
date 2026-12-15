@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — gate atlas</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #03050b; --panel: rgba(10, 16, 28, .9); --panel2: #111a2b; --line: rgba(120, 160, 220, .16); --ink: #e8eef8; --sub: #93a3ba; --dim: #5c6b82;
+        --accent: #6fc3ff; --chev: #ff9a3c; }
+    html, body { background: var(--bg); color: var(--ink); }
+    body { overflow: hidden; }
+    #nav { background: rgba(3, 5, 11, .92); border-bottom-color: var(--line); }
+    .app { height: calc(100vh - 43px); display: grid; grid-template-columns: 270px minmax(0, 1fr) 330px; }
+    aside { background: var(--panel); overflow: auto; min-height: 0; padding: 14px 14px 24px; }
+    aside.left { border-right: 1px solid var(--line); }
+    aside.right { border-left: 1px solid var(--line); }
+    h1 { font-size: 19px; margin: 0 0 2px; letter-spacing: -.01em; }
+    .lede { color: var(--sub); font-size: 12.5px; line-height: 1.5; margin: 0 0 12px; }
+    aside h3 { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 16px 0 8px; display: flex; justify-content: space-between; }
+    input[type=search] { width: 100%; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 7px 9px; font: 13px system-ui, sans-serif; }
+    .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; background: none; border: 1px solid var(--line); color: var(--sub); border-radius: 99px; padding: 3px 9px; font: 11.5px system-ui, sans-serif; cursor: pointer; }
+    .chip i { width: 8px; height: 8px; border-radius: 50%; }
+    .chip.off { opacity: .35; }
+    .group { margin-top: 10px; }
+    .group > b { display: block; font-size: 11.5px; color: var(--sub); margin: 8px 0 3px; font-weight: 600; cursor: pointer; }
+    .item { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+    .item:hover, .item.sel { background: var(--panel2); }
+    .item i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item small { color: var(--dim); font-size: 10.5px; }
+    .item.gone span { color: var(--sub); text-decoration: line-through rgba(255,255,255,.25); }
+    .item em { font-style: normal; color: var(--accent); font-size: 10px; }
+
+    .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
+    .layer { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .45s; }
+    .layer.on { opacity: 1; pointer-events: auto; }
+    #globeWrap { position: absolute; inset: 0; }
+    #globeMarks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .crumbs { position: absolute; z-index: 5; left: 14px; top: 12px; display: flex; gap: 4px; align-items: center; font-size: 13px; background: rgba(6, 10, 18, .78);
+        border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px; backdrop-filter: blur(6px); }
+    .crumbs a { color: var(--sub); cursor: pointer; text-decoration: none; padding: 1px 4px; border-radius: 4px; }
+    .crumbs a:hover { color: var(--ink); background: rgba(255,255,255,.06); }
+    .crumbs a.cur { color: var(--ink); font-weight: 600; cursor: default; }
+    .crumbs em { color: var(--dim); font-style: normal; }
+    .tools { position: absolute; z-index: 5; right: 14px; top: 12px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+    .tools button { background: rgba(6, 10, 18, .78); color: var(--sub); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font: 12px system-ui, sans-serif; cursor: pointer; }
+    .tools button.on { color: var(--ink); border-color: rgba(111, 195, 255, .55); }
+    .howto { position: absolute; z-index: 5; right: 14px; bottom: 12px; color: var(--dim); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; text-align: right; }
+    .scale { position: absolute; z-index: 5; left: 14px; bottom: 12px; color: var(--sub); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+    .scale i { display: block; height: 6px; border: 1px solid var(--sub); border-top: 0; margin-top: 3px; }
+    .probe { position: absolute; z-index: 5; left: 14px; bottom: 12px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--sub); background: rgba(6,10,18,.78);
+        border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; display: none; }
+    .tip { position: absolute; z-index: 6; pointer-events: none; background: rgba(6, 10, 18, .94); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12.5px;
+        display: none; max-width: 260px; }
+    .tip small { color: var(--sub); display: block; }
+
+    .info .kind { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+    .info h2 { margin: 4px 0 6px; font-size: 22px; letter-spacing: -.01em; }
+    .info p { color: #c9d3e2; font-size: 13.5px; line-height: 1.55; margin: 0 0 10px; }
+    .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+    .tag { font-size: 11px; border-radius: 99px; padding: 2px 8px; border: 1px solid var(--c); color: var(--c); }
+    .lost { color: #ff8a7a; font-size: 12px; margin-bottom: 8px; }
+    .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12.5px; margin: 0 0 12px; }
+    .facts dt { color: var(--dim); }
+    .facts dd { margin: 0; }
+    .src { font-size: 11px; color: var(--dim); border-left: 2px solid var(--line); padding-left: 8px; margin: 0 0 12px; line-height: 1.5; }
+    .src b { color: var(--sub); font-weight: 600; }
+    .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .btn { background: var(--panel2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; font: 600 12.5px system-ui, sans-serif; cursor: pointer; }
+    .btn:hover { border-color: rgba(111, 195, 255, .5); }
+    .btn.primary { background: linear-gradient(90deg, #3b7bd6, #4fb6e8); border: 0; color: #fff; }
+    .addr { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 4px; }
+    .addr figure { margin: 0; display: grid; justify-items: center; gap: 2px; width: 38px; }
+    .addr canvas { background: #0b1220; border: 1px solid var(--line); border-radius: 6px; }
+    .addr canvas.origin { border-color: rgba(255, 154, 60, .6); }
+    .addr figcaption { font-size: 8.5px; color: var(--dim); text-align: center; line-height: 1.1; word-break: break-word; }
+    .addrNote { color: var(--dim); font-size: 11.5px; margin-bottom: 8px; }
+    #dial { display: block; margin: 6px auto 4px; }
+    .dialMsg { text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--sub); min-height: 32px; }
+    .empty { color: var(--sub); font-size: 13px; line-height: 1.6; }
+    .disclaimer { color: var(--dim); font-size: 11px; line-height: 1.5; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+    @media (max-width: 1100px) {
+        .app { grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+        aside.right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
+    }
+    @media (max-width: 700px) {
+        body { overflow: auto; }
+        .app { height: auto; grid-template-columns: 1fr; }
+        .stage { height: 64vh; }
+        aside.left { order: 3; border-right: 0; }
+        aside.right { max-height: none; }
+        .tools { top: 52px; left: 14px; right: 14px; max-width: none; justify-content: flex-start; }
+        .howto { display: none; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="gatemap.html" class="active">Gate atlas</a>
+</nav>
+<div class="app">
+    <aside class="left">
+        <h1>Gate atlas</h1>
+        <p class="lede">The gate worlds of SG-1, Atlantis and Universe in a 3D Local Group built from real measurements. Fly from the galaxies to a world, into its star system and onto the planet.</p>
+        <input type="search" id="search" placeholder="Find a world…">
+        <h3>Series</h3>
+        <div class="chips" id="seriesChips"></div>
+        <h3>Factions</h3>
+        <div class="chips" id="factionChips"></div>
+        <h3>Worlds <span id="count"></span></h3>
+        <div id="list"></div>
+        <p class="disclaimer">Unofficial fan map. World, faction and gate-glyph names from Stargate SG-1, Atlantis and Universe (MGM), collected from the Stargate fan wiki;
+            the glyph drawings are our own. Real astronomy: the Sun 26 600 ly from the centre and the spiral arms after Reid et al. (2019), the bar after Wegg et al. (2015),
+            neighbouring galaxies at their measured direction, distance, size and tilt. Planet positions in the Milky Way are <i>derived</i> from canonical gate addresses
+            (see a world's card); others, star systems and surfaces are estimates.</p>
+    </aside>
+    <div class="stage" id="stage">
+        <div class="crumbs" id="crumbs"></div>
+        <div class="tools" id="tools">
+            <button data-t="arms" class="on">Spiral arms</button>
+            <button data-t="rings" class="on">Distance rings</button>
+            <button data-t="labels" class="on">Labels</button>
+            <button data-t="spin">Turn</button>
+            <button data-t="route">Destiny's route</button>
+            <button data-t="home">Local Group</button>
+        </div>
+        <div class="layer on" id="space"></div>
+        <div class="layer" id="system"></div>
+        <div class="layer" id="planet"><div id="globeWrap"></div><canvas id="globeMarks"></canvas></div>
+        <div class="tip" id="tip"></div>
+        <div class="probe" id="probe"></div>
+        <div class="scale" id="scale"></div>
+        <div class="howto" id="hint"></div>
+    </div>
+    <aside class="right info" id="card"></aside>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script src="gatemap-data.js"></script>
+<script>
+(() => {
+    const {GalaxyScene, GalaxySceneGeometry: G, GalaxyPainter, OrbitPortal, OrbitGeometry, PlanetGlobe, Random} = JSNGraph;
+    const D = window.GATEMAP;
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const hash = (s) => OrbitGeometry.hash(String(s));
+    const rad = (d) => (d * Math.PI) / 180;
+    const fmtLy = (ly) => ly >= 1e6 ? `${(ly / 1e6).toFixed(ly >= 1e7 ? 0 : 2)} million ly` : ly >= 1e4 ? `${Math.round(ly / 100) * 100 > 0 ? (Math.round(ly / 100) * 100).toLocaleString('en') : 0} ly` : `${Math.round(ly).toLocaleString('en')} ly`;
+
+    // ── factions & series ──
+    const FAC = {
+        tauri: {label: "Tau'ri (Earth)", color: '#4fa3ff'}, goauld: {label: "Goa'uld", color: '#e2b33c'}, jaffa: {label: 'Free Jaffa', color: '#e07a35'},
+        tokra: {label: "Tok'ra", color: '#4fc9a2'}, asgard: {label: 'Asgard', color: '#9fd6ff'}, ancient: {label: 'Ancients', color: '#b9a2ff'},
+        ori: {label: 'Ori', color: '#ff6a4a'}, wraith: {label: 'Wraith', color: '#86d46b'}, replicator: {label: 'Replicators', color: '#a3abb8'},
+        nox: {label: 'Nox', color: '#7fe0b0'}, tollan: {label: 'Tollan', color: '#d0b0ff'}, furling: {label: 'Furlings', color: '#c6e08a'},
+        unas: {label: 'Unas', color: '#b08a5a'}, lucian: {label: 'Lucian Alliance', color: '#d06aa0'}, genii: {label: 'Genii', color: '#c8a070'},
+        travelers: {label: 'Travelers', color: '#7fc8e0'}, nakai: {label: 'Nakai', color: '#9a8acc'}, ursini: {label: 'Ursini', color: '#a0b080'},
+        local: {label: 'Local people', color: '#d4d9e2'}
+    };
+    const facOf = (k) => FAC[k] ?? FAC.local;
+    const SERIES = {'SG-1': {label: 'SG-1', color: '#4fa3ff'}, SGA: {label: 'Atlantis', color: '#5fd0e0'}, SGU: {label: 'Universe', color: '#c9a0ff'},
+        Film: {label: 'Films', color: '#e0c06a'}};
+    const seriesKey = (s) => /atlantis|sga/i.test(s) ? 'SGA' : /universe|sgu/i.test(s) ? 'SGU' : /sg-?1/i.test(s) ? 'SG-1' : /film|ark|continuum|movie/i.test(s) ? 'Film' : 'SG-1';
+    for (const p of D.planets) p.series = [...new Set((p.series.length ? p.series : ['SG-1']).map(seriesKey))];
+
+    // ── the Milky Way frame (light-years): Galactic Centre at 0, Sun at (−R0, 0, z☉) ──
+    const MW = D.milkyway;
+    const SUN = [-MW.R0, 0, MW.zSun];
+    const ARMS = MW.arms.map((a) => ({...a, points: G.arm(a, 1.5)}));
+    const ARM_COLORS = {'Sct-Cen': '#8fd0ff', 'Sgr-Car': '#ffcf8f', Local: '#ffffff', Perseus: '#b9a2ff', Norma: '#7fe0b0', Outer: '#7fe0b0'};
+
+    // ── neighbouring galaxies: measured direction, distance, size and tilt ──
+    const real = D.galaxies.map((g) => {
+        const pos = G.galactic(g.l, g.b, g.d, SUN);
+        const ell = /^(c?E|dE|dSph)|E\d|dsph/i.test(g.type) && !/S0/.test(g.type);
+        const irr = /^(I|dIrr|SB\(s\)m)|Im|IB/i.test(g.type);
+        const basis = G.skyDisc(g.ra, g.dec, g.pa ?? 0, g.incl ?? (ell ? 0 : 50));
+        return {...g, story: /pegasus dwarf irregular/i.test(g.name) ? 'pegasus' : null, pos, basis, radius: g.diameter / 2,
+            paint: ell ? {kind: 'elliptical', palette: 'gold'} : irr ? {kind: 'irregular', palette: 'ice'} : /S0/.test(g.type) ? {kind: 'lens', palette: 'gold'} : {kind: 'spiral', palette: 'classic', arms: 2}};
+    });
+    const PEG = real.find((g) => g.story === 'pegasus');
+    // story galaxies the measurements cannot place: directions and distances chosen for the map (labelled so)
+    const FICTION = [
+        {id: 'ida', name: 'Ida', note: 'Home galaxy of the Asgard, about 4 million light years from Earth in the series. Fans have guessed Sextans A or B or NGC 3109; canon does not say, so it is drawn on its own at that distance.',
+            l: 200, b: 32, d: 4e6, diameter: 60000, paint: {kind: 'spiral', palette: 'gold', arms: 2}, series: ['SG-1']},
+        {id: 'othala', name: 'Othala galaxy', note: 'Where the Asgard withdrew and named their new world Orilla; the wiki puts Hala about 2 million light years from Earth (uncited). Direction not canon.',
+            l: 160, b: -28, d: 2e6, diameter: 40000, paint: {kind: 'irregular', palette: 'ice'}, series: ['SG-1']},
+        {id: 'ori', name: 'Ori galaxy', note: 'The Alterans\' home galaxy, where the Ori ruled from Celestis. Canon only says it is far — far enough to need a supergate; direction and distance here are the map\'s.',
+            l: 330, b: -50, d: 1.1e7, diameter: 110000, paint: {kind: 'spiral', palette: 'ember', arms: 3}, series: ['SG-1']}
+    ].map((f) => {
+        const p = G.galactic(f.l, f.b, f.d, SUN);
+        const s = f.shift ?? [0, 0, 0];
+        return {...f, fiction: true, pos: [p[0] + s[0], p[1] + s[1], p[2] + s[2]], radius: f.diameter / 2, basis: G.discBasis(35 + (hash(f.id) % 40), hash(f.id) % 180, 0)};
+    });
+    // Destiny's route: on the bridge display (SGU) its path is a zig-zag of straight legs through a cloud of galaxies, bending
+    // at each one; the wiki says it has crossed at least 38. Here: the Milky Way, 36 unnamed galaxies, then the three of
+    // the series (38 = where the expedition comes aboard, "Air"; 39 = the drones' galaxy; 40 = the stasis jump's goal).
+    // Direction, distances and leg lengths are symbolic — the real route is billions of light years long.
+    const DESTINY_STOPS = 40, DESTINY_DIR = G.direction(60, 18);
+    const DESTINY_ROUTE = (() => {
+        const r = new Random(38), out = [];
+        const side = G.cross(DESTINY_DIR, [0, 0, 1]), sl = Math.hypot(...side);
+        const s2 = side.map((v) => v / sl), s1 = G.cross(DESTINY_DIR, s2); // s1 = zig-zag plane (holds the up axis), s2 = sideways wander
+        let p = [...SUN], turn = 0;
+        for (let k = 2; k <= DESTINY_STOPS; k++) {
+            // zig-zag: alternate the sideways swing, wander a little out of the plane
+            turn = (k % 2 ? 1 : -1) * r.range(0.8, 1.6);
+            const up = r.normal(0, 0.25), len = (k === 2 ? 2.2e6 : r.range(1.1e6, 2.1e6));
+            const d = DESTINY_DIR.map((v, q) => v + s1[q] * turn + s2[q] * up), dl = Math.hypot(...d);
+            p = p.map((v, q) => v + (d[q] / dl) * len);
+            const story = {38: 'destiny-1', 39: 'destiny-2', 40: 'destiny-3'}[k];
+            const kind = story ? null : r.pick(['spiral', 'spiral', 'spiral', 'lens', 'irregular', 'elliptical']);
+            out.push({k, id: story ?? 'route-' + k, pos: p, kind, diameter: story ? 260000 : r.range(120000, 300000), palette: r.pick(['classic', 'ice', 'gold', 'classic'])});
+        }
+        return out;
+    })();
+    const STORY_ROUTE = {
+        'destiny-1': {name: 'Destiny · galaxy 38', note: 'The galaxy Destiny was crossing when the Icarus team dialled in ("Air"), several billion light years from Earth. On screen it was a mirrored photo of a real galaxy.',
+            paint: {kind: 'lens', palette: 'gold'}},
+        'destiny-2': {name: 'Destiny · galaxy 39', note: 'From "Pain" on: the galaxy of the drones and their Control Ships.', paint: {kind: 'spiral', palette: 'classic', arms: 2}},
+        'destiny-3': {name: 'Destiny · galaxy 40', note: 'Where Destiny was heading in one long jump with the crew in stasis ("Gauntlet") — never shown.', paint: {kind: 'spiral', palette: 'ice', arms: 2}}
+    };
+    for (const g of DESTINY_ROUTE) {
+        const st = STORY_ROUTE[g.id];
+        FICTION.push({id: g.id, name: st ? st.name : `Galaxy ${g.k} on Destiny's route`, route: g.k,
+            note: st ? st.note + ' Placement on this map is symbolic.' : `One of the at least 38 galaxies Destiny crossed in its tens of millions of years of flight, gated ahead of it by the seed ships. Unnamed in the series; drawn as a symbolic stop.`,
+            fiction: true, pos: g.pos, d: Math.hypot(...g.pos.map((v, q) => v - SUN[q])), diameter: g.diameter, radius: g.diameter / 2,
+            basis: G.discBasis(20 + (hash(g.id) % 60), hash(g.id) % 180, 0), series: ['SGU'],
+            paint: st ? st.paint : {kind: g.kind, palette: g.palette, arms: 2}});
+    }
+    const GAL = new Map([['milkyway', {id: 'milkyway', name: 'Milky Way', type: 'SBbc barred spiral', pos: [0, 0, 0], radius: MW.radius, d: 0, diameter: MW.radius * 2, series: ['SG-1', 'SGU']}],
+        ...real.map((g) => [g.story ?? g.id, {...g, id: g.story ?? g.id}]), ...FICTION.map((f) => [f.id, f])]);
+    const galaxyOfPlanet = (p) => p.galaxy;
+
+    // ── planet positions ──
+    // Milky Way: a canonical address is six constellations seen from Earth; three lines, each through two of them,
+    // meet at the destination. We put the constellation points on a sphere of ADDR_R around the Sun and take the
+    // point closest to the three lines (heights squashed into the disc).
+    const ADDR_R = 36000, Z_SQUASH = 0.05;
+    const constellation = (name) => D.constellations[name] ?? D.constellations[String(name).replace(/\s*\(.*\)/, '')] ?? null;
+    const addressPosition = (addr) => {
+        if (!addr || addr.length < 6) return null;
+        const dirs = addr.slice(0, 6).map(constellation);
+        if (dirs.some((d) => !d)) return null;
+        const P = dirs.map(([l, b]) => G.galactic(l, b, ADDR_R, SUN));
+        const p = G.closestToLines([[P[0], P[1]], [P[2], P[3]], [P[4], P[5]]]);
+        const r = Math.hypot(p[0], p[1]), max = MW.radius * 0.96;
+        const k = r > max ? max / r : 1;
+        return [p[0] * k, p[1] * k, SUN[2] + (p[2] - SUN[2]) * Z_SQUASH];
+    };
+    const seededInArms = (id) => {
+        const r = new Random(hash(id) || 1);
+        const arm = ARMS[r.int(0, ARMS.length - 1)];
+        const pt = arm.points[r.int(Math.floor(arm.points.length * 0.15), arm.points.length - 1)];
+        return [pt[0] + r.normal(0, 1300), pt[1] + r.normal(0, 1300), r.normal(0, 250)];
+    };
+    const seededInDisc = (id, g) => {
+        const r = new Random(hash(id) || 1);
+        const rr = Math.sqrt(r.next()) * g.radius * 0.82, a = r.range(0, Math.PI * 2), h = r.normal(0, g.radius * 0.03);
+        const p = G.onDisc(g.pos, g.basis, Math.cos(a) * rr, Math.sin(a) * rr);
+        return [p[0] + g.basis.n[0] * h, p[1] + g.basis.n[1] * h, p[2] + g.basis.n[2] * h];
+    };
+    const WORLD = new Map();
+    for (const p of D.planets) {
+        const gid = galaxyOfPlanet(p);
+        if (!GAL.has(gid)) continue;
+        let pos = null, placed = 'estimated';
+        if (p.id === 'earth' || /^earth$/i.test(p.name)) { pos = [...SUN]; placed = 'sun'; p.id = 'earth'; }
+        else if (gid === 'milkyway') { pos = addressPosition(p.address); placed = pos ? 'address' : 'estimated'; pos ??= seededInArms(p.id); }
+        else pos = seededInDisc(p.id, GAL.get(gid));
+        WORLD.set(p.id, {...p, gid, pos, placed, lost: p.status === 'destroyed'});
+    }
+    const WORLDS = [...WORLD.values()];
+
+    // ── between the galaxies ──
+    const towards = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    const unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) / d, (b[1] - a[1]) / d, (b[2] - a[2]) / d]; };
+    const edgeOf = (g, toward, f = 1) => { const u = unit(g.pos, toward); return [g.pos[0] + u[0] * g.radius * f, g.pos[1] + u[1] * g.radius * f, g.pos[2] + u[2] * g.radius * f]; };
+    const ORI = GAL.get('ori');
+    const bridgeA = edgeOf(GAL.get('milkyway'), PEG.pos, 1.05), bridgeB = edgeOf(PEG, [0, 0, 0], 1.4);
+    const ROUTE = [[...SUN], ...DESTINY_ROUTE.map((g) => g.pos)];
+    const ROUTE_BOX = (() => {
+        const lo = [0, 1, 2].map((q) => Math.min(...ROUTE.map((p) => p[q]))), hi = [0, 1, 2].map((q) => Math.max(...ROUTE.map((p) => p[q])));
+        return {x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, radius: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2};
+    })();
+    // seen from the side the route reads left → right; distance so its length fits the width (fov 40°, 16:10-ish stage)
+    const ROUTE_SPAN = Math.hypot(...ROUTE[ROUTE.length - 1].map((v, q) => v - ROUTE[0][q])) * 1.75;
+    const SITES = new Map([
+        ['midway', {id: 'midway', name: 'Midway station', kind: 'square', series: ['SGA'], pos: towards(bridgeA, bridgeB, 0.5),
+            text: 'Station halfway along the gate bridge between the Milky Way and Pegasus — here drawn halfway between the Milky Way\'s rim and the Pegasus dwarf.'}],
+        ['supergate', {id: 'supergate', name: 'Ori supergate', kind: 'gate', series: ['SG-1'], pos: edgeOf(GAL.get('milkyway'), ORI.pos, 1.06),
+            text: 'Built by the Ori to send their warships into the Milky Way. Placed at the rim facing their galaxy.'}],
+        ['destiny', {id: 'destiny', name: 'Destiny', kind: 'ship', series: ['SGU'], pos: ROUTE[1],
+            text: 'An Ancient ship launched from Earth tens of millions of years ago, following the seed ships that gated galaxy after galaxy ahead of it — reached from Earth with nine chevrons. The wiki counts at least 38 galaxies crossed; the bridge display shows its path as a zig-zag of straight legs from galaxy to galaxy. The route here copies that picture with 40 stops; directions and distances are symbolic, the real one is billions of light years long.'}],
+        ['sgra', {id: 'sgra', name: 'Sagittarius A*', kind: 'diamond', series: [], pos: [0, 0, 0],
+            text: 'The black hole at the centre of the Milky Way, 4 million solar masses. The Sun orbits it at about 26 600 light years in roughly 230 million years.'}]
+    ]);
+
+    // ── galaxy textures (one per tick, the Milky Way first) ──
+    const painter = new GalaxyPainter();
+    // the painter's arm angle is t0 + wind · ln(r / r0); a Reid arm has angle π − β with β = βk − ln(R / Rk) / tan ψ
+    const R0P = 4.6 * 3261.56, WIND = 1 / Math.tan(rad(12));
+    const MW_ARMS = [['Sct-Cen', 1], ['Perseus', 1], ['Sgr-Car', 0.75], ['Norma', 0.7], ['Local', 0.3]].map(([id, w]) => {
+        const a = MW.arms.find((x) => x.id === id || x.name.startsWith(id));
+        return a ? {t0: Math.PI - rad(a.betaKink) + WIND * Math.log(R0P / a.rKink), w} : null;
+    }).filter(Boolean);
+    const textures = new Map();
+    const paintQueue = [{id: 'milkyway', size: 2048, spec: {seed: 21, kind: 'spiral', arms: MW_ARMS, wind: WIND, r0: R0P, bar: Math.PI - rad(MW.bar.angle), palette: 'classic', density: 0.9}, radius: MW.radius},
+        ...[...GAL.values()].filter((g) => g.id !== 'milkyway').sort((a, b) => b.radius - a.radius).map((g) => ({id: g.id, size: g.story ? 1024 : g.route && !STORY_ROUTE[g.id] ? 128 : g.radius > 30000 ? 512 : 256, radius: g.radius,
+            spec: {seed: hash(g.id) % 1000, kind: g.paint.kind, arms: g.paint.kind === 'spiral' || g.paint.kind === 'lens' ? (g.paint.arms === 3 ? [{t0: 0, w: 1}, {t0: 2.1, w: 1}, {t0: 4.2, w: 0.8}] : [{t0: 0.4, w: 1}, {t0: 0.4 + Math.PI, w: 1}]) : undefined,
+                palette: g.paint.palette, density: g.story ? 0.8 : 0.4}}))];
+    const paintNext = () => {
+        const job = paintQueue.shift();
+        if (!job) return;
+        textures.set(job.id, painter.paint({size: job.size, radius: job.radius, ...job.spec}));
+        refreshDiscs();
+        setTimeout(paintNext, 0);
+    };
+
+    // ── the scene ──
+    const filters = {series: new Set(Object.keys(SERIES)), factions: new Set(Object.keys(FAC)), term: ''};
+    const shown = (w) => w.series.some((s) => filters.series.has(s)) && filters.factions.has(FAC[w.faction] ? w.faction : 'local') && (!filters.term || w.name.toLowerCase().includes(filters.term) || (w.designation ?? '').toLowerCase().includes(filters.term));
+    const discs = () => [...GAL.values()].map((g) => ({
+        id: g.id, label: g.route && !STORY_ROUTE[g.id] ? `${g.route}` : g.story ? `${g.name.replace(' Irregular', '')} · Pegasus` : g.name,
+        sublabel: g.id === 'milkyway' || (g.route && !STORY_ROUTE[g.id]) ? '' : g.fiction ? 'position not canon' : fmtLy(g.d),
+        x: g.pos[0], y: g.pos[1], z: g.pos[2], radius: g.radius, texture: textures.get(g.id) ?? null, basis: g.basis ? {u: g.basis.u, v: g.basis.v} : undefined,
+        color: g.fiction ? '#c9a0ff' : '#cfe0ff', opacity: g.id === 'milkyway' ? 1 : 0.95
+    }));
+    const PRIORITY = (w) => (w.id === 'earth' ? 200 : 0) + (w.look ? 40 : 0) + (w.placed === 'address' ? 10 : 0) + w.series.length * 5;
+    const markers = () => [
+        ...WORLDS.map((w) => ({id: w.id, label: w.name, sublabel: `${facOf(w.faction).label}${w.lost ? ' · lost' : ''}`, x: w.pos[0], y: w.pos[1], z: w.pos[2],
+            color: facOf(w.faction).color, kind: w.id === 'earth' ? 'star' : 'gate', size: w.id === 'earth' ? 5 : 4.2, disc: w.gid,
+            minDiscPx: w.gid === 'milkyway' ? 170 : 110, priority: PRIORITY(w), lost: w.lost,
+            labelMinDiscPx: w.id === 'earth' || w.look ? undefined : w.gid === 'milkyway' ? 1100 : 500,
+            focusDistance: w.gid === 'milkyway' ? 14000 : GAL.get(w.gid).radius * 1.4})),
+        ...[...SITES.values()].map((s) => ({id: s.id, label: s.name, x: s.pos[0], y: s.pos[1], z: s.pos[2], kind: s.kind,
+            color: s.id === 'supergate' ? '#ff6a4a' : s.id === 'destiny' ? '#e6d9ff' : s.id === 'sgra' ? '#ffd27a' : '#5fd0e0', size: s.id === 'supergate' ? 7 : 4.5,
+            disc: s.id === 'sgra' ? 'milkyway' : undefined, minDiscPx: s.id === 'sgra' ? 60 : undefined, priority: 120,
+            heading: s.id === 'destiny' ? unit(ROUTE[0], ROUTE[1]) : undefined,
+            focusDistance: s.id === 'sgra' ? 30000 : s.id === 'destiny' ? 6e6 : 400000}))
+    ];
+    const ringPath = (r, label) => ({id: 'ring' + r, points: Array.from({length: 97}, (_, k) => [Math.cos(k / 96 * Math.PI * 2) * r, Math.sin(k / 96 * Math.PI * 2) * r, 0]),
+        color: '#6f87a8', width: 1, dash: [2, 5], alpha: 0.5, label, labelAt: 0.62, disc: 'milkyway', minDiscPx: 260});
+    let showArms = true, showRings = true;
+    const paths = () => [
+        ...(showArms ? ARMS.map((a) => ({id: 'arm-' + a.id, points: a.points, color: ARM_COLORS[a.id] ?? '#cfe0ff', width: a.id === 'Local' ? 1.2 : 1.6, alpha: 0.38,
+            label: `${a.name} Arm`, labelAt: 0.7, disc: 'milkyway', minDiscPx: 150})) : []),
+        ...(showRings ? [ringPath(10000, '10 000 ly'), ringPath(20000, '20 000 ly'), ringPath(30000, '30 000 ly'), ringPath(40000, '40 000 ly'),
+            {id: 'r0', points: [[...SUN], [0, 0, 0]], color: '#ffd27a', width: 1, dash: [3, 5], alpha: 0.55, label: 'R₀ = 26 600 ly (8.15 kpc)', labelAt: 0.45, disc: 'milkyway', minDiscPx: 260}] : []),
+        {id: 'bridge', points: [bridgeA, bridgeB], color: '#5fd0e0', width: 1.4, dash: [2, 7], flow: 18, alpha: filters.series.has('SGA') ? 0.8 : 0.1, label: 'gate bridge (SGA)', labelAt: 0.3},
+        {id: 'oriroute', points: [SITES.get('supergate').pos, edgeOf(ORI, [0, 0, 0], 1.02)], color: '#ff6a4a', width: 1.2, dash: [3, 7], flow: 14, alpha: filters.series.has('SG-1') ? 0.6 : 0.1,
+            label: 'supergate link', labelAt: 0.5},
+        {id: 'route', points: ROUTE, color: '#5f9cff', width: 2, alpha: filters.series.has('SGU') ? 0.85 : 0.1}
+    ];
+    // crisp stars along the measured arms + the bar, for close-ups
+    const detail = (() => {
+        const r = new Random(5), out = [];
+        const cols = ['#ffffff', '#dfe8ff', '#bcd2ff', '#fff4dc', '#ffd9b0'];
+        for (let i = 0; i < 9000; i++) {
+            const arm = ARMS[r.int(0, ARMS.length - 1)], pt = arm.points[r.int(0, arm.points.length - 1)];
+            out.push({x: pt[0] + r.normal(0, 900), y: pt[1] + r.normal(0, 900), z: r.normal(0, 280), color: cols[r.int(0, 4)], size: r.chance(0.06) ? 1.8 : 1, alpha: 0.35 + r.next() * 0.55});
+        }
+        const ba = Math.PI - rad(MW.bar.angle);
+        for (let i = 0; i < 2500; i++) {
+            const t = r.normal(0, MW.bar.halfLength * 0.5), s = r.normal(0, 1700);
+            out.push({x: Math.cos(ba) * t - Math.sin(ba) * s, y: Math.sin(ba) * t + Math.cos(ba) * s, z: r.normal(0, 900), color: '#ffe2b8', size: 1, alpha: 0.3 + r.next() * 0.4});
+        }
+        return out;
+    })();
+
+    const HOME = (() => {
+        const m31 = real.find((g) => g.id === 'm31' || /andromeda/i.test(g.name));
+        const c = towards([0, 0, 0], towards(m31.pos, PEG.pos, 0.5), 0.45);
+        return {yaw: -35, pitch: 28, distance: 5.2e6, tx: c[0], ty: c[1], tz: c[2]};
+    })();
+    const scene = new GalaxyScene($('space'), {
+        view: HOME, fov: 40, minDistance: 400, maxDistance: 2.5e8, stars: 1600, motion: q.get('motion') ?? 'auto',
+        discs: discs(), markers: markers(), paths: paths(), points: detail, pointsDisc: {disc: 'milkyway', minDiscPx: 320}
+    });
+    const refreshDiscs = () => scene.setScene({discs: discs()});
+    const refreshPaths = () => scene.setScene({paths: paths()});
+    const applyFilter = () => scene.setVisible([...WORLDS.filter(shown).map((w) => w.id), ...[...SITES.values()].filter((s) => !s.series.length || s.series.some((x) => filters.series.has(x))).map((s) => s.id)]);
+    setTimeout(paintNext, 20);
+
+    // Destiny travels (only ever away from home), looping
+    const t0 = performance.now();
+    setInterval(() => {
+        if (level !== 'space' || scene.reducedMotion) return;
+        const f = 0.02 + ((((performance.now() - t0) / 1000) * 0.004) % 0.96);
+        const lens = ROUTE.slice(1).map((p, i) => Math.hypot(p[0] - ROUTE[i][0], p[1] - ROUTE[i][1], p[2] - ROUTE[i][2]));
+        let d = f * lens.reduce((a, b) => a + b, 0), i = 0;
+        while (i < lens.length - 1 && d > lens[i]) d -= lens[i++];
+        const p = towards(ROUTE[i], ROUTE[i + 1], d / lens[i]);
+        SITES.get('destiny').pos = p;
+        scene.updateMarker('destiny', {x: p[0], y: p[1], z: p[2], heading: unit(ROUTE[i], ROUTE[i + 1])});
+    }, 120);
+
+    // scale bar (from the camera distance)
+    const updateScale = () => {
+        const s = scene.getCamera(), w = $('stage').clientWidth;
+        const lyPerPx = (2 * s.distance * Math.tan(rad(20))) / Math.max(1, $('stage').clientHeight);
+        const nice = [1, 2, 5].flatMap((m) => [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8].map((p) => m * p)).sort((a, b) => a - b);
+        const len = nice.reverse().find((n) => n / lyPerPx < Math.min(160, w * 0.3)) ?? 1;
+        $('scale').innerHTML = level === 'space' ? `${fmtLy(len)} <i style="width:${Math.round(len / lyPerPx)}px"></i>` : '';
+    };
+    scene.on('viewChange', updateScale);
+
+    // ── selection ──
+    let sel = null;       // {type: 'world'|'galaxy'|'site', id}
+    let level = 'space';
+    const select = (h, fly = false) => {
+        sel = h;
+        scene.select(h && h.type !== 'galaxy' ? h.id : null);
+        if (fly && h) {
+            if (h.type === 'galaxy') scene.focus(h.id);
+            else scene.focus(h.id);
+        }
+        renderList(); renderCard(); renderCrumbs(); syncUrl();
+    };
+    scene.on('markerClick', (e) => select({type: WORLD.has(e.id) ? 'world' : 'site', id: e.id}));
+    scene.on('discClick', (e) => select({type: 'galaxy', id: e.id}));
+    scene.on('markerHover', (e) => {
+        if (!e) return tip(null);
+        const w = WORLD.get(e.id), s = SITES.get(e.id);
+        tip(w ? `<b>${esc(w.name)}</b><small>${esc(facOf(w.faction).label)} · ${w.series.join(', ')}${w.lost ? ' · lost' : ''}</small><small>${w.placed === 'address' ? 'position from its gate address' : w.placed === 'sun' ? 'Sol, 26 600 ly from the centre' : 'position estimated'}</small>`
+            : `<b>${esc(s.name)}</b><small>${esc(s.text)}</small>`, e.x, e.y);
+    });
+    scene.on('discHover', (e) => {
+        if (!e) return tip(null);
+        const g = GAL.get(e.id);
+        tip(`<b>${esc(g.story ? 'Pegasus (' + g.name + ')' : g.name)}</b><small>${g.fiction ? 'Stargate · position not canon' : esc(g.type)}${g.d ? ' · ' + fmtLy(g.d) : ''}</small>`, e.x, e.y);
+    });
+    const tip = (html, x, y) => {
+        const t = $('tip');
+        if (!html) { t.style.display = 'none'; return; }
+        t.innerHTML = html; t.style.display = 'block';
+        t.style.left = Math.min(x + 14, $('stage').clientWidth - 270) + 'px'; t.style.top = (y + 14) + 'px';
+    };
+
+    // ── left list ──
+    const facsUsed = Object.keys(FAC).filter((k) => WORLDS.some((w) => (FAC[w.faction] ? w.faction : 'local') === k));
+    $('seriesChips').innerHTML = Object.entries(SERIES).filter(([k]) => WORLDS.some((w) => w.series.includes(k))).map(([k, s]) => `<button class="chip" data-s="${k}"><i style="background:${s.color}"></i>${esc(s.label)}</button>`).join('');
+    $('factionChips').innerHTML = facsUsed.map((k) => `<button class="chip" data-f="${k}"><i style="background:${FAC[k].color}"></i>${esc(FAC[k].label)}</button>`).join('');
+    const toggle = (set, k, b) => { set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle('off', !set.has(k)); renderList(); applyFilter(); refreshPaths(); };
+    $('seriesChips').onclick = (e) => { const b = e.target.closest('.chip'); if (b) toggle(filters.series, b.dataset.s, b); };
+    $('factionChips').onclick = (e) => { const b = e.target.closest('.chip'); if (b) toggle(filters.factions, b.dataset.f, b); };
+    $('search').oninput = (e) => {
+        filters.term = e.target.value.trim().toLowerCase(); renderList(); applyFilter();
+        const hits = WORLDS.filter((w) => filters.term && shown(w));
+        scene.highlight(hits.length && hits.length < 30 ? hits.map((w) => w.id) : null);
+    };
+    const GROUPS = [['milkyway', 'Milky Way'], ['pegasus', 'Pegasus'], ['ida', 'Ida'], ['othala', 'Othala galaxy'], ['ori', 'Ori galaxy'], ['destiny', 'Destiny\'s route']];
+    const renderList = () => {
+        const list = WORLDS.filter(shown).sort((a, b) => a.name.localeCompare(b.name));
+        $('count').textContent = list.length;
+        $('list').innerHTML = GROUPS.map(([gid, name]) => {
+            const ws = list.filter((w) => gid === 'destiny' ? w.gid.startsWith('destiny') : w.gid === gid);
+            if (!ws.length) return '';
+            return `<div class="group"><b data-g="${gid === 'destiny' ? 'destiny-route' : gid}">${esc(name)} · ${ws.length}</b>${ws.map((w) => `<div class="item ${sel && sel.id === w.id ? 'sel' : ''} ${w.lost ? 'gone' : ''}" data-w="${w.id}">
+                <i style="background:${facOf(w.faction).color}"></i><span>${esc(w.name)}</span>${w.placed === 'address' ? '<em title="position from its gate address">◈</em>' : ''}<small>${w.series.join(' ')}</small></div>`).join('')}</div>`;
+        }).join('') + `<div class="group"><b>Between and beyond</b>${[...SITES.values()].map((s) => `<div class="item" data-site="${s.id}"><i style="background:#c9a0ff"></i><span>${esc(s.name)}</span></div>`).join('')}
+            ${real.filter((g) => !g.story).map((g) => `<div class="item" data-g="${g.id}"><i style="background:#6f87a8"></i><span>${esc(g.name)}</span><small>${fmtLy(g.d)}</small></div>`).join('')}</div>`;
+    };
+    $('list').onclick = (e) => {
+        const w = e.target.closest('[data-w]'), g = e.target.closest('[data-g]'), s = e.target.closest('[data-site]');
+        if (level !== 'space') showLevel('space');
+        if (w) select({type: 'world', id: w.dataset.w}, true);
+        else if (s) select({type: 'site', id: s.dataset.site}, true);
+        else if (g && g.dataset.g === 'destiny-route') { select({type: 'site', id: 'destiny'}); scene.focus(ROUTE_BOX, {yaw: 60, pitch: 8, distance: ROUTE_SPAN}); }
+        else if (g) select({type: 'galaxy', id: g.dataset.g}, true);
+    };
+
+    // ── tools ──
+    $('tools').onclick = (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        const t = b.dataset.t;
+        if (t === 'home') { if (level !== 'space') showLevel('space'); select(null); scene.resetView(1400); return; }
+        if (t === 'route') { if (level !== 'space') showLevel('space'); select({type: 'site', id: 'destiny'}); scene.focus(ROUTE_BOX, {ms: 1600, yaw: 60, pitch: 8, distance: ROUTE_SPAN}); return; }
+        b.classList.toggle('on');
+        const on = b.classList.contains('on');
+        if (t === 'arms') { showArms = on; refreshPaths(); }
+        if (t === 'rings') { showRings = on; refreshPaths(); }
+        if (t === 'labels') scene.setLabels(on);
+        if (t === 'spin') scene.setAutoRotate(on ? 4 : 0);
+    };
+
+    // ── gate addresses: canonical glyph names (constellations in the Milky Way), drawn as our own glyphs ──
+    const GLYPHS = (D.glyphs ?? []).map((g) => typeof g === 'string' ? g : g.name ?? g.glyph ?? String(g.n ?? '')).filter(Boolean);
+    const ORIGIN = 'Earth · point of origin';
+    const addressOf = (id) => {
+        if (id === 'destiny') return {glyphs: [...seededGlyphs('destiny', 8), ORIGIN], chevrons: 9, canon: false};
+        const w = WORLD.get(id);
+        if (w.id === 'earth' && D.earthAddress) return {glyphs: [...D.earthAddress.slice(0, 6), 'Abydos · point of origin'], chevrons: 7, canon: true};
+        if (w.address) {
+            const n = w.address.length;
+            return {glyphs: [...w.address, ORIGIN], chevrons: n + 1, canon: true};
+        }
+        const n = w.gid === 'milkyway' ? 6 : 7;
+        return {glyphs: [...seededGlyphs(id, n), ORIGIN], chevrons: n + 1, canon: false};
+    };
+    const seededGlyphs = (id, n) => {
+        const pool = GLYPHS.length >= 12 ? GLYPHS : Array.from({length: 38}, (_, i) => `glyph ${i + 1}`);
+        const r = new Random(hash(id) || 1), out = [];
+        while (out.length < n) { const g = pool[r.int(0, pool.length - 1)]; if (!out.includes(g)) out.push(g); }
+        return out;
+    };
+    const glyphShape = (name) => {
+        const r = new Random(hash('glyph:' + name) || 3);
+        const n = 3 + r.int(0, 2);
+        const pts = Array.from({length: n}, () => [r.range(-0.8, 0.8), r.range(-0.8, 0.8)]);
+        return {pts, closed: r.chance(0.25), dot: r.int(0, n - 1)};
+    };
+    const drawGlyph = (c, name, x, y, size, color) => {
+        const g = glyphShape(name);
+        c.strokeStyle = color; c.fillStyle = color; c.lineWidth = Math.max(1, size * 0.09); c.lineJoin = 'round'; c.lineCap = 'round';
+        c.beginPath();
+        g.pts.forEach(([px, py], k) => { const X = x + px * size / 2, Y = y + py * size / 2; k ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+        if (g.closed) c.closePath();
+        c.stroke();
+        const [dx, dy] = g.pts[g.dot];
+        c.beginPath(); c.arc(x + dx * size / 2, y + dy * size / 2, Math.max(1.2, size * 0.1), 0, Math.PI * 2); c.fill();
+    };
+    const isOrigin = (g) => /point of origin/.test(g);
+    const addressHtml = (id) => {
+        const a = addressOf(id);
+        setTimeout(() => document.querySelectorAll('.addr canvas').forEach((cv) => {
+            const g = cv.getContext('2d'), d = Math.min(2, devicePixelRatio || 1);
+            cv.width = 30 * d; cv.height = 30 * d; g.scale(d, d);
+            drawGlyph(g, cv.dataset.g, 15, 15, 20, isOrigin(cv.dataset.g) ? '#ff9a3c' : '#cfe0ff');
+        }));
+        return `<div class="addr">${a.glyphs.map((g) => `<figure><canvas data-g="${esc(g)}" width="30" height="30" style="width:30px;height:30px" class="${isOrigin(g) ? 'origin' : ''}"></canvas>
+            <figcaption>${esc(isOrigin(g) ? 'origin' : g)}</figcaption></figure>`).join('')}</div>
+            <div class="addrNote">${a.canon ? 'Canonical address (glyph names from the fan wiki; drawings our own).' : 'No canonical address known — this one is made up.'}
+            ${a.chevrons} chevrons${a.chevrons === 8 ? ': the eighth picks another galaxy' : a.chevrons === 9 ? ': the ninth reaches Destiny' : ''}.</div>`;
+    };
+
+    // ── the dialling gate (own drawing) ──
+    let dial = null;
+    const RING = () => { const r = [...new Set([...GLYPHS, ...(dial ? dial.a.glyphs : [])])]; while (r.length < 39) r.push(`blank ${r.length}`); return r.slice(0, Math.max(39, r.length)); };
+    const dialTarget = (id) => {
+        if (!$('dial')) return;
+        const a = addressOf(id);
+        const lost = WORLD.get(id)?.lost ?? false;
+        const order = a.chevrons === 7 ? [1, 2, 3, 6, 7, 8, 0] : a.chevrons === 8 ? [1, 2, 3, 6, 7, 8, 4, 0] : [1, 2, 3, 6, 7, 8, 4, 5, 0];
+        dial = {id, a, order, lost, angle: dial ? dial.angle : 0, from: dial ? dial.angle : 0, step: 0, locked: 0, phase: 'spin', phaseAt: performance.now()};
+        dial.ring = RING();
+        $('dialMsg').textContent = 'Dialling…';
+    };
+    const drawDial = (now) => {
+        const cv = $('dial');
+        if (!cv) return;
+        const d = Math.min(2, devicePixelRatio || 1), size = 230;
+        if (cv.width !== size * d) { cv.width = size * d; cv.height = size * d; }
+        const c = cv.getContext('2d');
+        c.setTransform(d, 0, 0, d, 0, 0);
+        c.clearRect(0, 0, size, size);
+        const ring = dial ? dial.ring : RING(), N = ring.length;
+        const cx = size / 2, cy = size / 2, R = 100;
+        if (dial) {
+            const el = (now - dial.phaseAt) / 1000;
+            const glyph = Math.max(0, ring.indexOf(dial.a.glyphs[dial.step]));
+            const targetAngle = -Math.PI / 2 - (glyph * 2 * Math.PI) / N;
+            if (dial.phase === 'spin') {
+                const f = clamp(el / 0.85), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+                let delta = targetAngle - dial.from;
+                delta = ((delta % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+                const dir = dial.step % 2 ? -1 : 1;
+                if (Math.sign(delta) !== dir) delta += dir * 2 * Math.PI;
+                dial.angle = dial.from + delta * e;
+                if (f >= 1) { dial.phase = 'lock'; dial.phaseAt = now; }
+            } else if (dial.phase === 'lock' && el > 0.35) {
+                const last = dial.step === dial.a.glyphs.length - 1;
+                if (last && dial.lost) { dial.phase = 'fail'; dial.phaseAt = now; $('dialMsg').textContent = `Chevron ${dial.a.chevrons} will not lock — the gate there is buried or gone.`; }
+                else {
+                    dial.locked++;
+                    $('dialMsg').textContent = `Chevron ${dial.locked} locked`;
+                    if (last) { dial.phase = 'kawoosh'; dial.phaseAt = now; } else { dial.step++; dial.from = dial.angle; dial.phase = 'spin'; dial.phaseAt = now; }
+                }
+            } else if (dial.phase === 'kawoosh' && el > 0.9) { dial.phase = 'open'; dial.phaseAt = now; $('dialMsg').textContent = 'Wormhole established'; }
+            else if (dial.phase === 'open' && el > 7) { dial = {...dial, phase: 'closed', locked: 0}; $('dialMsg').textContent = 'Wormhole closed'; }
+            else if (dial.phase === 'fail' && el > 2.5) { dial = {...dial, phase: 'closed', locked: 0}; }
+        }
+        const angle = dial ? dial.angle : 0;
+        const open = dial && (dial.phase === 'open' || dial.phase === 'kawoosh');
+        if (open) {
+            const el = (now - dial.phaseAt) / 1000, burst = dial.phase === 'kawoosh' ? Math.sin(clamp(el / 0.9) * Math.PI) : 0;
+            const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.78);
+            g.addColorStop(0, `rgba(220,240,255,${0.75 + burst * 0.25})`); g.addColorStop(0.5, 'rgba(90,160,255,.75)'); g.addColorStop(1, 'rgba(30,80,200,.85)');
+            c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 0.78, 0, Math.PI * 2); c.fill();
+            c.strokeStyle = 'rgba(220,240,255,.35)'; c.lineWidth = 1.2;
+            for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(cx, cy, ((now / 25 + k * 14) % (R * 0.78)), 0, Math.PI * 2); c.stroke(); }
+            if (burst > 0) { c.fillStyle = `rgba(200,230,255,${burst * 0.6})`; c.beginPath(); c.arc(cx, cy, R * (0.78 + burst * 0.35), 0, Math.PI * 2); c.fill(); }
+        } else { c.fillStyle = '#060a12'; c.beginPath(); c.arc(cx, cy, R * 0.78, 0, Math.PI * 2); c.fill(); }
+        c.lineWidth = R * 0.24;
+        const rg = c.createRadialGradient(cx, cy, R * 0.72, cx, cy, R);
+        rg.addColorStop(0, '#2a3140'); rg.addColorStop(0.5, '#5a6476'); rg.addColorStop(1, '#232a36');
+        c.strokeStyle = rg; c.beginPath(); c.arc(cx, cy, R * 0.89, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#1a202b'; c.beginPath(); c.arc(cx, cy, R * 0.84, 0, Math.PI * 2); c.arc(cx, cy, R * 0.68, 0, Math.PI * 2, true); c.fill();
+        ring.forEach((name, k) => {
+            const a = angle + (k * 2 * Math.PI) / N, x = cx + Math.cos(a) * R * 0.76, y = cy + Math.sin(a) * R * 0.76;
+            c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2); drawGlyph(c, name, 0, 0, 9, isOrigin(name) ? '#c98a52' : '#8e9aae'); c.restore();
+        });
+        const lit = new Set(dial ? dial.order.slice(0, dial.locked) : []);
+        for (let j = 0; j < 9; j++) {
+            const a = -Math.PI / 2 + (j * 2 * Math.PI) / 9, fail = dial && dial.phase === 'fail' && j === 0;
+            const on = lit.has(j) || (dial && dial.phase === 'lock' && j === 0) || fail;
+            c.save(); c.translate(cx + Math.cos(a) * R * 0.95, cy + Math.sin(a) * R * 0.95); c.rotate(a + Math.PI / 2);
+            c.fillStyle = on ? (fail ? '#ff4a3a' : '#ff9a3c') : '#4a3426';
+            if (on) { c.shadowColor = '#ff9a3c'; c.shadowBlur = 10; }
+            c.beginPath(); c.moveTo(-7, -6); c.lineTo(7, -6); c.lineTo(0, 6); c.closePath(); c.fill(); c.restore();
+        }
+    };
+
+    // ── side card ──
+    const seriesTags = (list) => list.filter((s) => SERIES[s]).map((s) => `<span class="tag" style="--c:${SERIES[s].color}">${esc(SERIES[s].label)}</span>`).join('');
+    const distFromSun = (p) => Math.hypot(p[0] - SUN[0], p[1] - SUN[1], p[2] - SUN[2]);
+    const renderCard = () => {
+        const el = $('card');
+        dial = null;
+        if (!sel) {
+            const n = WORLDS.length, addr = WORLDS.filter((w) => w.placed === 'address').length;
+            el.innerHTML = `<div class="kind">Gate atlas</div><h2>The Local Group, ${n} gate worlds</h2>
+                <p>Drag to turn the view, wheel to zoom, click a galaxy to fly to it. Worlds appear once their galaxy fills the screen; click one, then enter its star system and land.</p>
+                <div class="src"><b>Measured:</b> galaxies at their real direction, distance, size and tilt (Andromeda 2.5 million ly, the Magellanic Clouds, M33 …);
+                Pegasus is drawn as the Pegasus Dwarf Irregular (DDO 216), about 3 million ly away — the distance Atlantis gives.<br>
+                <b>Derived:</b> ${addr} Milky Way worlds sit where their canonical gate address points (◈ in the list).<br>
+                <b>Estimated:</b> everything else, plus Ida, Othala, the Ori galaxy and Destiny's zig-zag route through 40 galaxies (the wiki counts at least 38).</div>`;
+            return;
+        }
+        if (sel.type === 'galaxy') {
+            const g = GAL.get(sel.id), ws = WORLDS.filter((w) => w.gid === g.id);
+            el.innerHTML = `<div class="kind">${g.fiction ? 'Galaxy · Stargate' : 'Galaxy'}</div><h2>${esc(g.story ? 'Pegasus' : g.name)}</h2>
+                <div class="tags">${seriesTags(g.series ?? (g.story ? ['SGA'] : []))}</div>
+                ${g.story ? `<p>The Atlantis expedition's galaxy, about 3 million light years from Earth in the series. That matches the real <b>${esc(g.name)}</b> (DDO 216), a small irregular galaxy in the constellation Pegasus, so the map uses its measured position, size and tilt.</p>` : ''}
+                ${g.fiction ? `<p>${esc(g.note)}</p>` : ''}
+                ${g.id === 'milkyway' ? '<p>Our barred spiral: four main arms and the Local (Orion) arm we live in, drawn from maser parallaxes (Reid et al. 2019). Turn the view to see the bar at 27° to the line from the Sun to the centre.</p>' : ''}
+                <dl class="facts">${g.type ? `<dt>Type</dt><dd>${esc(g.type)}</dd>` : ''}${g.d ? `<dt>Distance</dt><dd>${fmtLy(g.d)}${g.fiction ? ' (map)' : ''}</dd>` : ''}
+                <dt>Diameter</dt><dd>${fmtLy(g.diameter ?? g.radius * 2)}</dd>${g.l !== undefined && !g.fiction ? `<dt>Galactic l / b</dt><dd>${g.l.toFixed(1)}° / ${g.b.toFixed(1)}°</dd>` : ''}
+                ${g.incl ? `<dt>Inclination</dt><dd>${g.incl}°</dd>` : ''}</dl>
+                <div class="btns"><button class="btn primary" id="cZoom">Fly there</button></div>
+                ${ws.length ? `<h3>Gate worlds <span>${ws.length}</span></h3>${ws.slice(0, 80).map((w) => `<div class="item" data-w="${w.id}"><i style="background:${facOf(w.faction).color}"></i><span>${esc(w.name)}</span></div>`).join('')}` : ''}`;
+            $('cZoom').onclick = () => scene.focus(g.id);
+            el.querySelectorAll('[data-w]').forEach((x) => (x.onclick = () => select({type: 'world', id: x.dataset.w}, true)));
+            return;
+        }
+        if (sel.type === 'site') {
+            const s = SITES.get(sel.id);
+            el.innerHTML = `<div class="kind">${esc(s.kind === 'ship' ? 'ship' : s.kind === 'diamond' ? 'black hole' : 'site')}</div><h2>${esc(s.name)}</h2><div class="tags">${seriesTags(s.series)}</div><p>${esc(s.text)}</p>
+                ${s.id === 'destiny' ? `<h3>Address from Earth</h3>${addressHtml('destiny')}<canvas id="dial" style="width:230px;height:230px"></canvas><div class="dialMsg" id="dialMsg"></div>
+                <div class="btns"><button class="btn primary" id="cDial">Dial Destiny</button></div>` : ''}`;
+            if (s.id === 'destiny') $('cDial').onclick = () => dialTarget('destiny');
+            return;
+        }
+        const w = WORLD.get(sel.id), g = GAL.get(w.gid);
+        const where = w.placed === 'sun' ? `The Sun, ${fmtLy(MW.R0)} from the Galactic Centre in the Local Arm (measured).`
+            : w.placed === 'address' ? `Derived from its canonical gate address: three lines through the constellations ${w.address.slice(0, 6).map((n) => esc(n)).join(', ')} (seen from Earth) meet here — ${fmtLy(distFromSun(w.pos))} from Earth on this map.`
+            : w.gid === 'milkyway' ? 'Estimated: no full canonical address, placed in a spiral arm.' : `Estimated: placed inside ${esc(g.story ? 'Pegasus' : g.name)}.`;
+        el.innerHTML = `<div class="kind">Gate world · ${esc(g.story ? 'Pegasus' : g.name)}</div><h2>${esc(w.name)}</h2>
+            <div class="tags"><span class="tag" style="--c:${facOf(w.faction).color}">${esc(facOf(w.faction).label)}</span>${seriesTags(w.series)}</div>
+            ${w.lost ? '<div class="lost">✕ destroyed in the series</div>' : ''}
+            <p>${esc(w.text)}</p>
+            <dl class="facts">${w.designation && w.designation !== w.name ? `<dt>Designation</dt><dd>${esc(w.designation)}</dd>` : ''}${w.first ? `<dt>First seen</dt><dd>${esc(w.first)}</dd>` : ''}
+                ${w.climate?.length ? `<dt>Climate</dt><dd>${esc(w.climate.join(', '))}</dd>` : ''}${w.star ? `<dt>Star</dt><dd>${esc(w.star)}</dd>` : ''}
+                <dt>Status</dt><dd>${esc(w.status)}</dd></dl>
+            <div class="src"><b>Position:</b> ${where}${w.real ? `<br><b>Canon:</b> ${esc(w.real)}` : ''}<br><b>Surface:</b> ${w.look ? 'modelled on how it looks in the series (estimate)' : 'generated from its climate'}.</div>
+            <div class="btns"><button class="btn primary" id="cSys">Enter system ›</button><button class="btn" id="cLand">Land ›</button></div>
+            <h3>Address ${w.id === 'earth' ? 'of Earth (from Abydos)' : 'from Earth'}</h3>${addressHtml(w.id)}
+            <canvas id="dial" style="width:230px;height:230px"></canvas><div class="dialMsg" id="dialMsg"></div>
+            <div class="btns"><button class="btn" id="cDial">Dial ${esc(w.name)}</button></div>`;
+        $('cSys').onclick = () => openSystem(w.id);
+        $('cLand').onclick = () => openPlanet(w.id);
+        $('cDial').onclick = () => dialTarget(w.id);
+    };
+
+    // ── star systems (OrbitPortal) ──
+    const TYPE_OF = (w) => {
+        const tags = (w.climate ?? []).join(' ').toLowerCase();
+        if (w.id === 'earth') return 'earth';
+        for (const [re, t] of [[/city|urban|ecumenopolis/, 'city'], [/volcan|lava|fire/, 'lava'], [/ocean|water|sea/, 'ocean'], [/snow|ice|frozen|tundra|arctic/, 'ice'],
+            [/desert|sand|dune/, 'desert'], [/jungle|swamp|tropical|marsh/, 'jungle'], [/ruin|wasteland|barren|destroyed/, 'ruin'], [/forest|wood/, 'forest'],
+            [/arid|rock|mountain|canyon/, 'arid'], [/temperate|grass|meadow|farm|plain/, 'temperate']]) if (re.test(tags)) return t;
+        return w.lost ? 'ruin' : 'temperate';
+    };
+    const LOOK = {
+        earth: ['ocean', '#2f6fd6', '#6fbf73'], desert: ['rock', '#d9b47a', '#f0d6a0'], forest: ['ocean', '#2f7a4f', '#9fd36b'], temperate: ['ocean', '#2f6aa8', '#7fbf6b'],
+        jungle: ['ocean', '#1f6a3e', '#4fbf5a'], arid: ['rock', '#c49a6c', '#e8c99a'], ocean: ['ocean', '#1f4fa8', '#5fb0e0'], ice: ['ice', '#c6dcea', '#ffffff'],
+        lava: ['lava', '#3a201a', '#ff7a2c'], ruin: ['rock', '#7a756e', '#a8a29a'], city: ['ice', '#9fb0c8', '#e8f0ff']
+    };
+    const STAR = {
+        B: {name: 'blue-white (B)', colors: ['#ffffff', '#bcd4ff', '#5f8cff']}, F: {name: 'white (F)', colors: ['#ffffff', '#fff0b0', '#ffb84d']},
+        G: {name: 'yellow dwarf (G)', colors: ['#fff7d6', '#ffb02e', '#e0541a']}, K: {name: 'orange dwarf (K)', colors: ['#ffe9c4', '#ff9a3c', '#c4461a']},
+        M: {name: 'red dwarf (M)', colors: ['#ffd2b0', '#ff6a3c', '#a8281a']}
+    };
+    const starClass = (w) => w.id === 'earth' ? 'G' : /red/i.test(w.star ?? '') ? 'M' : /blue|white/i.test(w.star ?? '') ? 'F' : ['G', 'K', 'G', 'F', 'M', 'K'][hash(w.id) % 6];
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+    const systemOf = (w) => {
+        if (w.id === 'earth') {
+            return [['Mercury', 'rock', '#9a8f86', '#c8bfb6', 2.4], ['Venus', 'plain', '#e6c88a', '#f6e2b0', 5], ['Earth', 'ocean', '#2f6fd6', '#6fbf73', 5.4, 1],
+                ['Mars', 'rock', '#c4643c', '#e89a6a', 3.4], ['Jupiter', 'gas', '#d8b48a', '#f4e2c8', 13], ['Saturn', 'gas', '#e2cc9a', '#f6ead0', 11, 0, true],
+                ['Uranus', 'ice', '#8fd6e0', '#c6f0f6', 7.5], ['Neptune', 'gas', '#3f6fd6', '#7fa8ff', 7.3]].map(([name, look, color, accent, size, moons, ring], i) => ({
+                id: name === 'Earth' ? 'earth' : name.toLowerCase(), label: name, look, color, accent, size: size * 1.3, moons: moons ?? 0, ring: ring ?? false,
+                radius: 70 + i * 40, gate: name === 'Earth'}));
+        }
+        const r = new Random(hash(w.id) || 1);
+        const n = 3 + r.int(0, 4), gi = r.int(0, n - 1);
+        return Array.from({length: n}, (_, i) => {
+            if (i === gi) {
+                const [look, color, accent] = LOOK[TYPE_OF(w)];
+                const pal = w.look?.palette;
+                return {id: w.id, label: w.name, look, color: pal?.dry ?? pal?.deep ?? color, accent: pal?.forest ?? pal?.sand ?? accent, size: 8,
+                    moons: w.look?.moons ?? w.moons ?? r.int(0, 1), ring: w.look?.rings ?? w.rings ?? false, radius: 50 + i * 44, gate: true};
+            }
+            const gas = i > gi && r.chance(0.55);
+            const looks = gas ? ['gas', '#c9a27a', '#efd9b6'] : r.pick([['rock', '#8a7a6a', '#b8a890'], ['ice', '#a8c8d8', '#e8f4fa'], ['lava', '#3a201a', '#ff7a2c'], ['rock', '#a65a3a', '#d89a7a']]);
+            return {id: w.id + '-' + i, label: `${w.name} ${ROMAN[i]}`, look: looks[0], color: gas ? r.pick(['#c9a27a', '#7a9ad6', '#b8c4a0']) : looks[1], accent: looks[2],
+                size: gas ? 11 + r.range(0, 7) : 4 + r.range(0, 4), moons: gas ? r.int(0, 3) : 0, ring: gas && r.chance(0.3), radius: 50 + i * 44};
+        });
+    };
+    let portal = null, current = null;
+    const openSystem = (id) => {
+        const w = WORLD.get(id);
+        current = w;
+        if (!sel || sel.id !== id) { sel = {type: 'world', id}; renderCard(); renderList(); }
+        if (portal) portal.destroy();
+        $('system').innerHTML = '';
+        const sc = starClass(w);
+        const bodies = systemOf(w).map((b, i) => ({
+            id: b.id, label: b.gate ? `${b.label} ◈` : b.label, sublabel: b.gate ? `gate world · ${facOf(w.faction).label}` : undefined,
+            radius: b.radius, size: b.size, look: b.look, color: b.color, accent: b.accent, moons: b.moons, ring: b.ring,
+            status: b.gate ? facOf(w.faction).color : undefined, period: 20 * Math.pow(b.radius / 50, 1.5), phase: (hash(b.id) % 360), inclination: (i % 3) * 1.5
+        }));
+        portal = new OrbitPortal($('system'), {
+            bodies, centre: {label: w.id === 'earth' ? 'Sol' : `${w.name}'s star`, size: sc === 'M' ? 16 : sc === 'B' ? 30 : 22, colors: STAR[sc].colors},
+            view: {yaw: -20, pitch: 30}, autoRotate: 1.5, motion: q.get('motion') ?? 'auto', padding: {top: 40, bottom: 20}
+        });
+        portal.on('bodyClick', (e) => { if (bodies.find((b) => b.id === e.id && b.status)) setTimeout(() => openPlanet(w.id), 650); });
+        portal.on('bodyHover', (e) => {
+            if (!e) return tip(null);
+            const b = bodies.find((x) => x.id === e.id);
+            tip(`<b>${esc(b.label.replace(' ◈', ''))}</b><small>${b.status ? 'gate world — click to land' : 'no gate known'}</small>`, e.x, e.y);
+        });
+        showLevel('system');
+    };
+
+    // ── planet (PlanetGlobe), shaped by the series' look where we have one ──
+    const SPEC = {
+        earth: [{sea: 0.71, temperature: 0.15, moisture: 0.1, relief: 1, clouds: 0.5, scale: 1, cities: 60, cityTerrain: 'coast'}, 1, 1],
+        desert: [{sea: 0.03, temperature: 0.75, moisture: -0.95, relief: 0.7, clouds: 0.04, cities: 8, cityTerrain: 'land',
+            palette: {dry: '#d9b47a', wet: '#c49a5e', sand: '#e8cf9a', rock: '#a87a4e', grass: '#b8a060', forest: '#8a7a44'}}, 0.05, 0.15],
+        forest: [{sea: 0.45, temperature: 0.1, moisture: 0.6, relief: 1, clouds: 0.55, cities: 14, cityTerrain: 'land'}, 1, 0.3],
+        temperate: [{sea: 0.55, temperature: 0.12, moisture: 0.2, relief: 0.9, clouds: 0.5, cities: 20, cityTerrain: 'coast'}, 1, 0.4],
+        jungle: [{sea: 0.4, temperature: 0.55, moisture: 0.95, relief: 1.1, clouds: 0.7, cities: 6, cityTerrain: 'land'}, 1, 0.15],
+        arid: [{sea: 0.15, temperature: 0.45, moisture: -0.55, relief: 1.2, clouds: 0.2, cities: 18, cityTerrain: 'land',
+            palette: {dry: '#c49a6c', wet: '#a88050', sand: '#dcc08e', grass: '#9a9050'}}, 0.4, 0.45],
+        ocean: [{sea: 0.97, temperature: 0.2, moisture: 0.4, relief: 0.8, clouds: 0.55, scale: 1.6, cities: 4, cityTerrain: 'sea'}, 0.8, 0.6],
+        ice: [{sea: 0.5, temperature: -0.95, moisture: 0.1, relief: 1.3, clouds: 0.3, cities: 6, palette: {ice: '#c9d9e6', snow: '#dce8f2', rock: '#4a4f5a', deep: '#0a1c30', shallow: '#173a55'}}, 0, 0.2],
+        lava: [{sea: 0.3, temperature: 0.95, moisture: -0.8, relief: 1.5, clouds: 0.35, cities: 2, cityTerrain: 'land',
+            palette: {deep: '#5a0e04', shallow: '#ff6a1f', dry: '#2b2522', wet: '#231d1b', rock: '#1a1615', sand: '#3a2a24', snow: '#4a3a33', ice: '#3a2a24',
+                forest: '#2b2522', grass: '#2b2522', clouds: '#6b5a50', bloom: '#ff6a1f'}}, 0, 0.05],
+        ruin: [{sea: 0.35, temperature: 0.05, moisture: -0.3, relief: 1, clouds: 0.75, cities: 20, cityTerrain: 'land',
+            palette: {dry: '#6e6a64', wet: '#5a5650', sand: '#8a847a', grass: '#6a6a5a', forest: '#4a4a40', clouds: '#9a948c'}}, 0.1, 0.02],
+        city: [{sea: 0.4, temperature: 0.1, moisture: 0.1, relief: 0.8, clouds: 0.4, cities: 90, cityTerrain: 'any'}, 0.6, 1]
+    };
+    let globe = null, gates = [];
+    const openPlanet = (id) => {
+        const w = WORLD.get(id);
+        current = w;
+        if (!sel || sel.id !== id) { sel = {type: 'world', id}; renderCard(); renderList(); }
+        if (globe) globe.destroy();
+        $('globeWrap').innerHTML = '';
+        const [base, life0, civ0] = SPEC[TYPE_OF(w)];
+        const L = w.look ?? {};
+        const spec = {seed: (hash(w.id) % 997) + 1, ...base, cities: base.cities ?? 20};
+        for (const k of ['kind', 'sea', 'temperature', 'moisture', 'relief', 'clouds', 'scale']) if (typeof L[k] === 'number' || typeof L[k] === 'string') spec[k] = L[k];
+        if (L.palette) spec.palette = {...(base.palette ?? {}), ...L.palette};
+        const moons = L.moons ?? w.moons ?? 0;
+        globe = new PlanetGlobe($('globeWrap'), {
+            spec, resolution: 768, life: L.life ?? life0, civilization: L.civilization ?? civ0, spin: 1.5, scale: 0.72,
+            atmosphere: L.atmosphere ? {color: L.atmosphere.color, strength: L.atmosphere.strength} : L.atmosphere === null ? false : undefined,
+            rings: L.rings ? {inner: 1.4, outer: 2.2, color: '#d8c8a8'} : undefined,
+            nightLights: TYPE_OF(w) === 'city' ? '#9fd6ff' : undefined,
+            moons: Array.from({length: Math.min(3, moons)}, (_, k) => ({size: 0.1 + 0.03 * k, distance: 1.7 + 0.45 * k, period: 30 + 14 * k, phase: k * 120, color: '#b8a89a'}))
+        });
+        const cities = globe.getCities();
+        gates = w.id === 'earth' ? [{name: 'Stargate Command', lat: rad(38.74), lon: rad(-104.85)}, {name: 'Antarctic gate', lat: rad(-79.5), lon: rad(106.8)}]
+            : [cities.length ? {name: 'Stargate', lat: cities[0].lat, lon: cities[0].lon} : {name: 'Stargate', lat: rad(((hash(w.id) % 100) - 50) * 0.8), lon: rad((hash(w.id + 'x') % 360) - 180)}];
+        globe.focus(gates[0].lat * 180 / Math.PI, gates[0].lon * 180 / Math.PI + 25, 0);
+        globe.on('hover', (h) => {
+            const p = $('probe');
+            if (!h) { p.style.display = 'none'; return; }
+            p.style.display = 'block';
+            p.textContent = `${(h.lat * 180 / Math.PI).toFixed(1)}°, ${(h.lon * 180 / Math.PI).toFixed(1)}° · ${h.biome} · ${Math.round(h.altitude)} m · ${Math.round(h.celsius)} °C`;
+        });
+        showLevel('planet');
+    };
+    const drawMarks = (now) => {
+        const cv = $('globeMarks'), r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+        if (cv.width !== Math.round(r.width * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+        const c = cv.getContext('2d');
+        c.setTransform(d, 0, 0, d, 0, 0);
+        c.clearRect(0, 0, r.width, r.height);
+        if (!globe || !current) return;
+        const color = facOf(current.faction).color;
+        for (const g of gates) {
+            const p = globe.project(g.lat, g.lon);
+            if (p.z <= 0.05) continue;
+            const a = clamp(p.z * 3), pulse = (now / 1400) % 1;
+            c.globalAlpha = a * (1 - pulse); c.strokeStyle = color; c.lineWidth = 1.5;
+            c.beginPath(); c.arc(p.x, p.y, 8 + pulse * 18, 0, Math.PI * 2); c.stroke();
+            c.globalAlpha = a; c.lineWidth = 2.2; c.beginPath(); c.arc(p.x, p.y, 7, 0, Math.PI * 2); c.stroke();
+            c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+            const tw = c.measureText(g.name).width;
+            c.fillStyle = 'rgba(6,10,18,.85)'; c.fillRect(p.x + 13, p.y - 10, tw + 12, 20);
+            c.fillStyle = '#fff'; c.fillText(g.name, p.x + 19, p.y);
+            c.globalAlpha = 1;
+        }
+    };
+
+    // ── levels + breadcrumbs ──
+    const showLevel = (lv) => {
+        level = lv;
+        for (const id of ['space', 'system', 'planet']) $(id).classList.toggle('on', id === lv);
+        $('tools').style.display = lv === 'space' ? '' : 'none';
+        tip(null);
+        $('probe').style.display = 'none';
+        $('hint').textContent = lv === 'space' ? 'drag to turn · right-drag to pan · wheel to zoom · click to fly · double-click: home'
+            : lv === 'system' ? 'drag to turn · wheel to zoom · click the gate world ◈ to land' : 'drag to turn the planet · hover to read the ground';
+        scene.setPaused(lv !== 'space');
+        if (portal) portal.setPaused(lv !== 'system');
+        if (globe) globe.setPaused(lv !== 'planet');
+        updateScale(); renderCrumbs(); syncUrl();
+    };
+    const renderCrumbs = () => {
+        const parts = [['space', 'Local Group']];
+        const w = sel && sel.type === 'world' ? WORLD.get(sel.id) : null;
+        const gid = sel?.type === 'galaxy' ? sel.id : w?.gid;
+        if (gid) { const g = GAL.get(gid); parts.push(['galaxy', g.story ? 'Pegasus' : g.name]); }
+        if (w) parts.push(['world', w.name]);
+        if (level !== 'space' && w) parts.push(['system', w.id === 'earth' ? 'Sol system' : `${w.name} system`]);
+        if (level === 'planet' && w) parts.push(['planet', 'surface']);
+        $('crumbs').innerHTML = parts.map(([k, t], i) => `<a data-k="${k}" class="${i === parts.length - 1 ? 'cur' : ''}">${esc(t)}</a>`).join('<em>›</em>');
+    };
+    $('crumbs').onclick = (e) => {
+        const a = e.target.closest('a'); if (!a || a.classList.contains('cur')) return;
+        const k = a.dataset.k, w = sel?.type === 'world' ? WORLD.get(sel.id) : null;
+        if (k === 'space') { showLevel('space'); select(null); scene.resetView(1400); }
+        if (k === 'galaxy') { showLevel('space'); scene.focus(sel.type === 'galaxy' ? sel.id : w.gid); }
+        if (k === 'world') { showLevel('space'); scene.focus(w.id); }
+        if (k === 'system') openSystem(w.id);
+    };
+    addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.target.tagName === 'INPUT') return;
+        if (level === 'planet') openSystem(sel.id);
+        else if (level === 'system') { showLevel('space'); scene.focus(sel.id, {ms: 0}); }
+        else select(null);
+    });
+    const syncUrl = () => {
+        const u = new URL(location.href);
+        ['world', 'galaxy', 'level', 'site'].forEach((k) => u.searchParams.delete(k));
+        if (sel?.type === 'world') u.searchParams.set('world', sel.id);
+        if (sel?.type === 'galaxy') u.searchParams.set('galaxy', sel.id);
+        if (sel?.type === 'site') u.searchParams.set('site', sel.id);
+        if (level !== 'space') u.searchParams.set('level', level);
+        history.replaceState(null, '', u);
+    };
+
+    // ── loop for the overlays (dial, gate marks) ──
+    let frames = 0;
+    const frame = (now) => {
+        if (level === 'planet') drawMarks(now);
+        if (level === 'space' && ++frames % 12 === 0) updateScale();
+        drawDial(now);
+        requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+
+    // ── start: ?world=&galaxy=&site=&level=system|planet&dial=1 ──
+    renderList(); renderCard(); renderCrumbs(); applyFilter(); showLevel('space');
+    const qw = q.get('world'), qg = q.get('galaxy'), qs = q.get('site');
+    if (qg && GAL.has(qg)) { select({type: 'galaxy', id: qg}); scene.focus(qg, {ms: 0}); }
+    if (qs && SITES.has(qs)) { select({type: 'site', id: qs}); scene.focus(qs, {ms: 0}); }
+    if (q.get('route') === '1') { select({type: 'site', id: 'destiny'}); scene.focus(ROUTE_BOX, {ms: 0, yaw: 60, pitch: 8, distance: ROUTE_SPAN}); }
+    else if (!qg && !qs && !qw) scene.focus('milkyway', {ms: 0, pitch: 38});
+    if (qw && WORLD.has(qw)) {
+        select({type: 'world', id: qw});
+        scene.focus(qw, {ms: 0});
+        if (q.get('level') === 'system') openSystem(qw);
+        if (q.get('level') === 'planet') openPlanet(qw);
+        if (q.get('dial') === '1') setTimeout(() => dialTarget(qw), 300);
+    }
+    window.atlas = {scene, select, openSystem, openPlanet, showLevel, dialTarget, worlds: WORLD, galaxies: GAL};
+})();
+</script>
+</body>
+</html>
