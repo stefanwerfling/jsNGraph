@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — note cosmos</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #05050a; --panel: rgba(22, 22, 30, .82); --line: rgba(255, 255, 255, .09); --ink: #eceef5; --sub: #9a9db0; --dim: #62657a;
+        --red: #ff5a6e; --orange: #ffaa46; --violet: #b45cff; }
+    html, body { background: var(--bg); color: var(--ink); margin: 0; }
+    #nav { background: rgba(5, 5, 10, .92); border-bottom-color: var(--line); position: relative; z-index: 6; }
+    .stage { position: relative; height: calc(100vh - 43px); min-height: 560px; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+    #cosmos { position: absolute; inset: 0; }
+
+    /* top bar, like a quiet HUD */
+    .top { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+        padding: 10px 16px; background: linear-gradient(180deg, rgba(5, 5, 10, .85), rgba(5, 5, 10, 0)); }
+    .hud { display: flex; align-items: center; gap: 10px; font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em;
+        text-transform: uppercase; color: var(--sub); }
+    .hud b { color: var(--ink); font-weight: 700; }
+    .hud .sq { width: 6px; height: 6px; background: var(--sub); display: inline-block; }
+    .pill { border: 1px solid var(--line); border-radius: 11px; padding: 3px 9px; color: var(--dim); background: none; font: inherit; letter-spacing: inherit;
+        text-transform: inherit; cursor: pointer; }
+    .pill:hover { color: var(--ink); }
+    .pill.due { color: var(--red); border-color: rgba(255, 90, 110, .3); }
+    .goal { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; color: var(--sub); font: inherit; letter-spacing: inherit;
+        text-transform: inherit; cursor: pointer; }
+    .goal b { color: var(--ink); }
+    .goal i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--sub); box-sizing: border-box; }
+    .clock { display: inline-flex; align-items: center; gap: 10px; background: rgba(18, 18, 26, .9); border: 1px solid var(--line); border-radius: 12px;
+        padding: 4px 12px; font: 600 12px ui-monospace, Menlo, monospace; color: var(--ink); }
+    .clock button { background: none; border: 0; color: var(--sub); cursor: pointer; font-size: 11px; padding: 0 2px; }
+    .clock .heart { color: var(--sub); font-size: 10px; }
+    .right { display: flex; justify-content: flex-end; gap: 6px; align-items: center; }
+    .tab { background: none; border: 1px solid transparent; border-radius: 12px; color: var(--sub); font: 600 12px system-ui, sans-serif; padding: 5px 12px;
+        cursor: pointer; }
+    .tab.on { color: #ffd0d6; border-color: rgba(255, 90, 110, .45); background: rgba(255, 90, 110, .1); }
+    .tab:hover { color: var(--ink); }
+    .year { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 3; font: 600 12px ui-monospace, Menlo, monospace;
+        letter-spacing: .4em; color: #cfd2e0; background: none; border: 0; cursor: pointer; opacity: 0; transition: opacity .4s; padding: 4px 8px; }
+    .year.show { opacity: .85; }
+    .year small { letter-spacing: .1em; color: var(--dim); margin-left: 6px; }
+
+    .goals { position: absolute; left: 16px; top: 46px; z-index: 5; width: 290px; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(8px); display: none; }
+    .goals.open { display: block; }
+    .goals label { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; padding: 5px 0; cursor: pointer; }
+    .goals input { accent-color: var(--red); margin-top: 2px; }
+    .goals small { display: block; color: var(--dim); font-size: 11px; }
+    .goals .done span { text-decoration: line-through; color: var(--dim); }
+
+    /* the assistant: a gem, and a bar when something is selected */
+    .gem { position: absolute; left: 50%; bottom: 22px; margin-left: -26px; z-index: 4; width: 52px; height: 52px; border: 0; padding: 0;
+        background: none; cursor: pointer; filter: drop-shadow(0 0 14px rgba(190, 90, 255, .8)); transition: bottom .3s; }
+    .gem svg { width: 100%; height: 100%; animation: spin 18s linear infinite; }
+    .gem:hover svg { animation-duration: 4s; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .gem svg { animation: none; } }
+    .ask { position: absolute; left: 50%; bottom: 16px; transform: translate(-50%, 160%); z-index: 4; width: min(600px, calc(100% - 28px));
+        transition: transform .3s ease; }
+    .ask.open { transform: translate(-50%, 0); }
+    .stage.asking .gem { bottom: 128px; }
+    .ask .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+    .ask .acts button { background: rgba(28, 28, 38, .92); border: 1px solid var(--line); border-radius: 9px; color: var(--ink); padding: 9px 6px;
+        font: 600 12px system-ui, sans-serif; cursor: pointer; }
+    .ask .acts button:hover, .ask .acts button.on { border-color: rgba(180, 92, 255, .6); background: rgba(180, 92, 255, .12); }
+    .ask form { display: flex; gap: 8px; align-items: center; background: rgba(24, 24, 32, .95); border: 1px solid var(--line); border-radius: 12px;
+        padding: 8px 8px 8px 12px; margin: 0; }
+    .ask form i { width: 13px; height: 13px; flex: none; background: linear-gradient(135deg, #f0a6ff, #8b3dff); transform: rotate(45deg);
+        border-radius: 3px; box-shadow: 0 0 10px rgba(180, 92, 255, .8); }
+    .ask input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--ink); font: 13px system-ui, sans-serif; }
+    .ask .send { background: rgba(255, 90, 110, .08); border: 1px solid rgba(255, 90, 110, .55); color: var(--red); border-radius: 8px;
+        font: 700 11px ui-monospace, Menlo, monospace; letter-spacing: .2em; padding: 8px 14px; cursor: pointer; }
+    .answer { position: absolute; right: 16px; top: 56px; z-index: 4; width: 330px; box-sizing: border-box; max-height: calc(100% - 200px);
+        overflow-y: auto; background: rgba(20, 20, 28, .94); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px;
+        line-height: 1.5; display: none; }
+    .answer.show { display: block; }
+    .answer .who { font: 600 10px ui-monospace, Menlo, monospace; letter-spacing: .16em; color: #d9b2ff; text-transform: uppercase; margin-bottom: 4px; }
+    .answer .x { float: right; background: none; border: 0; color: var(--sub); cursor: pointer; font-size: 15px; }
+    .answer h3 { margin: 0 0 2px; font-size: 15px; line-height: 1.3; }
+    .answer p { margin: 8px 0 0; }
+    .answer .meta { color: var(--sub); font-size: 12px; }
+    .answer ul { list-style: none; margin: 8px 0 0; padding: 0; }
+    .answer li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+    .answer li i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .answer li a { flex: 1; min-width: 0; color: var(--ink); cursor: pointer; text-decoration: none; }
+    .answer li a:hover { text-decoration: underline; }
+    .answer li a small { display: block; color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .answer li button { background: rgba(255, 170, 70, .1); border: 1px solid rgba(255, 170, 70, .45); color: var(--orange); border-radius: 7px;
+        font: 600 11px system-ui, sans-serif; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+    .answer .tags span { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 8px; background: rgba(255, 255, 255, .07); margin: 6px 4px 0 0; }
+    .answer .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .answer .grid div { background: rgba(255, 255, 255, .04); border-radius: 8px; padding: 6px 8px; }
+    .answer .grid b { display: block; font-size: 17px; }
+    .answer .grid small { color: var(--sub); font-size: 11px; }
+
+    .tip { position: absolute; z-index: 5; pointer-events: none; background: rgba(30, 30, 40, .95); border: 1px solid var(--line);
+        padding: 6px 9px; font-size: 12px; max-width: 260px; display: none; }
+    .tip small { display: block; color: var(--sub); font-size: 11px; }
+    .legend { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 250px;
+        font-size: 11px; color: var(--sub); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 7px; height: 7px; border-radius: 50%; }
+    .note { position: absolute; right: 16px; bottom: 16px; z-index: 2; color: var(--dim); font-size: 11px; }
+
+    @media (max-width: 760px) {
+        .top { grid-template-columns: 1fr auto; row-gap: 8px; }
+        .top .mid { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+        .hud .pill.due, .hud .sq, .goal .today { display: none; }
+        .hud { gap: 8px; letter-spacing: .06em; white-space: nowrap; }
+        .tab { padding: 4px 8px; white-space: nowrap; font-size: 11.5px; }
+        .right { gap: 2px; }
+        .legend, .note { display: none; }
+        .ask .acts { grid-template-columns: repeat(2, 1fr); }
+        .stage.asking .gem { bottom: 170px; }
+        .answer { left: 14px; right: 14px; width: auto; top: auto; bottom: 236px; max-height: 40%; }
+        .year { top: 86px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="notecosmos.html" class="active">Note cosmos</a>
+</nav>
+
+<div class="stage" id="stage">
+    <div id="cosmos"></div>
+
+    <div class="top">
+        <div class="hud">
+            <span class="sq"></span><span>Zoom <b id="zoom">mid</b></span>
+            <button class="pill due" id="dueBtn" title="Notes waiting for a link for 30+ days"><span id="dueN">0</span> due</button>
+            <button class="goal" id="goalBtn"><i></i><b><span id="goalN">3</span> goals</b><span class="today">today</span></button>
+        </div>
+        <div class="mid"><span class="clock"><span class="heart">♥</span><span id="clock">--:--:--</span><button id="pauseBtn" title="Pause">❚❚</button><span class="heart">•</span></span></div>
+        <div class="right">
+            <button class="tab on" data-m="planetary">Planetary</button>
+            <button class="tab" data-m="links">All links</button>
+            <button class="tab" id="lockBtn">Lock</button>
+        </div>
+    </div>
+    <button class="year" id="year" title="Replay how the vault grew">2026</button>
+    <div class="goals" id="goals"></div>
+
+    <div class="answer" id="answer"></div>
+    <div class="ask" id="ask">
+        <div class="acts">
+            <button data-act="analyze">Analyze</button>
+            <button data-act="missing">Missing links</button>
+            <button data-act="suggest">Suggest notes</button>
+            <button data-act="cluster">Analyze cluster</button>
+        </div>
+        <form id="askForm"><i></i><input id="askIn" placeholder="Ask Wren about this note…" autocomplete="off"><button class="send">SEND</button></form>
+    </div>
+    <button class="gem" id="gem" title="Wren, your vault assistant">
+        <svg viewBox="0 0 52 52"><defs><radialGradient id="gg" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#ffe6ff"/><stop offset=".45" stop-color="#d07bff"/><stop offset="1" stop-color="#7a2cff"/></radialGradient></defs>
+            <path d="M26 2 31 9 39 6 40 14 48 16 44 23 50 29 43 33 45 41 37 41 34 49 27 44 20 49 17 41 9 41 11 33 3 29 9 23 5 16 13 14 14 6 22 9Z" fill="url(#gg)"/>
+            <path d="M26 15 36 27 26 37 16 27Z" fill="#5a1aa8" opacity=".85"/><path d="M26 15 36 27 26 31 16 27Z" fill="#ff7ae0" opacity=".7"/></svg>
+    </button>
+
+    <div class="legend" id="legend"></div>
+    <div class="tip" id="tip"></div>
+    <div class="note">Lantern vault is invented · <code>NoteCosmos</code></div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {NoteCosmos, NoteCosmosLayout, Random} = JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const rnd = new Random(Number(q.get('seed') ?? 11));
+    const DAY = 86400000;
+    const START = Date.UTC(2024, 0, 8), NOW = Date.UTC(2026, 11, 15, 9, 26);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+
+    // ── invented vault ──
+    // note types colour the dots
+    const TYPES = {idea: ['Idea', '#facc15'], quote: ['Quote', '#e5e7eb'], source: ['Source', '#60a5fa'], task: ['Task', '#f87171'],
+        journal: ['Journal', '#4ade80'], person: ['Person', '#fb923c']};
+    const TOPICS = [
+        ['ines', 'Ines Varga', 'person', 'negotiation listening leverage', 64], ['oskar', 'Oskar Lund', 'person', 'writing audience leverage', 155],
+        ['rhea', 'Rhea Okafor', 'person', 'learning memory focus', 45], ['tomas', 'Tomas Brecht', 'person', 'money patience risk', 53],
+        ['mila', 'Mila Sorensen', 'person', 'habits sleep focus', 20], ['arno', 'Arno Kessel', 'person', 'power status strategy', 58],
+        ['june', 'June Halloway', 'person', 'design taste product', 27], ['bram', 'Bram de Wit', 'person', 'systems habits decisions', 33],
+        ['ledger', 'The Quiet Ledger', 'book', 'money risk habits', 41], ['craft', 'Slow Craft', 'book', 'writing practice patience', 19],
+        ['table', 'Both Sides of the Table', 'book', 'negotiation leverage listening', 24], ['lamp', 'Lamp & Ladder', 'book', 'learning practice memory', 12],
+        ['lumber', 'The Green Lumber Mistake', 'book', 'risk decisions practice', 4], ['field', 'Field Notes on Focus', 'book', 'focus attention habits', 16],
+        ['engage', 'Commitment & Consistency', 'idea', 'persuasion decisions status', 5], ['neuro', 'Neuroplasticity', 'idea', 'learning memory sleep', 45],
+        ['promise', 'Keeping Promises', 'idea', 'patience decisions listening', 8], ['script', 'The Daily Script', 'idea', 'habits focus writing', 16],
+        ['exit', 'AI Exit Plan', 'project', 'product strategy money', 22], ['greenhouse', 'Greenhouse App', 'project', 'product decisions design', 47],
+        ['talk', 'Workshop Talk', 'project', 'audience writing practice', 16], ['lift', 'Strength Log', 'project', 'habits practice sleep', 24],
+        ['move', 'Moving North', 'project', 'decisions money risk', 11], ['firmware', 'Firmware Notes', 'project', 'systems product practice', 66],
+        ['podcast', 'Podcast Season 2', 'project', 'audience persuasion writing', 29], ['garden', 'Garden Journal', 'project', 'patience habits sleep', 14],
+        ['nego', 'Principled Negotiation', 'idea', 'negotiation persuasion listening', 12], ['attention', 'Attention Budget', 'idea', 'attention focus money', 9]
+    ].map(([id, label, kind, tags, n]) => ({id, label, kind, tags: tags.split(' '), n}));
+    const TOPIC_COLORS = {person: '#ff8fa3', book: '#ffb070', project: '#7cc4ff', idea: '#e7a6ff'};
+    const ALL_TAGS = [...new Set(TOPICS.flatMap((t) => t.tags))];
+    const PHRASES = ['the first draft is a map', 'saying no early', 'quiet compounding', 'why the second ask works', 'naming the fear',
+        'review on Sundays', 'cheap experiments', 'one thing before email', 'asking for the reason', 'boredom as a signal', 'small bets',
+        'the cost of waiting', 'notes are for later you', 'rehearse the hard sentence', 'what the silence says', 'trade, not concede',
+        'keep the streak honest', 'make it smaller', 'write the headline first', 'questions over answers', 'sleep before deciding',
+        'track the inputs', 'the walk-away number', 'friction on purpose', 'teach it to learn it', 'one page plan', 'the default path',
+        'margin of safety', 'name the trade-off', 'the energy audit', 'attention is the budget', 'spaced repetition', 'the 2-minute start'];
+    const QUAL = ['', ' in practice', ', revisited', ' for teams', ' at home', ' as a question', ', the short version'];
+    // unique titles per topic: every phrase once, then with a qualifier
+    const titlesFor = (count) => QUAL.flatMap((qq) => rnd.shuffle([...PHRASES]).map((p) => p + qq)).slice(0, count);
+    const TEMPL = {person: (t, p) => `${t.label.split(' ')[0]} on ${p}`, book: (t, p, i) => `${t.label} · ch. ${1 + (i % 14)} — ${p}`,
+        project: (t, p) => `${t.label}: ${p}`, idea: (t, p) => `${p[0].toUpperCase()}${p.slice(1)}`};
+    const typeFor = (kind) => rnd.pick(kind === 'book' ? ['quote', 'quote', 'idea', 'source'] : kind === 'person' ? ['idea', 'quote', 'person', 'source']
+        : kind === 'project' ? ['task', 'idea', 'journal', 'task', 'source'] : ['idea', 'idea', 'journal', 'quote']);
+
+    const topics = TOPICS.map((t) => ({id: t.id, label: t.label, kind: t.kind, color: TOPIC_COLORS[t.kind]}));
+    const notes = [], links = [];
+
+    for (const t of TOPICS) {
+        const born = START + rnd.range(0, 0.75) * (NOW - START);
+        const titles = titlesFor(t.n);
+
+        for (let i = 0; i < t.n; i++) {
+            const tags = t.tags.filter(() => rnd.chance(0.55));
+            const type = typeFor(t.kind);
+
+            if (!tags.length) tags.push(rnd.pick(t.tags));
+            if (rnd.chance(0.25)) tags.push(rnd.pick(ALL_TAGS));
+            notes.push({id: `${t.id}-${i}`, title: TEMPL[t.kind](t, titles[i], i), topic: t.id, tags: [...new Set(tags)], type, color: TYPES[type][1],
+                created: Math.round(born + rnd.range(0, 1) ** 0.8 * (NOW - born))});
+        }
+    }
+    for (let i = 0; i < 190; i++) {
+        notes.push({id: `inbox-${i}`, title: `${rnd.pick(['Clip', 'Idea', 'Quote', 'Voice memo', 'Highlight'])}: ${rnd.pick(PHRASES)}`, topic: null, type: 'inbox',
+            tags: [rnd.pick(ALL_TAGS)].concat(rnd.chance(0.4) ? [rnd.pick(ALL_TAGS)] : []), created: Math.round(START + rnd.range(0.1, 1) ** 0.6 * (NOW - START))});
+    }
+    // links: mostly inside a topic, many across through a shared tag, some notes left unlinked
+    const byTag = new Map(ALL_TAGS.map((tag) => [tag, notes.filter((n) => n.tags.includes(tag))]));
+    const byTopic = new Map(TOPICS.map((t) => [t.id, notes.filter((n) => n.topic === t.id)]));
+
+    for (const n of notes) {
+        if (!n.topic) {
+            if (rnd.chance(0.15)) links.push({from: n.id, to: rnd.pick(byTag.get(n.tags[0])).id});
+            continue;
+        }
+        if (rnd.chance(0.14)) continue;
+        const own = byTopic.get(n.topic);
+
+        for (let j = rnd.int(1, 2); j > 0; j--) links.push({from: n.id, to: rnd.pick(own).id});
+        if (rnd.chance(0.45)) {
+            const other = byTag.get(rnd.pick(n.tags)).filter((m) => m.topic && m.topic !== n.topic);
+
+            if (other.length) links.push({from: n.id, to: rnd.pick(other).id});
+        }
+    }
+    let data = {core: {label: 'Lantern', sub: `${notes.length} notes`}, topics, notes, links};
+
+    // ── chart ──
+    const pad = () => (innerWidth <= 760 ? {top: 90, bottom: 90} : {top: 50, bottom: 90});
+    const cosmos = new NoteCosmos($('cosmos'), {data, padding: pad(), speed: q.get('still') === '1' ? 0 : 1.2, view: {pitch: 16}});
+
+    addEventListener('resize', () => cosmos.setPadding(pad()));
+    window.cosmos = cosmos;
+    const topicById = new Map(topics.map((t) => [t.id, t]));
+    const noteMap = () => new Map(data.notes.map((n) => [n.id, n]));
+    const fmtDate = (ms) => new Date(ms).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+    const dotOf = (n) => n.color ?? '#9ca3af';
+    const typeName = (n) => TYPES[n.type]?.[0] ?? 'Inbox';
+
+    $('legend').innerHTML = Object.values(TYPES).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')
+        + '<span><i style="background:#9ca3af"></i>Inbox</span>';
+
+    const adjacency = () => NoteCosmosLayout.adjacency(data.notes, data.links);
+    const due = () => {
+        const adj = adjacency();
+
+        return data.notes.filter((n) => n.topic && adj.get(n.id).size === 0 && n.created < NOW - 30 * DAY);
+    };
+
+    // ── goals of the day ──
+    const done = {linked: 0, sorted: 0, reviewed: new Set()};
+    const goalTopic = [...NoteCosmosLayout.stats(data).entries()].sort((a, b) => b[1].unlinked - a[1].unlinked)[0][0];
+    const goals = [
+        {text: `Link 5 notes in ${topicById.get(goalTopic).label}`, sub: 'select a note → Missing links', have: () => done.linked, need: 5,
+            show: () => cosmos.focus(goalTopic)},
+        {text: 'Sort 3 inbox notes into a topic', sub: 'the grey field below → Analyze cluster', have: () => done.sorted, need: 3,
+            show: () => cosmos.highlight(data.notes.filter((n) => !n.topic).map((n) => n.id))},
+        {text: 'Review 4 due notes', sub: 'unlinked for 30+ days', have: () => done.reviewed.size, need: 4,
+            show: () => cosmos.highlight(due().map((n) => n.id))}
+    ];
+
+    function renderGoals() {
+        let finished = 0;
+
+        $('goals').innerHTML = goals.map((g, i) => {
+            const have = Math.min(g.need, g.have()), ok = have >= g.need;
+
+            finished += ok ? 1 : 0;
+
+            return `<label data-g="${i}" class="${ok ? 'done' : ''}"><input type="checkbox" ${ok ? 'checked' : ''} disabled>`
+                + `<span>${esc(g.text)}<small>${have} / ${g.need} · ${esc(g.sub)}</small></span></label>`;
+        }).join('');
+        $('goalN').textContent = String(3 - finished);
+        $('dueN').textContent = String(due().length);
+    }
+    $('goalBtn').addEventListener('click', () => $('goals').classList.toggle('open'));
+    $('goals').addEventListener('click', (e) => {
+        const l = e.target.closest('[data-g]');
+
+        if (l) {
+            e.preventDefault();
+            goals[Number(l.dataset.g)].show();
+        }
+    });
+    $('dueBtn').addEventListener('click', () => goals[2].show());
+
+    // ── the assistant (a keyword router over the vault, no model behind it) ──
+    let subject = null;          // {kind: 'note' | 'topic', id}
+
+    function setSubject(s) {
+        subject = s;
+        $('stage').classList.toggle('asking', s !== null);
+        $('ask').classList.toggle('open', s !== null);
+        $('askIn').placeholder = s?.kind === 'topic' ? 'Ask Wren about this cluster…' : 'Ask Wren about this note…';
+        if (s === null) {
+            $('answer').classList.remove('show');
+        } else {
+            answer(s.kind === 'topic' ? 'cluster' : 'analyze');
+        }
+    }
+
+    function suggestTopic(note) {
+        const score = new Map();
+
+        for (const n of data.notes) {
+            if (!n.topic) continue;
+            const shared = n.tags.filter((t) => note.tags.includes(t)).length;
+
+            if (shared) score.set(n.topic, (score.get(n.topic) ?? 0) + shared);
+        }
+
+        return [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => id);
+    }
+
+    const row = (n, sub, btn = '') => `<li><i style="background:${dotOf(n)}"></i><a data-open="${n.id}">${esc(n.title)}<small>${sub}</small></a>${btn}</li>`;
+
+    function answer(act, question) {
+        if (!subject) return;
+        document.querySelectorAll('.acts button').forEach((b) => b.classList.toggle('on', b.dataset.act === act));
+        const notesById = noteMap(), adj = adjacency();
+        let html = '';
+
+        if (subject.kind === 'note' && act === 'cluster' && notesById.get(subject.id).topic) {
+            return setSubject({kind: 'topic', id: notesById.get(subject.id).topic});
+        }
+        if (subject.kind === 'note') {
+            const n = notesById.get(subject.id);
+            const t = n.topic ? topicById.get(n.topic) : null;
+            const linked = [...adj.get(n.id)].map((x) => notesById.get(x));
+
+            if (due().some((d) => d.id === n.id)) done.reviewed.add(n.id);
+            const head = `<h3>${esc(n.title)}</h3><div class="meta">${t ? esc(t.label) : 'Inbox · unsorted'} · ${typeName(n)} · ${fmtDate(n.created)}</div>`;
+
+            if (act === 'analyze') {
+                const cross = linked.filter((m) => m.topic && m.topic !== n.topic).length;
+
+                html = `${head}<div class="tags">${n.tags.map((g) => `<span>#${esc(g)}</span>`).join('')}</div>
+                    <p>${linked.length === 0 ? 'This note stands alone, nothing links to it yet. <b>Missing links</b> finds candidates.' : `Linked to <b>${linked.length}</b> note${linked.length > 1 ? 's' : ''}${cross ? `, <b>${cross}</b> of them in other topics — a bridge.` : ', all in its own topic.'}`}
+                    ${n.topic ? '' : ' It is still in the inbox: <b>Analyze cluster</b> finds where it belongs.'}</p>
+                    <ul>${linked.slice(0, 8).map((m) => row(m, m.topic ? esc(topicById.get(m.topic).label) : 'Inbox')).join('')}</ul>`;
+            } else if (act === 'missing') {
+                const sg = cosmos.suggest(n.id, 5);
+
+                html = `${head}<p>${sg.length ? 'Share tags with it but are not linked yet (the orange arcs):' : 'Nothing shares a tag with it.'}</p>
+                    <ul>${sg.map((s) => row(notesById.get(s.id), `#${esc(s.shared.join(' #'))}`, `<button data-link="${s.id}">Link</button>`)).join('')}</ul>`;
+            } else if (act === 'suggest') {
+                const tagSet = new Set(n.tags);
+                const near = data.notes.filter((m) => m.id !== n.id && m.topic && m.topic !== n.topic && m.tags.some((g) => tagSet.has(g)))
+                    .sort((a, b) => b.tags.filter((g) => tagSet.has(g)).length - a.tags.filter((g) => tagSet.has(g)).length || b.created - a.created).slice(0, 6);
+
+                html = `${head}<p>From other topics on the same tags, worth reading next to it:</p>
+                    <ul>${near.map((m) => row(m, `${esc(topicById.get(m.topic).label)} · #${esc(m.tags.filter((g) => tagSet.has(g)).join(' #'))}`)).join('')}</ul>`;
+            } else {
+                html = `${head}<p>Topics whose notes share its tags:</p><ul>${suggestTopic(n).map((id) => `<li><i style="background:${topicById.get(id).color}"></i>`
+                    + `<a>${esc(topicById.get(id).label)}<small>${esc(topicById.get(id).kind)}</small></a><button data-move="${id}">Move</button></li>`).join('')}</ul>`;
+            }
+        } else {
+            const t = topicById.get(subject.id), s = cosmos.getStats(t.id) ?? {notes: 0, unlinked: 0, links: 0, cross: 0};
+            const own = data.notes.filter((m) => m.topic === t.id);
+            const types = Object.entries(own.reduce((a, m) => ((a[m.type] = (a[m.type] ?? 0) + 1), a), {})).sort((a, b) => b[1] - a[1]);
+            const open = own.filter((m) => adj.get(m.id).size === 0);
+            const neighbours = new Map();
+
+            for (const m of own) {
+                for (const x of adj.get(m.id)) {
+                    const o = notesById.get(x).topic;
+
+                    if (o && o !== t.id) neighbours.set(o, (neighbours.get(o) ?? 0) + 1);
+                }
+            }
+            html = `<h3>${esc(t.label)}</h3><div class="meta">${esc(t.kind)} · ${types.map(([k, v]) => `${v} ${(TYPES[k]?.[0] ?? k).toLowerCase()}`).join(' · ')}</div>
+                <div class="grid"><div><b>${s.notes}</b><small>notes</small></div><div><b style="color:var(--red)">${s.unlinked}</b><small>to link</small></div>
+                <div><b>${s.links}</b><small>links</small></div><div><b>${s.cross}</b><small>bridges</small></div></div>
+                <p>${neighbours.size ? `Talks most with ${[...neighbours.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, c]) => `<b>${esc(topicById.get(id).label)}</b> (${c})`).join(', ')}.` : 'No bridges to other topics yet.'}</p>
+                ${open.length ? `<ul>${open.slice(0, 6).map((m) => row(m, 'not linked yet')).join('')}</ul>` : ''}`;
+        }
+        if (question) {
+            html = `<p style="color:var(--sub);margin:0 0 6px">“${esc(question)}”</p>${html}`;
+        }
+        $('answer').innerHTML = `<button class="x" data-close>×</button><div class="who">Wren</div>${html}`;
+        $('answer').classList.add('show');
+        renderGoals();
+    }
+
+    function commit(next) {
+        data = next;
+        data.core.sub = `${data.notes.length} notes`;
+        cosmos.setData(data);
+        renderGoals();
+    }
+
+    document.querySelectorAll('.acts button').forEach((b) => b.addEventListener('click', () => answer(b.dataset.act)));
+    $('askForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = $('askIn').value.trim();
+
+        if (!text) return;
+        const t = text.toLowerCase();
+        const act = /link|connect|missing/.test(t) ? 'missing' : /similar|read|suggest|next/.test(t) ? 'suggest'
+            : /cluster|topic|where|belong|move/.test(t) ? 'cluster' : 'analyze';
+
+        answer(act, text);
+        $('askIn').value = '';
+    });
+    $('answer').addEventListener('click', (e) => {
+        const el = e.target.closest('[data-open],[data-link],[data-move],[data-close]');
+
+        if (!el) return;
+        if (el.dataset.close !== undefined) {
+            cosmos.select(null);
+            setSubject(null);
+        } else if (el.dataset.open) {
+            cosmos.select(el.dataset.open);
+        } else if (el.dataset.link && subject?.kind === 'note') {
+            const a = noteMap().get(subject.id), b = noteMap().get(el.dataset.link);
+
+            if (a.topic === goalTopic || b.topic === goalTopic) done.linked++;
+            commit({...data, links: [...data.links, {from: a.id, to: b.id}]});
+            answer('missing');
+        } else if (el.dataset.move && subject?.kind === 'note') {
+            done.sorted++;
+            commit({...data, notes: data.notes.map((n) => n.id === subject.id ? {...n, topic: el.dataset.move, type: 'idea', color: TYPES.idea[1]} : n)});
+            answer('analyze');
+        }
+    });
+    $('gem').addEventListener('click', () => {
+        if (subject) {
+            cosmos.select(null);
+            return setSubject(null);
+        }
+        setSubject({kind: 'topic', id: goalTopic});
+        cosmos.focus(goalTopic);
+    });
+
+    cosmos.on('select', (e) => {
+        if (e.id) setSubject({kind: 'note', id: e.id});
+        else if (subject?.kind === 'note') setSubject(null);
+    });
+    cosmos.on('topicClick', (e) => setSubject({kind: 'topic', id: e.id}));
+    cosmos.on('levelChange', (e) => {
+        $('zoom').textContent = e.level;
+        $('year').classList.toggle('show', e.level === 'far');
+    });
+
+    // tooltip
+    const tip = $('tip');
+    const showTip = (e, html) => {
+        if (!e) return (tip.style.display = 'none');
+        tip.innerHTML = html;
+        tip.style.left = `${e.x + 14}px`;
+        tip.style.top = `${e.y + 14}px`;
+        tip.style.display = 'block';
+    };
+
+    cosmos.on('noteHover', (e) => {
+        const n = e && noteMap().get(e.id);
+
+        showTip(e, n && `${esc(n.title)}<small>${n.topic ? esc(topicById.get(n.topic).label) : 'Inbox'} · ${typeName(n)} · #${esc(n.tags.join(' #'))}</small>`);
+    });
+    cosmos.on('topicHover', (e) => {
+        const t = e && topicById.get(e.id), s = e && cosmos.getStats(e.id);
+
+        showTip(e, t && `${esc(t.label)}<small>${t.kind} · ${s?.notes ?? 0} notes · ${s?.unlinked ?? 0} to link · click to follow</small>`);
+    });
+
+    // top bar
+    document.querySelectorAll('.tab[data-m]').forEach((b) => b.addEventListener('click', () => {
+        cosmos.setMode(b.dataset.m);
+        document.querySelectorAll('.tab[data-m]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    $('lockBtn').addEventListener('click', () => {
+        cosmos.setLocked(!cosmos.locked);
+        $('lockBtn').classList.toggle('on', cosmos.locked);
+        $('lockBtn').textContent = cosmos.locked ? 'Locked' : 'Lock';
+    });
+    $('pauseBtn').addEventListener('click', () => {
+        cosmos.setPaused(!cosmos.paused);
+        $('pauseBtn').textContent = cosmos.paused ? '▶' : '❚❚';
+    });
+    const tickClock = () => ($('clock').textContent = new Date().toLocaleTimeString('en-GB'));
+
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    // the year (shown when zoomed out): click replays how the vault grew
+    let replay = null;
+    const setYear = (ms) => ($('year').innerHTML = `${new Date(ms).getUTCFullYear()}<small>${replay ? cosmos.visibleCount() : '▶'}</small>`);
+
+    $('year').addEventListener('click', () => {
+        if (replay) return;
+        const t0 = performance.now(), dur = 9000;
+        const step = (now) => {
+            const f = Math.min(1, Math.max(0, now - t0) / dur), ms = START + (NOW - START) * f;
+
+            cosmos.setTime(f >= 1 ? null : ms);
+            replay = f >= 1 ? null : requestAnimationFrame(step);
+            setYear(ms);
+        };
+
+        replay = requestAnimationFrame(step);
+    });
+
+    renderGoals();
+    setYear(NOW);
+
+    // URL state: ?mode=links&note=&topic=&focus=&act=&t=0..1&lock=1&still=1
+    if (q.get('mode') === 'links') document.querySelector('.tab[data-m=links]').click();
+    if (q.has('t')) cosmos.setTime(START + (NOW - START) * Number(q.get('t')));
+    if (q.get('focus')) cosmos.focus(q.get('focus'));
+    if (q.get('topic')) setSubject({kind: 'topic', id: q.get('topic')});
+    if (q.get('note')) cosmos.select(q.get('note'));
+    if (q.get('act') && subject) answer(q.get('act'));
+    if (q.get('lock') === '1') $('lockBtn').click();
+})();
+</script>
+</body>
+</html>

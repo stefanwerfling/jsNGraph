@@ -160,3 +160,9 @@ export { OrbitPortal } from './chart/OrbitPortal';
 export type { OrbitPortalOptions, OrbitPortalEvents, OrbitBody, OrbitBodyEvent, OrbitCentre, OrbitLook, OrbitMotion } from './chart/OrbitPortal';
 export { OrbitGeometry } from './chart/OrbitGeometry';
 export type { OrbitPath, Vec3 as OrbitVec3, StarPoint, BeltPoint, BeltOptions } from './chart/OrbitGeometry';
+export { NoteCosmos } from './chart/NoteCosmos';
+export type { NoteCosmosOptions, NoteCosmosEvents, CosmosMode } from './chart/NoteCosmos';
+export { NoteCosmosLayout } from './chart/NoteCosmosLayout';
+export type {
+    CosmosData, CosmosTopic, CosmosNote, CosmosLink, CosmosTopicStats, CosmosSuggestion, CosmosLevel, CosmosVec
+} from './chart/NoteCosmosLayout';

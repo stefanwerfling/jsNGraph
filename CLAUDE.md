@@ -578,6 +578,26 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   cards ↔ planets, simulated status with sparklines turning a planet's dot red, log, NGraph layered topology hub → tools →
   backends, FAQ, demo contact form whose topic lights a planet; `?focus=&t=&speed=&motion=reduced&low=1&live=0`).
 
+  `NoteCosmos` (canvas, `jsngraph/chart`): a personal knowledge base as a small universe (after a "second brain" reel, own
+  design + invented data) — `CosmosData {core, topics (label, kind, color), notes (title, topic | null = inbox, tags, color,
+  created), links}`. Topic hubs spread through a sphere around a turning pink glass cube (Fibonacci sphere, big topics further
+  out, differential spin ω ∝ r^-1.5), each topic's notes at the ends of a brush of bristles from its hub (a cone leaning
+  outwards) with a small ring round the hub; unsorted notes in a flat field below; flat equator rings (outermost blue) +
+  meridians, stars, a sun with a streak and a pink/amber dust band placed up-left of the home view. `autoRotate` turns the
+  system, not the camera, so the sky stays. `Camera3D` up 'z' + `Camera3DControls` (drag, wheel at pointer, Shift pan), fit
+  inside `padding` (`setPadding`; no refit once the user moved). Mode `planetary` (bristles glow, links only of what is
+  hovered / selected / focused, in white) | `links` (every link in additive gold — the dense ball). Dark label boxes
+  "N notes · k to link" under the hubs, greedy declutter (core label first), far zoom = top 5, note titles near the centre at
+  `near` (`levelChange`). `select` lights a note's links + orange dashed arcs to the suggestions, `focus(topic)` follows it,
+  `highlight`, `setTime` (notes grow in / shrink, `visibleCount`, `timeRange`), `setLocked`, `setPaused`, `advance`, `pointOf`.
+  Pure `NoteCosmosLayout` (`topicHomes`, `spinAngle`, `rotateZ`, `brush`, `brushLength`, `field`, `adjacency`, `stats`
+  notes/unlinked/links/cross, `suggest` = tag Jaccard + same topic + shared neighbours, `level`, `extent`, `hash`;
+  `test/NoteCosmos.test.ts`). Example: `examples/notecosmos.html` (invented vault "Lantern": 28 topics, ~1100 notes coloured
+  by type, inbox; HUD bar zoom / due / goals of the day / clock / Planetary · All links · Lock; the year shows when zoomed out
+  and replays the growth; a gem opens the assistant bar "Wren" — Analyze / Missing links (Link buttons edit the data) /
+  Suggest notes / Analyze cluster (Move for inbox notes) + a keyword-routed question box, no model behind it;
+  `?note=&act=&topic=&focus=&mode=links&t=&lock=1&still=1`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =
