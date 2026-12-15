@@ -55,3 +55,5 @@ export type { RadialLayoutOptions } from './layout/RadialLayout';
 export type { LayeredLayoutOptions, LayeredColumn } from './layout/LayeredLayout';
 export { Theme } from './render/Theme';
 export type { ThemeTokens, CssVarSource, CssVarThemeOptions } from './render/Theme';
+export { GraphInsights } from './model/GraphInsights';
+export type { InsightEdge, InsightPath } from './model/GraphInsights';

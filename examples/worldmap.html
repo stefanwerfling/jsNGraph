@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — world relationship map</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #14111f; --panel: #1b1729; --panel2: #231e35; --line: #2f2944; --ink: #ece8f7; --sub: #a49dbd; --dim: #716a8a;
+        --accent: #8b6cff; --accent2: #b9a6ff; --ok: #4cd18a; --warn: #f2c14e; --bad: #ef5350; }
+    html, body { background: var(--bg); }
+    body { overflow: hidden; }
+    #nav { background: rgba(20,17,31,.92); border-bottom-color: var(--line); }
+    .app { height: calc(100vh - 43px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: var(--ink); font-size: 13px; }
+    .head { display: flex; align-items: center; gap: 18px; padding: 12px 18px 8px; flex-wrap: wrap; }
+    .head h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+    .head p { margin: 2px 0 0; color: var(--sub); font-size: 12.5px; }
+    .head .grow { flex: 1; min-width: 200px; }
+    .btn { background: var(--panel2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: 12.5px system-ui, sans-serif; cursor: pointer; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .tabs { display: flex; gap: 2px; padding: 0 18px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    .tabs button { white-space: nowrap; }
+    .tabs button { background: none; border: 0; color: var(--sub); padding: 9px 12px; font: 13px system-ui, sans-serif; cursor: pointer; border-bottom: 2px solid transparent; }
+    .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+    .tabs button b { font-weight: 500; font-size: 11px; color: var(--dim); margin-left: 4px; }
+    .banner { display: none; background: var(--accent); color: #fff; padding: 7px 18px; font-size: 12.5px; }
+    .banner.show { display: flex; justify-content: space-between; align-items: center; }
+    .banner button { background: #fff; color: #3a2a7a; border: 0; border-radius: 6px; padding: 4px 10px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+
+    .view { display: none; min-height: 0; }
+    .view.on { display: grid; }
+    #mapView { grid-template-columns: 270px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+    .side { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 12px 12px 20px; min-height: 0; }
+    .side.right { border-right: 0; border-left: 1px solid var(--line); }
+    .side h3 { margin: 14px 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; align-items: center; }
+    .side h3:first-child { margin-top: 0; }
+    .side input[type=search], .side select { width: 100%; background: var(--panel2); border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 6px 8px; font: 12.5px system-ui, sans-serif; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--sub); font-size: 11.5px; cursor: pointer; user-select: none; background: none; }
+    .chip i { width: 8px; height: 8px; border-radius: 50%; }
+    .chip.off { opacity: .4; }
+    .list { display: grid; gap: 1px; max-height: 210px; overflow: auto; }
+    .ent { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; color: var(--ink); }
+    .ent:hover, .ent.sel { background: var(--panel2); }
+    .ent i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+    .ent span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ent small { color: var(--dim); font-size: 11px; }
+    .ent.secret span::after { content: " ◌"; color: var(--accent2); }
+    .modes { display: grid; gap: 4px; }
+    .mode { text-align: left; background: rgba(139,108,255,.12); border: 1px solid transparent; color: var(--accent2); border-radius: 7px; padding: 6px 9px; font: 500 12.5px system-ui, sans-serif; cursor: pointer; }
+    .mode:hover { border-color: var(--accent); }
+    .mode.on { background: var(--accent); color: #fff; }
+    .result { margin-top: 8px; display: grid; gap: 3px; }
+    .result div { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 4px 6px; border-radius: 5px; cursor: pointer; }
+    .result div:hover { background: var(--panel2); }
+    .result div b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--sub); }
+    .result .grp { cursor: default; grid-template-columns: 12px 1fr; align-items: start; }
+    .result .grp i { width: 10px; height: 10px; border-radius: 3px; margin-top: 3px; }
+    .path { display: grid; gap: 5px; }
+    .path .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .steps { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--sub); }
+    .steps b { color: var(--ink); font-weight: 500; }
+    .steps em { font-style: normal; color: var(--ok); }
+    .stage { position: relative; min-width: 0; min-height: 0; }
+    #graph { position: absolute; inset: 0; }
+    .legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--sub); pointer-events: none; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 9px; height: 9px; border-radius: 50%; }
+    .float { position: absolute; right: 12px; top: 10px; display: flex; gap: 6px; }
+
+    .profile .type { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .profile .type i { width: 9px; height: 9px; border-radius: 50%; }
+    .profile h2 { margin: 6px 0 4px; font-size: 19px; letter-spacing: -.01em; }
+    .profile .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+    .profile .tags span { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--panel2); color: var(--sub); }
+    .profile .flag { font-size: 11.5px; color: var(--accent2); margin-bottom: 8px; }
+    .attrs { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; margin-bottom: 10px; }
+    .attrs dt { color: var(--dim); }
+    .attrs dd { margin: 0; }
+    .note { font-size: 12.5px; line-height: 1.55; color: #d6d0e8; background: var(--panel2); border-radius: 8px; padding: 9px 10px; }
+    .note a, .secretNote a, .steps a { color: var(--accent2); cursor: pointer; text-decoration: underline dotted; }
+    .note a.hiddenref { color: var(--warn); }
+    .secretNote { margin-top: 6px; font-size: 12.5px; line-height: 1.55; color: #e9dcff; background: repeating-linear-gradient(135deg, rgba(139,108,255,.14) 0 8px, rgba(139,108,255,.08) 8px 16px);
+        border: 1px dashed var(--accent); border-radius: 8px; padding: 9px 10px; }
+    .secretNote::before { content: "GM only · "; color: var(--accent2); font-weight: 600; font-size: 11px; letter-spacing: .05em; }
+    .rels { display: grid; gap: 2px; font-size: 12px; }
+    .rels div { display: grid; grid-template-columns: 82px 1fr; gap: 6px; padding: 3px 4px; border-radius: 5px; cursor: pointer; }
+    .rels div:hover { background: var(--panel2); }
+    .rels div span:first-child { color: var(--dim); }
+    .rels div.h span:last-child::after { content: " ◌"; color: var(--accent2); }
+    .evs { display: grid; gap: 6px; font-size: 12px; }
+    .evs div { border-left: 2px solid var(--c); padding-left: 8px; }
+    .evs small { display: block; color: var(--dim); }
+    .empty { color: var(--dim); font-size: 12.5px; line-height: 1.6; }
+
+    .time { border-top: 1px solid var(--line); background: var(--panel); padding: 10px 18px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; }
+    .when .k { color: var(--accent2); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+    .when b { display: block; font-size: 17px; margin-top: 2px; white-space: nowrap; }
+    .when small { color: var(--sub); font-size: 11.5px; white-space: nowrap; }
+    .era { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+    .track { position: relative; height: 46px; }
+    .track .eras { position: absolute; left: 0; right: 0; top: 4px; height: 14px; display: flex; border-radius: 4px; overflow: hidden; }
+    .track .eras div { height: 100%; font-size: 10px; color: rgba(255,255,255,.85); padding-left: 6px; line-height: 14px; white-space: nowrap; overflow: hidden; }
+    .track .rail { position: absolute; left: 0; right: 0; top: 28px; height: 4px; background: var(--panel2); border-radius: 2px; }
+    .track .fill { position: absolute; left: 0; top: 28px; height: 4px; background: var(--accent); border-radius: 2px; }
+    .track .dot { position: absolute; top: 25px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--c); border: 2px solid var(--panel); cursor: pointer; }
+    .track .dot.future { opacity: .35; }
+    .track .dot.secret { box-shadow: 0 0 0 1px var(--accent2); background: var(--panel); }
+    .track .knob { position: absolute; top: 21px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(139,108,255,.35); pointer-events: none; }
+    .track input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; margin: 0; }
+    .ctrl { display: flex; gap: 6px; }
+    .evTip { position: absolute; bottom: 44px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font-size: 11.5px; white-space: nowrap; pointer-events: none; display: none; }
+
+    #chronView { grid-template-rows: auto minmax(0, 1fr); padding: 12px 18px; gap: 8px; }
+    #chronView p { margin: 0; color: var(--sub); font-size: 12.5px; }
+    #chron { position: relative; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    #sugView { overflow: auto; padding: 14px 18px 30px; display: none; }
+    #sugView.on { display: block; }
+    .sfilter { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 12px; }
+    .sug { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; max-width: 900px; }
+    .sug .k { display: inline-block; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--c); color: var(--c); }
+    .sug p { margin: 7px 0 8px; font-size: 13px; line-height: 1.5; }
+    .sug button { background: rgba(139,108,255,.16); color: var(--accent2); border: 0; border-radius: 6px; padding: 4px 9px; font: 500 12px system-ui, sans-serif; cursor: pointer; margin-right: 6px; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 900px; margin-bottom: 20px; }
+    .stats .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .stats .card h4 { margin: 0 0 6px; font-size: 12px; color: var(--sub); font-weight: 500; }
+    .stats table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .stats td { padding: 4px 2px; border-bottom: 1px solid var(--line); }
+    .stats td:last-child { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; }
+    .stats tr { cursor: pointer; }
+    .stats tr:hover td { color: var(--accent2); }
+
+    @media (max-width: 1000px) {
+        #mapView { grid-template-columns: 230px minmax(0, 1fr); }
+        #mapView .right { display: none; }
+        #mapView.withProfile .right { display: block; position: absolute; right: 0; top: 0; bottom: 0; width: 290px; z-index: 5; box-shadow: -12px 0 30px rgba(0,0,0,.4); }
+        .stats { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+        body { overflow: auto; }
+        .app { height: auto; }
+        #mapView { grid-template-columns: 1fr; grid-template-rows: 60vh auto; }
+        #mapView .side:not(.right) { order: 2; border-right: 0; }
+        .stage { height: 60vh; }
+        .time { grid-template-columns: 1fr; }
+        #chronView { height: 70vh; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="worldmap.html" class="active">World relationship map</a>
+</nav>
+<div class="app">
+    <div>
+        <div class="head">
+            <div class="grow">
+                <h1 id="title"></h1>
+                <p id="blurb"></p>
+            </div>
+            <button class="btn" id="labels">Relation labels</button>
+            <button class="btn" id="player">Player preview</button>
+        </div>
+        <div class="tabs" id="tabs">
+            <button data-v="mapView" class="on">Relationship map</button>
+            <button data-v="chronView">Chronicle</button>
+            <button data-v="sugView">Insights &amp; suggestions <b id="sugCount"></b></button>
+        </div>
+        <div class="banner" id="banner"><span>Player preview — hidden entities, relationships, events and notes are not shown until they are revealed.</span><button id="exitPreview">Exit preview</button></div>
+    </div>
+
+    <div class="view on" id="mapView">
+        <aside class="side">
+            <h3>Entities <span id="entCount"></span></h3>
+            <input type="search" id="search" placeholder="Search entities…">
+            <div class="chips" id="typeChips"></div>
+            <div class="list" id="entList"></div>
+
+            <h3>Analyze <button class="chip" id="clearMode">Clear</button></h3>
+            <div class="modes" id="modes">
+                <button class="mode" data-m="degree">Most connected</button>
+                <button class="mode" data-m="between">Key connectors</button>
+                <button class="mode" data-m="rank">Influence</button>
+                <button class="mode" data-m="groups">Groups</button>
+            </div>
+            <div class="result" id="modeResult"></div>
+
+            <h3>Connection path</h3>
+            <div class="path">
+                <div class="row2"><select id="pathA"></select><select id="pathB"></select></div>
+                <button class="btn" id="findPath">Find the shortest path</button>
+            </div>
+            <div class="steps" id="pathSteps"></div>
+        </aside>
+        <div class="stage">
+            <div id="graph"></div>
+            <div class="legend" id="legend"></div>
+            <div class="float"><button class="btn" id="fit">Fit</button></div>
+        </div>
+        <aside class="side right profile" id="profile"></aside>
+    </div>
+
+    <div class="view" id="chronView">
+        <p>Who took part in what, as of the date below — each character a band through the events they were at. Click a band to follow one person, an event bar for its kind; double-click to reset.</p>
+        <div id="chron"></div>
+    </div>
+
+    <div class="view" id="sugView">
+        <div class="stats" id="stats"></div>
+        <h3 style="margin:0;font-size:15px">Suggestions</h3>
+        <p style="margin:4px 0 0;color:var(--sub);font-size:12.5px">Things that do not add up in the world as of the date below.</p>
+        <div class="sfilter" id="sfilter"></div>
+        <div id="sugList"></div>
+    </div>
+
+    <div class="time">
+        <div class="when">
+            <div class="k">World as of</div>
+            <b id="date"></b>
+            <small id="dateInfo"></small>
+            <div><span class="era" id="eraChip"></span></div>
+        </div>
+        <div class="track" id="track">
+            <div class="eras" id="eraBand"></div>
+            <div class="rail"></div>
+            <div class="fill" id="fill"></div>
+            <div id="dots"></div>
+            <div class="knob" id="knob"></div>
+            <input type="range" id="slider">
+            <div class="evTip" id="evTip"></div>
+        </div>
+        <div class="ctrl">
+            <button class="btn" id="prevEv" title="Previous event">‹</button>
+            <button class="btn" id="play" title="Replay how the world grew">▶ Replay</button>
+            <button class="btn" id="nextEv" title="Next event">›</button>
+            <button class="btn" id="toNow">Now</button>
+        </div>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script src="saltmarch-world.js"></script>
+<script>
+(() => {
+    const {NGraph, GraphInsights, StorylineChart} = JSNGraph;
+    const W = window.SALTMARCH;
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+    // ── the world's own calendar: eight months of thirty days ──
+    const C = W.calendar, YEAR = C.months.length * C.daysPerMonth;
+    const day = (d) => d[0] * YEAR + d[1] * C.daysPerMonth + (d[2] - 1);
+    const fmt = (n) => { const y = Math.floor(n / YEAR), r = n - y * YEAR, m = Math.floor(r / C.daysPerMonth); return `${r - m * C.daysPerMonth + 1} ${C.months[m]}, ${y} ${C.era}`; };
+    const NOW = day(W.now);
+    const START = day(W.eras[0].from), END = NOW;
+
+    const ent = new Map(W.entities.map((e) => [e.id, {...e, since: day(e.since), reveal: e.reveal ? day(e.reveal) : null}]));
+    const rels = W.links.map(([s, t, type, since, opt = {}], i) => ({
+        id: 'r' + i, source: s, target: t, type, since: day(since), until: opt.until ? day(opt.until) : null,
+        hidden: !!opt.hidden, reveal: opt.reveal ? day(opt.reveal) : null
+    }));
+    const events = W.events.map((e) => ({...e, at: day(e.date), reveal: e.reveal ? day(e.reveal) : null})).sort((a, b) => a.at - b.at);
+    const TAGS = {Charter: '#8b6cff', Voyage: '#3b82f6', Loss: '#ef5350', Filing: '#f08a3c', Interior: '#22b59a', Money: '#e3b341', Ruling: '#4cd18a', Contradiction: '#ff5c8a'};
+
+    // ── state ──
+    let now = q.has('at') ? Math.max(START, Math.min(END, Number(q.get('at')))) : NOW;
+    let player = q.get('player') === '1';
+    let typesOn = new Set(Object.keys(W.types));
+    let search = '';
+    let mode = null;            // analysis mode
+    let pathIds = null;         // {nodes, edges}
+    let selected = null;
+    let edgeLabels = false;
+    let scores = null;          // Map id → 0..1 for sizing in a mode
+    let groupOf = null;         // Map id → community in the groups mode
+
+    // what exists at `now`, as the viewer may see it
+    const seen = (x) => !player || !x.hidden || (x.reveal !== null && x.reveal <= now);
+    const entVisible = (e) => e.since <= now && seen(e);
+    const relVisible = (r) => r.since <= now && (r.until === null || r.until > now) && seen(r) && entVisible(ent.get(r.source)) && entVisible(ent.get(r.target));
+    const evVisible = (e) => e.at <= now && seen(e);
+    const liveEnts = () => [...ent.values()].filter(entVisible);
+    const liveRels = () => rels.filter(relVisible);
+
+    // ── graph ──
+    const T = W.types;
+    const scroll = (ctx, size, color) => {
+        const s = size * 0.42;
+        ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, size * 0.07); ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.rect(-s * 0.7, -s, s * 1.4, s * 2); ctx.stroke();
+        ctx.beginPath();
+        for (let k = -1; k <= 1; k++) { ctx.moveTo(-s * 0.4, k * s * 0.5); ctx.lineTo(s * 0.4, k * s * 0.5); }
+        ctx.stroke();
+    };
+    const eyeOff = (ctx, size, color) => {
+        const s = size * 0.36;
+        ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, size * 0.1);
+        ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-s, s); ctx.lineTo(s, -s); ctx.stroke();
+    };
+    const degreeAll = GraphInsights.degree([...ent.keys()], rels);
+    const nodes = [...ent.values()].map((e) => ({
+        id: e.id, label: e.label, kind: T[e.type].icon === 'document' ? 'generic' : T[e.type].icon, fill: T[e.type].color, iconColor: '#fff',
+        size: 15 + 2.2 * Math.sqrt(degreeAll.get(e.id) ?? 0), group: e.type
+    }));
+    const edgeData = rels.map((r) => {
+        const k = W.relations[r.type];
+        return {id: r.id, source: r.source, target: r.target, kind: r.type, label: k.label};
+    });
+    const edgeKinds = Object.fromEntries(Object.entries(W.relations).map(([key, k]) => [key, {color: k.color, directed: !!k.directed, dashed: k.dashed ? [5, 4] : false, width: 1.4, animated: false, tone: 'neutral'}]));
+    const relById = new Map(rels.map((r) => [r.id, r]));
+
+    const graph = new NGraph($('graph'), {
+        theme: 'dark', grid: false, panZoom: true, detailPanel: false, labelMinZoom: 0.3, edgeKinds,
+        layout: {springLength: 80, repulsion: 12000, springStrength: 0.06, alphaDecay: 0.03},
+        tooltip: (n) => { const e = ent.get(n.id); return `${e.label} · ${T[e.type].label}${e.hidden ? (player ? '' : ' · hidden from players') : ''}`; },
+        edgeTooltip: (edge) => { const r = relById.get(edge.id); const k = W.relations[r.type]; return `${ent.get(r.source).label} ${k.label} ${ent.get(r.target).label} · since ${fmt(r.since)}${r.hidden && !player ? ' · secret' : ''}`; },
+        styleNode: (n) => {
+            const e = ent.get(n.id);
+            const st = {};
+            if (T[e.type].icon === 'document') st.icon = scroll;
+            if (scores) st.radius = 10 + 26 * (scores.get(n.id) ?? 0);
+            if (!player && e.hidden && !(e.reveal !== null && e.reveal <= now)) st.badges = [{icon: eyeOff, color: '#8b6cff', position: 'top-right'}];
+            if (groupOf && groupOf.has(n.id)) st.ring = {color: GROUP_COLORS[groupOf.get(n.id) % GROUP_COLORS.length], width: 4, gap: 2};
+            if (pathIds && pathIds.nodes.includes(n.id)) st.ring = {color: '#4cd18a', width: 3, gap: 2};
+            if (n.id === selected) st.ring = {color: '#ffffff', width: 2.5, gap: 2};
+            return st;
+        },
+        styleEdge: (edge) => {
+            const r = relById.get(edge.id);
+            const onPath = pathIds && pathIds.edges.includes(edge.id);
+            const secret = r.hidden && !(r.reveal !== null && r.reveal <= now);
+            const st = {};
+            if (!edgeLabels && !onPath && !(selected && (r.source === selected || r.target === selected))) st.label = null;
+            if (secret) { st.dash = [2, 4]; st.opacity = 0.75; }
+            if (onPath) { st.width = 3; st.color = '#4cd18a'; st.glow = 6; }
+            return st;
+        }
+    });
+    graph.setData(nodes, edgeData);
+    // keep the picture framed whenever the layout settles, until the user pans or zooms by hand
+    let userMoved = false;
+    for (const ev of ['wheel', 'pointerdown']) $('graph').addEventListener(ev, () => (userMoved = true), {passive: true});
+    graph.on('layoutSettle', () => { if (!userMoved) graph.fit({padding: 50, animate: 500, maxScale: 1.6}); });
+    window.graph = graph;
+
+    // nodes: filter by time, player view, type and search; edges: added / removed to match the date
+    const shownEdges = new Set(edgeData.map((e) => e.id));
+    const sync = () => {
+        const visible = new Set(liveEnts().filter((e) => typesOn.has(e.type)).map((e) => e.id));
+        graph.filter((n) => visible.has(n.id));
+        const want = new Set(liveRels().map((r) => r.id));
+        for (const e of edgeData) {
+            if (want.has(e.id) && !shownEdges.has(e.id)) { graph.addEdge(e); shownEdges.add(e.id); }
+            if (!want.has(e.id) && shownEdges.has(e.id)) { graph.removeEdge(e.id); shownEdges.delete(e.id); }
+        }
+        if (selected && !visible.has(selected)) select(null);
+        if (mode) runMode(mode, false);
+        if (pathIds) findPath(false);
+        applyHighlight();
+        graph.redraw();
+    };
+
+    const applyHighlight = () => {
+        if (pathIds) graph.highlight(pathIds.nodes);
+        else if (search) graph.highlight(liveEnts().filter((e) => e.label.toLowerCase().includes(search)).map((e) => e.id));
+        else if (selected) graph.highlight(graph.neighborhood(selected, 1));
+        else graph.highlight(null);
+    };
+
+    // ── sidebar: entities ──
+    $('title').textContent = W.title;
+    $('blurb').textContent = W.blurb;
+    $('typeChips').innerHTML = Object.entries(T).map(([k, t]) => `<button class="chip" data-t="${k}"><i style="background:${t.color}"></i>${t.label}</button>`).join('');
+    $('legend').innerHTML = Object.values(T).map((t) => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('') + '<span>◌ hidden from players</span>';
+    $('typeChips').onclick = (e) => {
+        const b = e.target.closest('.chip'); if (!b) return;
+        const k = b.dataset.t;
+        typesOn.has(k) ? typesOn.delete(k) : typesOn.add(k);
+        b.classList.toggle('off', !typesOn.has(k));
+        sync(); renderList();
+    };
+    $('search').oninput = (e) => { search = e.target.value.trim().toLowerCase(); applyHighlight(); renderList(); };
+    const renderList = () => {
+        const list = liveEnts().filter((e) => typesOn.has(e.type) && (!search || e.label.toLowerCase().includes(search))).sort((a, b) => a.label.localeCompare(b.label));
+        $('entCount').textContent = `${list.length}`;
+        $('entList').innerHTML = list.map((e) => `<div class="ent ${e.id === selected ? 'sel' : ''} ${e.hidden && !player ? 'secret' : ''}" data-id="${e.id}">
+            <i style="background:${T[e.type].color}"></i><span>${esc(e.label)}</span><small>${liveRels().filter((r) => r.source === e.id || r.target === e.id).length}</small></div>`).join('');
+    };
+    $('entList').onclick = (e) => { const d = e.target.closest('.ent'); if (d) focusEntity(d.dataset.id); };
+
+    // ── analysis modes ──
+    const normalize = (m) => { const max = Math.max(1e-9, ...m.values()); return new Map([...m].map(([k, v]) => [k, v / max])); };
+    const GROUP_COLORS = ['#8b6cff', '#f08a3c', '#22b59a', '#3b82f6', '#ef5350', '#e3b341', '#ff6fb5'];
+    const runMode = (m, fit = true) => {
+        mode = m;
+        document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+        const ids = liveEnts().filter((e) => typesOn.has(e.type)).map((e) => e.id);
+        const edges = liveRels();
+        scores = null;
+        groupOf = null;
+        if (m === 'groups') {
+            const com = GraphInsights.communities(ids, edges);
+            const groups = new Map();
+            com.forEach((c, id) => groups.set(c, [...(groups.get(c) ?? []), id]));
+            const list = [...groups.entries()].filter(([, v]) => v.length >= 2).sort((a, b) => a[0] - b[0]);
+            groupOf = new Map(list.flatMap(([c, m]) => m.map((id) => [id, c])));
+            $('modeResult').innerHTML = list.map(([c, members]) => `<div class="grp"><i style="background:${GROUP_COLORS[c % GROUP_COLORS.length]}"></i><span>${members.map((id) => esc(ent.get(id).label)).join(', ')}</span></div>`).join('');
+        } else if (m) {
+            const raw = m === 'degree' ? GraphInsights.degree(ids, edges) : m === 'between' ? GraphInsights.betweenness(ids, edges) : GraphInsights.pageRank(ids, edges);
+            scores = normalize(raw);
+            const fmtV = (v) => m === 'degree' ? v : v.toFixed(3);
+            $('modeResult').innerHTML = GraphInsights.top(raw, 6).map(([id, v]) => `<div data-id="${id}"><span>${esc(ent.get(id).label)}</span><b>${fmtV(v)}</b></div>`).join('');
+        } else {
+            $('modeResult').innerHTML = '';
+        }
+        graph.redraw();
+        if (fit && m) graph.fit({padding: 50, animate: 400});
+    };
+    $('modes').onclick = (e) => { const b = e.target.closest('.mode'); if (b) runMode(mode === b.dataset.m ? null : b.dataset.m); };
+    $('modeResult').onclick = (e) => { const d = e.target.closest('[data-id]'); if (d) focusEntity(d.dataset.id); };
+    $('clearMode').onclick = () => { runMode(null); pathIds = null; $('pathSteps').innerHTML = ''; selected = null; search = ''; $('search').value = ''; applyHighlight(); renderProfile(); renderList(); graph.redraw(); };
+
+    // ── connection path ──
+    const fillPathSelects = () => {
+        const opts = [...ent.values()].sort((a, b) => a.label.localeCompare(b.label)).map((e) => `<option value="${e.id}">${esc(e.label)}</option>`).join('');
+        $('pathA').innerHTML = opts; $('pathB').innerHTML = opts;
+        $('pathA').value = q.get('from') ?? 'c-tobin'; $('pathB').value = q.get('to') ?? 'c-calloway';
+    };
+    const findPath = (fit = true) => {
+        const a = $('pathA').value, b = $('pathB').value;
+        const ids = liveEnts().map((e) => e.id);
+        const p = GraphInsights.shortestPath(a, b, ids, liveRels());
+        pathIds = p;
+        if (!p) {
+            $('pathSteps').innerHTML = !ids.includes(a) || !ids.includes(b) ? 'One of them is not in the world yet (or hidden from players).' : 'No connection as of this date.';
+        } else {
+            $('pathSteps').innerHTML = `<em>${p.nodes.length - 1} step${p.nodes.length === 2 ? '' : 's'}</em><br>` + p.nodes.map((id, i) => {
+                if (i === 0) return `<a data-id="${id}">${esc(ent.get(id).label)}</a>`;
+                const r = relById.get(p.edges[i - 1]);
+                const k = W.relations[r.type];
+                const fwd = r.target === id;
+                return ` ${fwd ? '—' + k.label + '→' : '←' + k.label + '—'} <a data-id="${id}">${esc(ent.get(id).label)}</a>`;
+            }).join('<br>');
+        }
+        applyHighlight();
+        graph.redraw();
+        if (fit && p) graph.fit({ids: p.nodes, padding: 80, animate: 500});
+    };
+    $('findPath').onclick = () => findPath(true);
+    $('pathSteps').onclick = (e) => { const a = e.target.closest('a[data-id]'); if (a) focusEntity(a.dataset.id); };
+
+    // ── profile ──
+    const mention = (text, viewerSecret = false) => esc(text).replace(/\[\[([a-z0-9-]+)\]\]/g, (_, id) => {
+        const e = ent.get(id);
+        if (!e) return id;
+        const known = entVisible(e);
+        if (!known && player) return 'someone';
+        return `<a data-id="${id}" class="${e.hidden && !(e.reveal !== null && e.reveal <= now) ? 'hiddenref' : ''}">${esc(e.label)}</a>`;
+    });
+    const renderProfile = () => {
+        const el = $('profile');
+        $('mapView').classList.toggle('withProfile', !!selected);
+        if (!selected) {
+            el.innerHTML = `<div class="empty"><b style="color:var(--ink)">${esc(W.title)}</b><br>${liveEnts().length} entities and ${liveRels().length} relationships as of ${fmt(now)}.<br><br>
+                Click an entity on the map or in the list to open its profile. Pick an analysis on the left, or ask for the path between two people.
+                Drag the time bar to see the world at any date; <b>Player preview</b> shows only what the players may know.</div>`;
+            return;
+        }
+        const e = ent.get(selected);
+        const t = T[e.type];
+        const mine = liveRels().filter((r) => r.source === e.id || r.target === e.id);
+        const evs = events.filter((v) => evVisible(v) && v.who.includes(e.id));
+        el.innerHTML = `<div class="type" style="color:${t.color}"><i style="background:${t.color}"></i>${t.label}</div>
+            <h2>${esc(e.label)}</h2>
+            <div class="tags">${(e.tags ?? []).map((x) => `<span>#${esc(x)}</span>`).join('')}<span>since ${fmt(e.since)}</span></div>
+            ${e.hidden && !player ? `<div class="flag">◌ Hidden from players${e.reveal !== null ? ' until ' + fmt(e.reveal) : ''}</div>` : ''}
+            ${e.attrs ? `<dl class="attrs">${Object.entries(e.attrs).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+            <div class="note">${mention(e.note ?? '')}</div>
+            ${e.secret && !player ? `<div class="secretNote">${mention(e.secret)}</div>` : ''}
+            <h3>Relationships <span>${mine.length}</span></h3>
+            <div class="rels">${mine.map((r) => {
+                const out = r.source === e.id, other = ent.get(out ? r.target : r.source), k = W.relations[r.type];
+                return `<div data-id="${other.id}" class="${r.hidden && !player ? 'h' : ''}"><span>${out ? k.label : '← ' + k.label}</span><span>${esc(other.label)}</span></div>`;
+            }).join('') || '<span class="empty">none yet</span>'}</div>
+            <h3>Events <span>${evs.length}</span></h3>
+            <div class="evs">${evs.map((v) => `<div style="--c:${TAGS[v.tag]}">${esc(v.label)}<small>${fmt(v.at)} · ${v.tag}</small></div>`).join('') || '<span class="empty">none yet</span>'}</div>`;
+    };
+    $('profile').onclick = (e) => { const a = e.target.closest('[data-id]'); if (a) focusEntity(a.dataset.id); };
+
+    const select = (id) => {
+        selected = id;
+        graph.select(id ? [id] : []);
+        applyHighlight(); renderProfile(); renderList(); graph.redraw();
+    };
+    const focusEntity = (id) => {
+        const e = ent.get(id);
+        if (!e || !entVisible(e)) return;
+        if (!typesOn.has(e.type)) { typesOn.add(e.type); document.querySelector(`[data-t="${e.type}"]`)?.classList.remove('off'); sync(); }
+        showTab('mapView');
+        select(id);
+        graph.focusNode(id, {animate: 450});
+    };
+    graph.on('nodeClick', (n) => select(n ? n.id : null));
+    graph.on('nodeDblClick', (n) => graph.focusNode(n.id, {scale: 1.6}));
+
+    // ── time bar ──
+    const pct = (n) => ((n - START) / (END - START)) * 100;
+    $('slider').min = START; $('slider').max = END; $('slider').step = 1;
+    $('eraBand').innerHTML = W.eras.map((e) => {
+        const a = Math.max(START, day(e.from)), b = Math.min(END, day(e.to));
+        return `<div style="width:${pct(b) - pct(a)}%;background:${e.color}" title="${esc(e.label)}">${esc(e.label)}</div>`;
+    }).join('');
+    const renderDots = () => {
+        $('dots').innerHTML = events.filter((e) => !player || seen(e) || e.at > now).map((e) => {
+            const secret = e.hidden && !(e.reveal !== null && e.reveal <= now);
+            if (player && secret) return '';
+            return `<div class="dot ${e.at > now ? 'future' : ''} ${secret ? 'secret' : ''}" style="left:${pct(e.at)}%;--c:${TAGS[e.tag]}" data-id="${e.id}"></div>`;
+        }).join('');
+    };
+    $('dots').onmouseover = (ev) => {
+        const d = ev.target.closest('.dot'); if (!d) return;
+        const e = events.find((x) => x.id === d.dataset.id);
+        $('evTip').style.display = 'block';
+        $('evTip').style.left = d.style.left;
+        $('evTip').textContent = `${fmt(e.at)} · ${e.label}`;
+    };
+    $('dots').onmouseout = () => { $('evTip').style.display = 'none'; };
+    // dots sit above the transparent range input only where clicked
+    $('dots').onclick = (ev) => { const d = ev.target.closest('.dot'); if (d) setNow(events.find((x) => x.id === d.dataset.id).at); };
+    $('dots').style.cssText = 'position:absolute;inset:0;pointer-events:none';
+    const eraAt = (n) => W.eras.find((e) => day(e.from) <= n && n <= day(e.to));
+    const setNow = (n, opts = {}) => {
+        now = Math.max(START, Math.min(END, Math.round(n)));
+        $('slider').value = now;
+        $('fill').style.width = pct(now) + '%';
+        $('knob').style.left = pct(now) + '%';
+        $('date').textContent = fmt(now);
+        const passed = events.filter(evVisible).length, total = events.filter((e) => !player || seen(e) || e.at > now).length;
+        $('dateInfo').textContent = `${passed} of ${total} events have come to pass · ${liveEnts().length} entities in play`;
+        const era = eraAt(now);
+        $('eraChip').textContent = era ? era.label : '';
+        $('eraChip').style.background = era ? era.color : 'transparent';
+        renderDots();
+        sync();
+        renderList();
+        renderProfile();
+        if (!opts.light) { renderChronicle(); renderInsights(); }
+        const u = new URL(location.href);
+        now === NOW ? u.searchParams.delete('at') : u.searchParams.set('at', now);
+        history.replaceState(null, '', u);
+    };
+    $('slider').oninput = (e) => setNow(Number(e.target.value), {light: true});
+    $('slider').onchange = () => setNow(now);
+    $('toNow').onclick = () => { stopPlay(); setNow(NOW); };
+    const jump = (dir) => {
+        stopPlay();
+        const list = events.filter((e) => !player || seen(e) || e.at > now).map((e) => e.at);
+        const t = dir > 0 ? list.find((a) => a > now) : [...list].reverse().find((a) => a < now);
+        if (t !== undefined) setNow(t);
+    };
+    $('prevEv').onclick = () => jump(-1);
+    $('nextEv').onclick = () => jump(1);
+
+    // replay: walk from the first day to now, the map grows as it goes
+    let playing = null;
+    const stopPlay = () => { if (playing) cancelAnimationFrame(playing); playing = null; $('play').textContent = '▶ Replay'; };
+    $('play').onclick = () => {
+        if (playing) { stopPlay(); setNow(now); return; }
+        let t0 = null;
+        const from = now >= END ? START : now;
+        const span = END - from, ms = 14000 * span / (END - START);
+        $('play').textContent = '❚❚ Pause';
+        const step = (ts) => {
+            t0 ??= ts;
+            const f = Math.min(1, (ts - t0) / Math.max(1, ms));
+            setNow(from + span * f, {light: f < 1});
+            if (f < 1) playing = requestAnimationFrame(step); else stopPlay();
+        };
+        playing = requestAnimationFrame(step);
+    };
+
+    // ── player preview ──
+    const setPlayer = (on) => {
+        player = on;
+        $('player').classList.toggle('on', on);
+        $('banner').classList.toggle('show', on);
+        setNow(now);
+    };
+    $('player').onclick = () => setPlayer(!player);
+    $('exitPreview').onclick = () => setPlayer(false);
+    $('labels').onclick = () => { edgeLabels = !edgeLabels; $('labels').classList.toggle('on', edgeLabels); graph.redraw(); };
+    $('fit').onclick = () => { userMoved = false; graph.fit({padding: 50, animate: 400, maxScale: 1.6}); };
+
+    // ── chronicle: a storyline of the events so far ──
+    let chron = null;
+    const renderChronicle = () => {
+        if (!$('chronView').classList.contains('on')) return;
+        const evs = events.filter(evVisible);
+        const who = new Set(evs.flatMap((e) => e.who));
+        const data = {
+            events: evs.map((e) => ({id: e.id, label: e.label, time: e.at, period: `${Math.floor(e.at / YEAR)} ${C.era}`, series: e.tag})),
+            entities: [...who].map((id) => ({id, label: ent.get(id).label, color: undefined, icon: ent.get(id).label.replace(/^(Captain|Magistrate|Brother|Widow|Old) /, '')[0]})),
+            appearances: evs.flatMap((e) => e.who.filter((id) => entVisible(ent.get(id))).map((id) => ({entity: id, event: e.id})))
+        };
+        data.entities = data.entities.filter((x) => entVisible(ent.get(x.id)));
+        if (!chron) chron = new StorylineChart($('chron'), {data, theme: {background: '#1b1729'}});
+        else chron.setData(data);
+    };
+
+    // ── insights + suggestions ──
+    const KINDS = {gap: ['Short of expected', '#f2c14e'], order: ['Effect before cause', '#ef5350'], unlinked: ['Missing link', '#4cd18a'], leak: ['Secret leak', '#b9a6ff'], lonely: ['Unconnected', '#a49dbd']};
+    let sugFilter = 'all';
+    const suggestions = () => {
+        const out = [];
+        const live = liveEnts(), lr = liveRels();
+        for (const rule of W.expected) {
+            for (const e of live.filter((x) => x.type === rule.type && (!rule.only || rule.only.includes(x.id)))) {
+                const n = lr.filter((r) => r.type === rule.relation && (rule.direction === 'in' ? r.target === e.id : r.source === e.id)).length;
+                if (n < rule.min) out.push({kind: 'gap', ids: [e.id], text: `<b>${esc(e.label)}</b> has ${n} of ${rule.min} — expected: ${rule.text}.`});
+            }
+        }
+        for (const e of events.filter(evVisible)) {
+            for (const c of e.causes ?? []) {
+                const cause = events.find((x) => x.id === c);
+                if (cause && cause.at > e.at) out.push({kind: 'order', ids: e.who, text: `<b>${esc(e.label)}</b> (${fmt(e.at)}) is caused by <b>${esc(cause.label)}</b>, which happens later (${fmt(cause.at)}).`});
+            }
+        }
+        const chars = live.filter((e) => e.type === 'character').map((e) => e.id);
+        const linked = (a, b) => lr.some((r) => (r.source === a && r.target === b) || (r.source === b && r.target === a));
+        for (let i = 0; i < chars.length; i++) {
+            for (let j = i + 1; j < chars.length; j++) {
+                const a = chars[i], b = chars[j];
+                const shared = events.filter((e) => evVisible(e) && e.who.includes(a) && e.who.includes(b));
+                if (shared.length >= 3 && !linked(a, b)) {
+                    out.push({kind: 'unlinked', ids: [a, b], text: `<b>${esc(ent.get(a).label)}</b> and <b>${esc(ent.get(b).label)}</b> met at ${shared.length} events (${shared.map((e) => esc(e.label)).join('; ')}) but are never linked.`});
+                }
+            }
+        }
+        if (!player) {
+            for (const e of live.filter((x) => !(x.hidden && !(x.reveal !== null && x.reveal <= now)))) {
+                for (const m of (e.note ?? '').matchAll(/\[\[([a-z0-9-]+)\]\]/g)) {
+                    const t = ent.get(m[1]);
+                    if (t && t.hidden && !(t.reveal !== null && t.reveal <= now)) {
+                        out.push({kind: 'leak', ids: [e.id, t.id], text: `The public note of <b>${esc(e.label)}</b> names <b>${esc(t.label)}</b>, which players should not know about yet.`});
+                    }
+                }
+            }
+        }
+        for (const e of live) {
+            if (!lr.some((r) => r.source === e.id || r.target === e.id)) out.push({kind: 'lonely', ids: [e.id], text: `<b>${esc(e.label)}</b> has no relationships yet.`});
+        }
+        return out;
+    };
+    const renderInsights = () => {
+        const list = suggestions();
+        $('sugCount').textContent = list.length || '';
+        if (!$('sugView').classList.contains('on')) return;
+        const counts = {};
+        list.forEach((s) => (counts[s.kind] = (counts[s.kind] ?? 0) + 1));
+        $('sfilter').innerHTML = `<button class="chip ${sugFilter === 'all' ? '' : 'off'}" data-k="all">All ${list.length}</button>` +
+            Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, [label, c]]) => `<button class="chip ${sugFilter === k ? '' : 'off'}" data-k="${k}"><i style="background:${c}"></i>${label} ${counts[k]}</button>`).join('');
+        $('sugList').innerHTML = list.filter((s) => sugFilter === 'all' || s.kind === sugFilter).map((s) => `<div class="sug" style="--c:${KINDS[s.kind][1]}">
+            <span class="k">${KINDS[s.kind][0]}</span><p>${s.text}</p><button data-ids="${s.ids.join(',')}">Show on map</button></div>`).join('') ||
+            '<div class="empty">Nothing to report as of this date.</div>';
+        const ids = liveEnts().map((e) => e.id), lr = liveRels();
+        const table = (title, m, f) => `<div class="card"><h4>${title}</h4><table>${GraphInsights.top(m, 6).map(([id, v]) => `<tr data-id="${id}"><td>${esc(ent.get(id).label)}</td><td>${f(v)}</td></tr>`).join('')}</table></div>`;
+        $('stats').innerHTML = table('Most connected', GraphInsights.degree(ids, lr), (v) => v) +
+            table('Key connectors (betweenness)', GraphInsights.betweenness(ids, lr), (v) => v.toFixed(3)) +
+            table('Influence (PageRank)', GraphInsights.pageRank(ids, lr), (v) => v.toFixed(3));
+    };
+    $('sfilter').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { sugFilter = b.dataset.k; renderInsights(); } };
+    $('sugList').onclick = (e) => {
+        const b = e.target.closest('[data-ids]'); if (!b) return;
+        const ids = b.dataset.ids.split(',');
+        showTab('mapView');
+        select(ids[0]);
+        graph.highlight(ids.flatMap((id) => [...graph.neighborhood(id, 1)]));
+        graph.fit({ids, padding: 120, animate: 500});
+    };
+    $('stats').onclick = (e) => { const r = e.target.closest('[data-id]'); if (r) focusEntity(r.dataset.id); };
+
+    // ── tabs ──
+    const showTab = (v) => {
+        document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+        document.querySelectorAll('.view').forEach((x) => x.classList.toggle('on', x.id === v));
+        if (v === 'chronView') renderChronicle();
+        if (v === 'sugView') renderInsights();
+        const u = new URL(location.href); v === 'mapView' ? u.searchParams.delete('tab') : u.searchParams.set('tab', v.replace('View', '')); history.replaceState(null, '', u);
+    };
+    $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.v); };
+
+    // ── start: ?at=<day>&player=1&tab=chron|sug&select=<id>&mode=degree|between|rank|groups&from=&to=&path=1 ──
+    fillPathSelects();
+    setPlayer(player);
+    if (q.get('tab')) showTab(q.get('tab') + 'View');
+    if (q.get('mode')) runMode(q.get('mode'), false);
+    if (q.get('path') === '1') findPath(false);
+    if (q.get('select')) select(q.get('select'));
+    window.world = {setNow, day, fmt, runMode, findPath, select, setPlayer};
+})();
+</script>
+</body>
+</html>

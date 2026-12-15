@@ -876,6 +876,23 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
 - Tests: `test/FlowLook.test.ts`. Example: `examples/flow.html` (two tabs: streams → channels → frames → groups →
   bit grid, and a 3 → 50 → 5 stages → bits → 1 fan-out; side KPIs/sparklines, live bit flips).
 
+## World look (campaign relationship map)
+
+- `model/GraphInsights.ts` (pure, exported from `jsngraph/graph`): structure from plain ids + edges, all undirected —
+  `degree` (distinct neighbours), `betweenness` (Brandes, normalised by default = key connectors), `closeness` (harmonic),
+  `pageRank`, `communities` (weighted label propagation, id order + tie rule = deterministic, 0 = largest), `shortestPath`
+  (BFS, node + edge ids, `avoid`), `top(scores, k)`; self-loops / unknown ids ignored, duplicate pairs merged (weights add).
+  `test/GraphInsights.test.ts`.
+- Example: `examples/worldmap.html` + data `examples/saltmarch-world.js` (`window.SALTMARCH`: invented harbour city
+  Caldmere — characters/factions/places/documents, typed relations with `since`/`until`, `hidden` + `reveal` dates, events
+  with participants and `causes`, eras on an own 8 × 30-day calendar, `expected` relation rules). NGraph force layout with
+  `edgeKinds` per relation, `filter` by date/type/player view, edges added/removed to match the date; analysis modes size
+  nodes by score or ring them by community, connection path (ring + green edges + step list), profile panel with `[[id]]`
+  mentions and GM-only secrets, time bar (eras, event dots, replay), Chronicle tab = `StorylineChart` of the events so far,
+  Insights tab = degree/betweenness/PageRank tables + suggestions (short of expected, effect before cause, missing link =
+  ≥ 3 shared events without a relation, secret leak in a public note, unconnected). `?at=<day>&player=1&tab=chron|sug&
+  select=&mode=degree|between|rank|groups&from=&to=&path=1`; `window.world` for poking.
+
 ## Known gaps (V1)
 
 - No built-in toolbar (pause/labels/etc.) — that's presentation-specific, left to the consuming
