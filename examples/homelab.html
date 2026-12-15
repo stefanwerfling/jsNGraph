@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — homelab map</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #0b0f15; --panel: #121821; --line: #232c39; --ink: #e6ebf2; --sub: #8b97a8; --accent: #f0a05a; }
+    html, body { background: var(--bg); color: var(--ink); }
+    body { overflow: hidden; }
+    body.light { --bg: #eef1f5; --panel: #ffffff; --line: #dde3ea; --ink: #18202b; --sub: #5f6b7b; }
+    #nav { background: var(--bg); border-bottom-color: var(--line); }
+    .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+    .bar h1 { font-size: 17px; margin: 0 8px 0 0; letter-spacing: -.01em; }
+    .bar h1 small { font-weight: 500; color: var(--sub); font-size: 12px; margin-left: 6px; }
+    .bar .sp { flex: 1; }
+    .bar button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; font: 600 12.5px system-ui, sans-serif; cursor: pointer; }
+    .bar button.on { border-color: var(--accent); color: var(--accent); }
+    .bar button.primary { background: linear-gradient(90deg, #e0742c, #f0a05a); color: #1a1006; border: 0; }
+    .bar button:disabled { opacity: .5; cursor: default; }
+    .bar input { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font: 12.5px system-ui, sans-serif; width: 170px; }
+    .bar .hits { font-size: 12px; color: var(--sub); min-width: 60px; }
+    .mapwrap { position: relative; height: calc(100vh - 43px - 53px); }
+    #map { position: absolute; inset: 0; }
+    .log { position: absolute; right: 14px; bottom: 14px; width: 330px; max-height: 46%; overflow: auto; background: color-mix(in srgb, var(--panel) 94%, transparent);
+        border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; display: none; backdrop-filter: blur(6px); }
+    .log.on { display: block; }
+    .log h3 { font: 700 11px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--sub); margin: 0 0 6px; display: flex; justify-content: space-between; }
+    .log h3 b { color: var(--ink); letter-spacing: 0; text-transform: none; }
+    .log div { padding: 2px 0; color: var(--sub); }
+    .log .ok { color: #4cc38a; }
+    .log .warn { color: #e8b33c; }
+    .log .down { color: #ef5b4c; }
+    .detail { position: absolute; left: 14px; bottom: 14px; width: 300px; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line);
+        border-radius: 12px; padding: 12px 14px; font-size: 12.5px; display: none; backdrop-filter: blur(6px); }
+    .detail.on { display: block; }
+    .detail h4 { margin: 0 0 2px; font-size: 15px; }
+    .detail .role { color: var(--sub); font-size: 11.5px; margin-bottom: 8px; }
+    .detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+    .detail dt { color: var(--sub); }
+    .detail dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+    .detail .x { float: right; background: none; border: 0; color: var(--sub); cursor: pointer; font-size: 15px; }
+    @media (max-width: 700px) {
+        body { overflow: auto; }
+        .mapwrap { height: 72vh; }
+        .bar input { width: 120px; }
+        .log { left: 14px; right: 14px; width: auto; }
+        .detail { width: auto; right: 14px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="homelab.html" class="active">Homelab map</a>
+</nav>
+<div class="bar">
+    <h1>Quarry Lane<small>an invented homelab · LabMap</small></h1>
+    <button class="primary" id="check">Run network checks</button>
+    <button id="traffic">Traffic</button>
+    <input type="search" id="find" placeholder="Find a service…"><span class="hits" id="hits"></span>
+    <span class="sp"></span>
+    <button id="theme">Light</button>
+    <button id="fit">Fit</button>
+</div>
+<div class="mapwrap">
+    <div id="map"></div>
+    <div class="detail" id="detail"></div>
+    <div class="log" id="log"></div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {LabMap, Random} = JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+
+    // ── networks (made up) ──
+    const C = {lan: '#4f8cff', guest: '#a78bfa', iot: '#4cc38a', mgmt: '#f0a05a', srv: '#38bdf8', cam: '#f472b6', wan: '#ef5b4c'};
+    const networks = [
+        {id: 'lan', label: 'Home', vlan: 10, cidr: '10.20.10.0/24', color: C.lan, note: 'laptops, phones, the workstation'},
+        {id: 'srv', label: 'Servers', vlan: 20, cidr: '10.20.20.0/24', color: C.srv, note: 'hypervisor, VMs, containers'},
+        {id: 'guest', label: 'Guest', vlan: 30, cidr: '10.20.30.0/24', color: C.guest, note: 'internet only, client isolation'},
+        {id: 'iot', label: 'IoT', vlan: 40, cidr: '10.20.40.0/24', color: C.iot, note: 'no internet, only the home hub talks to it'},
+        {id: 'cam', label: 'Cameras', vlan: 50, cidr: '10.20.50.0/24', color: C.cam, note: 'PoE cameras → recorder only'},
+        {id: 'mgmt', label: 'Management', vlan: 99, cidr: '10.20.99.0/24', color: C.mgmt, note: 'switch, AP, KVM, BMCs'},
+        {id: 'wan', label: 'WAN', cidr: '192.168.1.0/24', color: C.wan, note: 'transfer net to the ISP router'}
+    ];
+
+    const svc = (name, sub, icon, color, extra = {}) => ({name, sub, icon, color, ...extra});
+    const app = (name, sub, icon, color, tag, meta, url, extra = {}) => ({name, sub, icon, color, tag, meta, url, ...extra});
+
+    const nodes = [
+        {id: 'internet', kind: 'cloud', title: 'Internet', role: 'dynamic IPv4 · /56 IPv6', tier: 0},
+        {id: 'travel', title: 'Travel kit', role: 'remote access', icon: 'laptop', color: '#9aa5b5', model: 'phone + laptop', os: 'WireGuard tunnel home', tier: 0},
+        {id: 'isp', title: 'ISP router', role: 'fibre · bridge', icon: 'router', color: C.wan, model: 'Provider fibre router', ip: '192.168.1.1', os: 'firewall host = exposed host',
+            ports: [{id: 'fibre', label: 'Fibre', media: 'sfp', name: 'ONT'}, {id: 'l1', label: '2.5G', speed: 2500, network: 'wan', flag: 'exposed host'},
+                {id: 'l2', label: '1G'}, {id: 'l3', label: '1G'}, {id: 'l4', label: '1G'}], tier: 1},
+        {id: 'gate', title: 'gatekeeper', role: 'router / firewall', icon: 'firewall', color: '#e0742c', model: 'Fanless 4-port mini PC',
+            ip: '10.20.99.1', host: 'gatekeeper.quarry.lan', os: 'OPNsense · ZFS boot',
+            ports: [{id: 'wan', label: 'WAN', speed: 2500, network: 'wan'}, {id: 'lan1', label: 'LAN1', speed: 2500, networks: ['lan', 'srv', 'guest', 'iot', 'cam', 'mgmt']},
+                {id: 'lan2', label: 'LAN2', speed: 2500, networks: ['lan', 'srv', 'guest', 'iot', 'cam', 'mgmt']}, {id: 'opt', label: 'OPT', speed: 1000}],
+            sections: [{kind: 'row', sections: [
+                {kind: 'specs', title: 'Hardware', items: [
+                    {label: 'CPU', value: 'N100', sub: '4 cores · 6 W', icon: 'cpu'}, {label: 'Memory', value: '16 GB DDR5', sub: 'single SO-DIMM', icon: 'ram'},
+                    {label: 'Network', value: '4 × 2.5G i226', sub: 'two bonded to the switch', icon: 'nic'}]},
+                {kind: 'services', title: 'Services', columns: 2, items: [
+                    svc('Unbound', 'recursive DNS · *.quarry.lan', 'dns', '#38bdf8'), svc('Kea DHCP', 'per VLAN, static leases', 'link', '#4f8cff'),
+                    svc('WireGuard', 'wg0 · UDP 51820', 'key', '#e05d4a'), svc('Suricata', 'IPS on WAN', 'eye', '#e8b33c'),
+                    svc('CrowdSec', 'bouncer + community list', 'crowd', '#a78bfa'), svc('Blocklists', '≈ 3k bad nets dropped', 'block', '#ef5b4c')]}]}],
+            tier: 2},
+        {id: 'spine', title: 'spine', role: 'switch', icon: 'switch', color: '#38bdf8', model: '8 × 2.5G + 2 × SFP+ managed switch',
+            ip: '10.20.99.2', host: 'spine.quarry.lan', os: 'VLAN trunks · LACP to the firewall',
+            ports: [
+                {id: 'p1', label: '1', speed: 2500, name: 'gate LAN1', networks: ['lan', 'srv', 'guest', 'iot', 'cam', 'mgmt']},
+                {id: 'p2', label: '2', speed: 2500, name: 'gate LAN2', networks: ['lan', 'srv', 'guest', 'iot', 'cam', 'mgmt']},
+                {id: 'p3', label: '3', speed: 2500, network: 'lan', name: 'atelier'},
+                {id: 'p4', label: '4', speed: 1000, network: 'mgmt', name: 'KVM'},
+                {id: 'p5', label: '5', speed: 2500, network: 'mgmt', name: 'AP', networks: ['lan', 'guest', 'iot']},
+                {id: 'p6', label: '6', speed: 1000, network: 'iot', name: 'hub'},
+                {id: 'p7', label: '7', speed: 1000, network: 'cam', name: 'PoE inj.'},
+                {id: 'p8', label: '8', speed: 1000, name: 'spare'},
+                {id: 's1', label: 'SFP+1', media: 'sfp', speed: 10000, network: 'srv', name: 'anvil', networks: ['srv', 'lan', 'iot']},
+                {id: 's2', label: 'SFP+2', media: 'sfp', speed: 10000, name: 'spare'}],
+            tier: 3},
+        {id: 'atelier', title: 'atelier', role: 'workstation', icon: 'pc', color: '#4f8cff', model: 'Desktop · 2.5G onboard', ip: '10.20.10.21', host: 'atelier.quarry.lan',
+            os: 'Fedora + Windows dual boot', ports: [{id: 'eth', label: '2.5G', speed: 2500, network: 'lan'}], tier: 4},
+        {id: 'kvm', title: 'IP-KVM', role: 'remote console', icon: 'kvm', color: '#f0a05a', model: 'HDMI + USB over IP', ip: '10.20.99.11', host: 'kvm.quarry.lan',
+            ports: [{id: 'eth', label: '1G', speed: 1000, network: 'mgmt'}, {id: 'usb', label: 'HDMI', media: 'usb', name: 'to anvil'}], tier: 4},
+        {id: 'ap', title: 'canopy', role: 'access point', icon: 'wifi', color: '#a78bfa', model: 'Wi-Fi 7 ceiling AP · PoE+', ip: '10.20.99.20', host: 'canopy.quarry.lan',
+            ports: [{id: 'eth', label: '2.5G', speed: 2500, network: 'mgmt', networks: ['lan', 'guest', 'iot']}],
+            sections: [{kind: 'rows', title: 'SSIDs', items: [{label: 'quarry', value: 'VLAN 10', color: C.lan}, {label: 'quarry-guest', value: 'VLAN 30', color: C.guest},
+                {label: 'quarry-things', value: 'VLAN 40 · 2.4 GHz', color: C.iot}]}], tier: 4},
+        {id: 'hub', title: 'hearth', role: 'radio coordinator', icon: 'radio', color: '#4cc38a', model: 'Zigbee + Thread over Ethernet', ip: '10.20.40.5', host: 'hearth.quarry.lan',
+            ports: [{id: 'eth', label: '1G', speed: 1000, network: 'iot'}], sections: [{kind: 'rows', items: [{label: '61 Zigbee devices', color: C.iot}, {label: '9 Thread devices', color: C.iot}]}], tier: 4},
+        {id: 'cams', title: 'porch + yard', role: 'cameras', icon: 'eye', color: '#f472b6', model: '2 × PoE camera via injector', ip: '10.20.50.11–12',
+            ports: [{id: 'eth', label: '100M', speed: 100, network: 'cam'}], tier: 4},
+        {id: 'anvil', title: 'anvil', role: 'server', icon: 'hypervisor', color: '#e0742c', model: 'Proxmox VE host', ip: '10.20.20.10', host: 'anvil.quarry.lan', os: 'PVE 8 · ZFS mirror boot',
+            ports: [{id: 'sfp', label: '10G', media: 'sfp', speed: 10000, network: 'srv', networks: ['srv', 'lan', 'iot']}, {id: 'bmc', label: 'HDMI', media: 'usb', name: 'KVM'}],
+            sections: [{kind: 'row', sections: [
+                {kind: 'stack', sections: [
+                    {kind: 'specs', title: 'Hardware', items: [
+                        {label: 'CPU', value: 'Ryzen 7 · 8 cores', sub: '16 threads · 65 W', icon: 'cpu'}, {label: 'Memory', value: '96 GB DDR5', sub: 'non-ECC, 2 × 48', icon: 'ram'},
+                        {label: 'GPU', value: 'integrated', sub: 'passed to the media LXC', icon: 'gpu'}, {label: 'Network', value: '10G SFP+ card', sub: 'VLAN-aware bridge', icon: 'nic'}]},
+                    {kind: 'rows', title: 'Disks', items: [{label: '2 × 1 TB NVMe', value: 'boot + VMs'}, {label: '4 × 12 TB HDD', value: 'passed to vault'}, {label: '1 × 2 TB NVMe', value: 'scratch'}]}]},
+                {kind: 'cards', width: 330, items: [
+                    {title: 'vault', sub: 'NAS VM · 8 vCPU · 24 GB', icon: 'nas', color: '#38bdf8', ip: '10.20.20.12', host: 'vault.quarry.lan', tag: 'VLAN 20',
+                        sections: [{kind: 'pools', items: [
+                            {name: 'tank', sub: 'raidz1 · 4 × 12 TB', used: 25.4, total: 32.6, disks: 4, note: 'media, photos, documents', detail: 'snapshots hourly'},
+                            {name: 'fast', sub: 'NVMe · 2 TB', used: 0.6, total: 1.8, disks: 1, note: 'downloads, scratch'}]}]},
+                    {title: 'hub VM', sub: 'Home Assistant OS · 2 vCPU · 4 GB', icon: 'home', color: '#4cc38a', ip: '10.20.40.10', host: 'home.quarry.lan', tag: 'VLAN 40'},
+                    {title: 'backup', sub: 'backup server VM · 2 vCPU · 4 GB', icon: 'backup', color: '#9aa5b5', ip: '10.20.20.13', host: 'pbs.quarry.lan', tag: 'VLAN 20',
+                        sections: [{kind: 'rows', items: [{label: 'nightly VM backups', value: '30 kept'}, {label: 'off-site copy', value: '03:00'}]}]}]},
+                {kind: 'apps', title: 'Containers', sub: 'one unprivileged LXC per service · web apps behind the reverse proxy', columns: 3, groups: [
+                    {label: 'Edge & security', items: [
+                        app('Edge', 'reverse proxy · TLS · SSO', 'shield', '#38bdf8', 'CT 101', '.101', 'auth.quarry.example', {items: [
+                            svc('Caddy', '', 'globe', '#38bdf8', {url: '*.quarry.example'}), svc('Authelia', '', 'lock', '#a78bfa', {url: 'auth.quarry.example'})]}),
+                        app('Uptime', 'status page + alerts', 'pulse', '#4cc38a', 'CT 102', '.102', 'status.quarry.example')]},
+                    {label: 'Media & photos', items: [
+                        app('Jellyfin', 'streaming · iGPU', 'play', '#a78bfa', 'CT 110', '.110', 'watch.quarry.example'),
+                        app('Media stack', 'one CT, compose', 'film', '#e8b33c', 'CT 111', '.111', '', {items: [
+                            svc('Sonarr', '', 'tv', '#38bdf8', {url: 'series.quarry.lan'}), svc('Radarr', '', 'film', '#e8b33c', {url: 'movies.quarry.lan'}),
+                            svc('Prowlarr', '', 'search', '#f0a05a', {url: 'index.quarry.lan'})]}),
+                        app('qBittorrent', 'behind VPN', 'torrent', '#4f8cff', 'CT 112', '.112', 'dl.quarry.lan', {pills: ['LAN']}),
+                        app('Immich', 'photo library', 'photo', '#f472b6', 'CT 113', '.113', 'photos.quarry.example')]},
+                    {label: 'Home & docs', items: [
+                        app('Paperless', 'scanned letters', 'doc', '#4cc38a', 'CT 120', '.120', 'paper.quarry.example'),
+                        app('Mealie', 'recipes', 'cook', '#f0a05a', 'CT 121', '.121', 'food.quarry.example'),
+                        app('Actual', 'budget', 'coin', '#a78bfa', 'CT 122', '.122', 'money.quarry.example'),
+                        app('Ollama', 'local models · Open WebUI', 'sparkle', '#e6ebf2', 'CT 123', '.123', 'ai.quarry.lan', {pills: ['LAN']})]},
+                    {label: 'Dev', items: [
+                        app('Forgejo', 'git · SSH on :2222', 'git', '#e0742c', 'CT 130', '.130', 'git.quarry.example'),
+                        app('Runner', 'CI jobs', 'cube', '#9aa5b5', 'CT 131', '.131', '')]},
+                    {label: 'Monitoring', items: [
+                        app('Grafana', 'dashboards', 'chart', '#e8b33c', 'CT 140', '.140', 'graphs.quarry.lan'),
+                        app('Prometheus', 'metrics · 30 d', 'bars', '#ef5b4c', 'CT 141', '.141', '')]},
+                    {label: 'Games & chat', items: [
+                        app('Game servers', 'panel + wings', 'game', '#4f8cff', 'CT 150', '.150', 'play.quarry.example'),
+                        app('Matrix', 'chat + bridges', 'chat', '#4cc38a', 'CT 151', '.151', 'chat.quarry.example')]}]}]}],
+            tier: 5}
+    ];
+
+    const links = [
+        {id: 'vpn', from: {node: 'travel'}, to: {node: 'internet'}, kind: 'vpn', label: 'WireGuard'},
+        {id: 'fibre', from: {node: 'internet'}, to: {node: 'isp', port: 'fibre'}, speed: 1000, kind: 'wan', label: '↓ 1000 · ↑ 500 Mbit/s'},
+        {id: 'wan', from: {node: 'isp', port: 'l1'}, to: {node: 'gate', port: 'wan'}, speed: 2500, network: 'wan', kind: 'wan', label: '2.5G'},
+        {id: 'lag1', from: {node: 'gate', port: 'lan1'}, to: {node: 'spine', port: 'p1'}, speed: 2500, bond: 'lacp', bondLabel: 'LACP · 2 × 2.5G trunk'},
+        {id: 'lag2', from: {node: 'gate', port: 'lan2'}, to: {node: 'spine', port: 'p2'}, speed: 2500, bond: 'lacp'},
+        {id: 'mgmt-gate', from: {node: 'gate', port: 'opt'}, to: {node: 'spine', port: 'p8'}, speed: 1000, network: 'mgmt', kind: 'console', label: 'out-of-band'},
+        {id: 'ws', from: {node: 'spine', port: 'p3'}, to: {node: 'atelier', port: 'eth'}, speed: 2500, network: 'lan', label: '2.5G'},
+        {id: 'kvm', from: {node: 'spine', port: 'p4'}, to: {node: 'kvm', port: 'eth'}, speed: 1000, network: 'mgmt', label: '1G'},
+        {id: 'ap', from: {node: 'spine', port: 'p5'}, to: {node: 'ap', port: 'eth'}, speed: 2500, network: 'mgmt', label: '2.5G PoE+'},
+        {id: 'hub', from: {node: 'spine', port: 'p6'}, to: {node: 'hub', port: 'eth'}, speed: 1000, network: 'iot', label: '1G'},
+        {id: 'cams', from: {node: 'spine', port: 'p7'}, to: {node: 'cams', port: 'eth'}, speed: 100, network: 'cam', label: '100M'},
+        {id: 'srv', from: {node: 'spine', port: 's1'}, to: {node: 'anvil', port: 'sfp'}, speed: 10000, network: 'srv', label: '10G DAC'},
+        {id: 'kvm-hdmi', from: {node: 'kvm', port: 'usb'}, to: {node: 'anvil', port: 'bmc'}, kind: 'console', label: 'HDMI + USB'}
+    ];
+
+    const panels = [
+        {id: 'nets', side: 'left', kind: 'networks', title: 'Networks', sub: 'VLANs on the trunk · hover to trace one', width: 330},
+        {id: 'legend', side: 'left', kind: 'legend', title: 'Legend', width: 330},
+        {id: 'offsite', side: 'right', kind: 'note', title: 'Off-site', sub: 'encrypted copy of tank + VM backups, nightly · a friend\'s NAS 40 km away', icon: 'backup', color: '#9aa5b5', width: 440},
+        {id: 'open', side: 'right', kind: 'table', title: 'Open to the internet', sub: 'port forwards on gatekeeper · blocklists + CrowdSec drop bad IPs first', width: 440, rows: [
+            {cells: ['443', 'Caddy', ''], sub: 'every *.quarry.example site', tags: ['TCP', 'UDP'], ref: 'Edge'},
+            {cells: ['2222', 'Forgejo', ''], sub: 'git over SSH', tags: ['TCP'], ref: 'Forgejo'},
+            {cells: ['51820', 'WireGuard', ''], sub: 'remote access', tags: ['UDP'], ref: 'gate'},
+            {cells: ['8448', 'Matrix', ''], sub: 'federation', tags: ['TCP'], ref: 'Matrix'},
+            {cells: ['25565–6', 'Game servers', ''], sub: 'two worlds', tags: ['TCP', 'UDP'], ref: 'Game servers'}]},
+        {id: 'media', side: 'right', kind: 'flow', title: 'Media pipeline', sub: 'how a wish ends up on the TV', width: 440,
+            nodes: [
+                {id: 'ask', title: 'Request', sub: 'family', icon: 'user', color: '#a78bfa', col: 0, row: 0},
+                {id: 'arr', title: 'Sonarr/Radarr', sub: 'watch lists', icon: 'tv', color: '#38bdf8', col: 1, row: 0, tag: 'CT 111', ref: 'Media stack'},
+                {id: 'idx', title: 'Prowlarr', sub: 'indexers', icon: 'search', color: '#f0a05a', col: 2, row: 0, tag: 'CT 111', ref: 'Media stack'},
+                {id: 'jf', title: 'Jellyfin', sub: 'streams', icon: 'play', color: '#a78bfa', col: 0, row: 1, tag: 'CT 110', ref: 'Jellyfin'},
+                {id: 'share', title: 'tank/media', sub: 'NFS share', icon: 'nas', color: '#38bdf8', col: 1, row: 1, dashed: true},
+                {id: 'dl', title: 'qBittorrent', sub: 'downloads', icon: 'torrent', color: '#4f8cff', col: 2, row: 1, tag: 'CT 112', ref: 'qBittorrent'}],
+            edges: [{from: 'ask', to: 'arr', label: 'add'}, {from: 'arr', to: 'idx', label: 'search'}, {from: 'idx', to: 'dl', label: 'grab'},
+                {from: 'dl', to: 'share', label: 'import'}, {from: 'share', to: 'jf', label: 'library'}, {from: 'jf', to: 'ask', label: 'watch', dashed: true}]}
+    ];
+
+    const map = new LabMap($('map'), {
+        theme: q.get('theme') === 'light' ? 'light' : 'dark',
+        data: {title: 'Quarry Lane', subtitle: 'home network · drawn from a read-only scan · Dec 2026', networks, nodes, links, panels}
+    });
+    window.lab = map;
+
+    // ── detail card ──
+    const detail = (id) => {
+        const n = nodes.find((x) => x.id === id), el = $('detail');
+        if (!n || n.kind === 'cloud') { el.classList.remove('on'); return; }
+        const ports = (n.ports ?? []).map((p) => {
+            const ls = map.linksOf(n.id, p.id);
+            const st = ls.map((l) => map.getLinkState(l)).find(Boolean);
+            return `<dt>${p.label ?? p.id}</dt><dd>${ls.length ? ls.map((l) => {
+                const L = links.find((x) => x.id === l), other = L.from.node === n.id ? L.to : L.from;
+                return `→ ${nodes.find((x) => x.id === other.node)?.title ?? other.node}`;
+            }).join(', ') : 'free'}${st?.speed ? ` · ${st.speed >= 1000 ? st.speed / 1000 + 'G' : st.speed + 'M'}` : ''}${st?.state === 'warn' ? ' ⚠' : ''}</dd>`;
+        }).join('');
+        el.innerHTML = `<button class="x" id="dx">×</button><h4>${n.title}</h4><div class="role">${n.role ?? ''}${n.model ? ' · ' + n.model : ''}</div>
+            <dl>${n.ip ? `<dt>IP</dt><dd>${n.ip}</dd>` : ''}${n.host ? `<dt>Host</dt><dd>${n.host}</dd>` : ''}${ports}</dl>`;
+        el.classList.add('on');
+        $('dx').onclick = () => map.select(null);
+    };
+    map.on('select', (e) => { e.id ? detail(e.id) : $('detail').classList.remove('on'); syncUrl(); });
+    map.on('rowHover', () => {});
+
+    // ── live checks (simulated, read-only) ──
+    const rnd = new Random(Number(q.get('seed') ?? 7));
+    const wait = (ms) => new Promise((r) => setTimeout(r, q.get('fast') === '1' ? 0 : ms));
+    const log = (text, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('log').appendChild(d); $('log').scrollTop = 1e6; };
+    let running = false;
+    const runChecks = async () => {
+        if (running) return;
+        running = true;
+        $('check').disabled = true;
+        map.clearStates();
+        $('log').innerHTML = '<h3>Network checks <b id="sum"></b></h3>';
+        $('log').classList.add('on');
+        log('read-only · LLDP + switch counters + SMART + DNS');
+        let warn = 0;
+        for (const l of links) {
+            if (l.kind === 'vpn' || l.kind === 'console') continue;
+            const ends = [l.from, l.to];
+            ends.forEach((e) => map.pulse(e.node));
+            await wait(360);
+            // the workstation's cable only manages 1G; the camera injector is fine at 100M
+            let speed = l.speed, state = 'ok', note;
+            if (l.id === 'ws') { speed = 1000; state = 'warn'; note = 'only 1G — cable?'; warn++; }
+            if (l.id === 'fibre') { speed = 940; note = 'speedtest ↓ 940 Mbit/s'; }
+            map.setLinkState(l.id, {speed, state, note});
+            ends.forEach((e) => e.port && map.setPortState(e.node, e.port, {state, note}));
+            const name = (e) => nodes.find((n) => n.id === e.node).title;
+            log(`${state === 'ok' ? '✓' : '⚠'} ${name(l.from)} ↔ ${name(l.to)}  ${speed >= 1000 ? speed / 1000 + 'G' : speed + 'M'}${note ? '  ' + note : ''}`, state);
+        }
+        await wait(300);
+        map.pulse('anvil');
+        map.setPool('anvil', 'tank', {used: 27.9, failed: [2], note: 'disk 3: 8 reallocated sectors'});
+        log('⚠ vault/tank 86 % full · disk 3 SMART: 8 reallocated sectors', 'warn');
+        warn++;
+        await wait(250);
+        log('✓ DNS: 31 of 31 hostnames resolve', 'ok');
+        log('✓ port 8 free · 1 spare SFP+', 'ok');
+        for (const n of nodes) if (n.kind !== 'cloud' && n.id !== 'travel') map.setNodeState(n.id, ['atelier', 'anvil'].includes(n.id) ? 'warn' : 'ok');
+        $('sum').textContent = `${warn} to look at`;
+        running = false;
+        $('check').disabled = false;
+    };
+    $('check').onclick = runChecks;
+
+    // ── traffic (simulated) ──
+    let trafficOn = false, trafficTimer = 0;
+    const BASE = {fibre: 180, wan: 180, lag1: 260, lag2: 140, ws: 420, ap: 160, hub: 2, cams: 18, srv: 900, kvm: 4};
+    const pushTraffic = () => {
+        for (const [id, mbps] of Object.entries(BASE)) {
+            map.setLinkState(id, {traffic: trafficOn ? Math.max(1, mbps * rnd.range(0.4, 1.4)) : 0});
+        }
+    };
+    $('traffic').onclick = () => {
+        trafficOn = !trafficOn;
+        $('traffic').classList.toggle('on', trafficOn);
+        clearInterval(trafficTimer);
+        pushTraffic();
+        if (trafficOn) trafficTimer = setInterval(pushTraffic, 4000);
+        syncUrl();
+    };
+
+    // ── search, theme, fit ──
+    $('find').oninput = (e) => {
+        const n = map.findService(e.target.value);
+        $('hits').textContent = e.target.value.trim() ? `${n} found` : '';
+    };
+    const setTheme = (light) => {
+        document.body.classList.toggle('light', light);
+        map.setTheme(light ? 'light' : 'dark');
+        $('theme').textContent = light ? 'Dark' : 'Light';
+        syncUrl();
+    };
+    $('theme').onclick = () => setTheme(map.theme !== 'light');
+    $('fit').onclick = () => map.fit();
+
+    const syncUrl = () => {
+        const u = new URL(location.href);
+        ['theme', 'select', 'traffic'].forEach((k) => u.searchParams.delete(k));
+        if (map.theme === 'light') u.searchParams.set('theme', 'light');
+        if (map.getSelection()) u.searchParams.set('select', map.getSelection());
+        if (trafficOn) u.searchParams.set('traffic', '1');
+        history.replaceState(null, '', u);
+    };
+
+    // ── start: ?theme=light&select=<node>&focus=<node>&traffic=1&check=1&net=<id>&find=<term> ──
+    if (q.get('theme') === 'light') setTheme(true);
+    if (q.get('traffic') === '1') $('traffic').click();
+    if (q.get('select')) map.select(q.get('select'));
+    if (q.get('focus')) setTimeout(() => map.focus(q.get('focus'), 0), 50);
+    if (q.get('net')) map.highlightNetwork(q.get('net'));
+    if (q.get('find')) { $('find').value = q.get('find'); $('find').oninput({target: $('find')}); }
+    if (q.get('check') === '1') runChecks();
+})();
+</script>
+</body>
+</html>

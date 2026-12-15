@@ -635,6 +635,27 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   via `IsoRoute`, changeovers, OEE/throughput/order book/automation pyramid); its icons are own drawings from IsoIcons
   primitives in `examples/factory-icons.js` (`window.FactoryIcons`). Example: `examples/iso.html` (made-up web shop, icon-kit gallery linked to highlight).
 
+- `lab/` — `LabMap` (subpath `jsngraph/lab`): a homelab / small-network sheet (after a reel of a Claude-drawn homelab
+  diagram, own design + invented data). DOM cards + one SVG for the links on a stage moved by `view/Camera`. `LabData`
+  {networks (VLAN, cidr, colour), nodes (`kind` device | cloud, tab title + role, model/ip/host/os, icon, accent, `ports`
+  rj45/sfp/coax/usb with label above / name below / VLAN dots / `flag` = exposed, `sections`), links (port → port, `speed`
+  = line width via `LabLayout.width`, `network` = colour, `kind` cable/wan/vpn/console/wireless, `label`, `bond` ring +
+  `bondLabel`), panels left/right (`table` with tag pills + `ref`, `networks` auto, `legend` auto from the links, `flow` =
+  mini pipeline on a col/row grid with groups, `note`)}. Sections nest (`row`/`stack`): `specs` (orange-bar hardware
+  facts), `services` (icon tiles), `apps` (grouped columns, CT tag/meta, monospace url, pills, sub-items), `pools` (bar,
+  disk bays, warn ≥ 80 %, alert ≥ 90 %), `rows`, `cards` (VMs inside a host). The DOM is built and measured first (card
+  sizes, port offsets; happy-dom falls back to defaults), then pure `LabLayout` places it: `tiers` (cycles cut by a DFS
+  from the roots, then longest path; `node.tier` wins), rows under their feeders in port order, links as orthogonal
+  runs in the channel below a row with greedy lanes, a link over several rows through a free `corridor`, panels in side
+  columns; `path` (rounded), `labelAt`, `simplify`. Hover port / card / link / network row = `.lab-focus` dims the rest,
+  tooltips, `findService`, `highlight`, `highlightNetwork`. Live checks: `setLinkState` (negotiated speed, state, note,
+  `traffic` = SMIL dots), `setPortState`, `setNodeState`, `setPool`, `pulse`, `clearStates`. `--lab-*` vars, `:where()`
+  sheet (`LabStyles`, dark default, `data-lab-theme`), `LabIcons` (63 own 24×24 line glyphs, `register`). Tests
+  `test/Lab.test.ts`, `test/LabDom.test.ts`. Example: `examples/homelab.html` (invented "Quarry Lane": ISP router → firewall
+  → LACP → switch → devices + a Proxmox host with NAS VM pools and 20 containers; networks/legend/port forwards/media
+  pipeline panels; simulated read-only checks find a 1G cable and a filling pool; `?check=1&fast=1&traffic=1&theme=light&
+  select=&focus=&net=&find=`).
+
 - `vfx/` — 2.5D game effects (subpath `jsngraph/vfx`). `VfxStage` (DOM): one canvas fitted to a design size (960×610,
   floor origin 150 up), cached `background(ctx, view, project)` painter, camera shake, floor click → `castAll` there
   (`floorClick`/`missClick`), `auto` repeat, `speed`, `setPaused`, `advance(s)` (pre-warm / freeze), `getActivity`,

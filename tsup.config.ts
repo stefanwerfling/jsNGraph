@@ -16,6 +16,7 @@ export default defineConfig([
             records: 'src/records.ts',
             iso: 'src/iso.ts',
             rack: 'src/rack.ts',
+            lab: 'src/lab.ts',
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',
             ocean: 'src/ocean.ts',
