@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — token atlas</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --bg: #070a11; --panel: #0c121d; --panel2: #101827; --line: #1b2537; --ink: #dfe7f5; --sub: #8492ab; --dim: #56627a;
+        --teal: #36e2c6; --gold: #f4b84a; --violet: #a678ff; --pink: #ff6fc0; --orange: #ff8a5c; --blue: #4f8dff;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    html, body { background: var(--bg); }
+    body { overflow: hidden; }
+    #nav { background: rgba(7,10,17,.9); border-bottom-color: var(--line); }
+    .app { height: calc(100vh - 43px); display: grid; grid-template-columns: minmax(0, 1fr) 310px; grid-template-rows: 50px minmax(0, 1fr) auto;
+        grid-template-areas: "top top" "stage side" "bar bar"; color: var(--ink); font-size: 13px; }
+    .top { grid-area: top; display: flex; align-items: center; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; letter-spacing: -.01em; }
+    .brand svg { width: 22px; height: 22px; }
+    .tabs { display: flex; gap: 4px; margin: 0 auto; }
+    .tabs button, .seg button { background: none; border: 0; color: var(--sub); font: 500 12.5px system-ui, sans-serif; padding: 7px 12px; border-radius: 7px; cursor: pointer; }
+    .tabs button.on { color: var(--teal); background: rgba(54,226,198,.08); box-shadow: inset 0 -2px 0 var(--teal); border-radius: 7px 7px 0 0; }
+    .tabs button:hover, .seg button:hover { color: var(--ink); }
+    .seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
+    .seg button { padding: 4px 9px; font-size: 11.5px; }
+    .seg button.on { background: var(--panel2); color: var(--ink); }
+    .top .lbl { color: var(--dim); font-size: 11.5px; }
+
+    .stage { grid-area: stage; position: relative; min-height: 0; }
+    #atlas { position: absolute; inset: 0; }
+    .model { position: absolute; left: 20px; top: 16px; pointer-events: none; }
+    .model h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+    .model h1 svg { width: 26px; height: 26px; }
+    .model .stats { display: flex; gap: 16px; margin-top: 6px; color: var(--sub); font-size: 12px; }
+    .model .stats b { color: var(--ink); font-weight: 600; }
+    .hints { position: absolute; left: 20px; bottom: 12px; display: flex; gap: 16px; color: var(--dim); font-size: 11.5px; pointer-events: none; }
+    .hints span::before { content: "◇ "; color: var(--sub); }
+    .tools { position: absolute; right: 14px; bottom: 10px; display: flex; gap: 4px; }
+    .tools button, .bar button, .bar select { background: var(--panel); border: 1px solid var(--line); color: var(--sub); border-radius: 7px; height: 28px;
+        min-width: 28px; font: 12px system-ui, sans-serif; cursor: pointer; }
+    .tools button:hover, .bar button:hover, .bar select:hover { color: var(--ink); border-color: #2c3a54; }
+    .back { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: none; background: var(--panel); color: var(--ink);
+        border: 1px solid #2c3a54; border-radius: 99px; padding: 6px 14px; font: 12px system-ui, sans-serif; cursor: pointer; }
+    .back.show { display: block; }
+
+    .tip { position: absolute; z-index: 5; width: 260px; padding: 13px 15px 12px; border-radius: 12px; pointer-events: none; opacity: 0; transform: translateY(6px);
+        transition: opacity .15s, transform .15s; background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 9%, #0f1622), #0e1521 80%);
+        border: 1px solid color-mix(in srgb, var(--tone) 40%, #1d293d); box-shadow: 0 18px 50px #000b; --tone: var(--teal); }
+    .tip.show { opacity: 1; transform: none; }
+    .tip .meta { display: flex; justify-content: space-between; font: 10.5px var(--mono); color: var(--sub); }
+    .tip .meta span:first-child { color: color-mix(in srgb, var(--tone) 65%, white); letter-spacing: .07em; text-transform: uppercase; }
+    .tip strong { display: block; margin: 7px 0 4px; font-size: 16px; letter-spacing: -.02em; }
+    .tip p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #b9c5d8; }
+    .tip .fact { margin-top: 10px; padding-top: 8px; border-top: 1px solid #263248; font-size: 11.5px; color: color-mix(in srgb, var(--tone) 60%, white); }
+
+    .side { grid-area: side; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 14px 16px; }
+    .side h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .side h2 small { color: var(--dim); font-weight: 400; font-size: 11px; }
+    .sec { border-top: 1px solid var(--line); padding: 13px 0; }
+    .sec:first-of-type { border-top: 0; padding-top: 2px; }
+    .k { color: var(--dim); font: 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .tok { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+    .tok b { font: 600 30px var(--mono); color: var(--teal); letter-spacing: -.02em; white-space: pre; }
+    .tok span { color: var(--dim); font: 11px var(--mono); }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .row .v { color: var(--sub); font: 11px var(--mono); }
+    canvas.vec { width: 100%; height: 74px; display: block; }
+    .legend { display: flex; gap: 12px; margin-top: 6px; color: var(--dim); font-size: 11px; }
+    .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+    .probs { display: grid; gap: 7px; margin-top: 8px; }
+    .prob { display: grid; grid-template-columns: 74px 1fr 44px; gap: 8px; align-items: center; font: 12px var(--mono); }
+    .prob .t { color: var(--ink); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+    .prob .b { height: 5px; background: #172033; border-radius: 3px; overflow: hidden; }
+    .prob .b u { display: block; height: 100%; background: var(--sub); border-radius: 3px; transition: width .35s; }
+    .prob.best .b u { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    .prob.best .t { color: var(--gold); }
+    .prob .p { color: var(--sub); text-align: right; }
+    .note { margin-top: 10px; color: var(--dim); font-size: 11.5px; }
+    .experts { display: grid; gap: 5px; margin-top: 8px; }
+    .exp { display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; font: 11.5px var(--mono); color: var(--sub); }
+    .exp .b { height: 5px; background: #172033; border-radius: 3px; overflow: hidden; }
+    .exp .b u { display: block; height: 100%; background: var(--violet); }
+    .exp.shared .b u { background: var(--gold); }
+    .desc { color: #b9c5d8; line-height: 1.55; font-size: 12.5px; margin: 6px 0 0; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+    .facts div { color: var(--dim); font-size: 11px; }
+    .facts b { display: block; color: var(--ink); font: 600 15px var(--mono); }
+
+    .bar { grid-area: bar; border-top: 1px solid var(--line); padding: 10px 16px 12px; display: grid; gap: 9px; background: #080c14; }
+    .bar .line1, .bar .line2 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .chips { display: flex; gap: 5px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
+    .chip { font: 12.5px var(--mono); white-space: pre; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--sub);
+        cursor: pointer; flex: none; }
+    .chip.prompt { color: #c3cde0; }
+    .chip.gen { border-style: dashed; }
+    .chip.cur { color: var(--teal); border-color: var(--teal); background: rgba(54,226,198,.08); box-shadow: 0 0 12px rgba(54,226,198,.18); }
+    .chip.next { color: var(--gold); border-color: rgba(244,184,74,.6); }
+    .chip.future { opacity: .35; }
+    .count { color: var(--dim); font: 11.5px var(--mono); flex: none; }
+    .scrub { position: relative; flex: 1; height: 18px; cursor: pointer; }
+    .scrub .track { position: absolute; left: 0; right: 0; top: 8px; height: 3px; background: #172033; border-radius: 2px; }
+    .scrub .fill { position: absolute; left: 0; top: 8px; height: 3px; background: var(--teal); border-radius: 2px; box-shadow: 0 0 8px var(--teal); }
+    .scrub .tick { position: absolute; top: 5px; width: 1px; height: 9px; background: #2a3650; }
+    .scrub .knob { position: absolute; top: 3px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px var(--teal); }
+    .play { width: 34px !important; height: 34px !important; border-radius: 50% !important; background: var(--teal) !important; color: #04201c !important; border: 0 !important;
+        font-size: 13px !important; }
+    .status { color: var(--sub); font: 11.5px var(--mono); margin-left: auto; white-space: nowrap; }
+    .status b { color: var(--ink); font-weight: 500; }
+    .bar .lbl { color: var(--dim); font-size: 11.5px; }
+
+    .params { position: absolute; left: 0; right: 0; bottom: 0; height: 330px; display: none; overflow: auto; background: #090d16; border-top: 1px solid var(--line);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 28px;
+        padding: 18px 22px; }
+    .params.show { display: grid; }
+    .stage.withParams #atlas { bottom: 330px; }
+    .stage.withParams .hints, .stage.withParams .tools { display: none; }
+    .params h3 { margin: 0 0 4px; font-size: 16px; }
+    .params p { margin: 0 0 16px; color: var(--sub); font-size: 12.5px; max-width: 720px; line-height: 1.5; }
+    .stack { display: flex; height: 26px; border-radius: 6px; overflow: hidden; margin: 6px 0 4px; }
+    .stack div { height: 100%; transition: opacity .15s; }
+    .stack.dim div:not(.hot) { opacity: .25; }
+    .scale { display: flex; justify-content: space-between; color: var(--dim); font: 10.5px var(--mono); }
+    table.pt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.pt td, table.pt th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+    table.pt th { color: var(--dim); font-weight: 500; font-size: 11px; }
+    table.pt td:first-child, table.pt th:first-child { text-align: left; }
+    table.pt td:first-child i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 8px; }
+    table.pt tr { cursor: default; }
+    table.pt tbody tr:hover td { background: rgba(255,255,255,.03); }
+    table.pt td.m { font-family: var(--mono); color: var(--ink); }
+    table.pt td.s { color: var(--sub); text-align: left; font-size: 12px; }
+
+    @media (max-width: 860px) {
+        body { overflow: auto; }
+        .app { height: auto; grid-template-columns: 1fr; grid-template-rows: 50px 62vh auto auto; grid-template-areas: "top" "stage" "bar" "side"; }
+        .side { border-left: 0; border-top: 1px solid var(--line); }
+        .top .lbl, .hints { display: none; }
+        .model h1 { font-size: 19px; }
+        .model .stats { gap: 10px; font-size: 11px; }
+        .status { display: none; }
+        .bar .line2 { flex-wrap: wrap; }
+        .scrub { order: -1; flex-basis: 100%; }
+        .stage { height: 52vh; }
+        .app { grid-template-rows: 50px 52vh auto auto; }
+        .params { position: static; height: auto; grid-template-columns: 1fr; }
+        .stage.withParams #atlas { bottom: 0; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="tokenatlas.html" class="active">Token atlas</a>
+</nav>
+<div class="app">
+    <div class="top">
+        <div class="brand">
+            <svg viewBox="0 0 40 40"><path d="M20 4 36 13 20 22 4 13ZM4 20 20 29 36 20M4 27 20 36 36 27" stroke="#36e2c6" fill="none" stroke-width="3" stroke-linejoin="round"/></svg>
+            Token Atlas
+        </div>
+        <div class="tabs">
+            <button data-tab="model" class="on">Model view</button>
+            <button data-tab="params">Parameters</button>
+        </div>
+        <span class="lbl">Colour</span>
+        <div class="seg" id="colorBy">
+            <button data-v="depth" class="on">Depth</button>
+            <button data-v="kind">Mixer</button>
+        </div>
+    </div>
+
+    <div class="stage" id="stage">
+        <div id="atlas"></div>
+        <div class="model">
+            <h1><svg viewBox="0 0 40 40"><path d="M20 3 35 12v16L20 37 5 28V12Z" fill="none" stroke="#a678ff" stroke-width="2.5"/><path d="M20 3v34M5 12l30 16M35 12 5 28" stroke="#4f8dff" stroke-width="1.6" opacity=".7"/></svg><span id="modelName"></span></h1>
+            <div class="stats" id="modelStats"></div>
+        </div>
+        <button class="back" id="back">← Back to the model</button>
+        <div class="hints"><span>Drag to orbit</span><span>Wheel to zoom</span><span>Click a sheet to open it</span></div>
+        <div class="tools">
+            <button id="zoomIn" title="Zoom in">+</button>
+            <button id="zoomOut" title="Zoom out">−</button>
+            <button id="fit" title="Fit">⤢</button>
+        </div>
+        <div class="tip" id="tip"></div>
+        <div class="params" id="params"></div>
+    </div>
+
+    <aside class="side" id="side"></aside>
+
+    <div class="bar">
+        <div class="line1">
+            <select id="example"></select>
+            <div class="chips" id="chips"></div>
+            <span class="count" id="count"></span>
+        </div>
+        <div class="line2">
+            <button id="restart" title="Restart">⟲</button>
+            <button id="prev" title="Back">⏮</button>
+            <button class="play" id="play" title="Play / pause">▶</button>
+            <button id="next" title="Forward">⏭</button>
+            <div class="scrub" id="scrub"><div class="track"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+            <select id="speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+            <span class="lbl">Step by</span>
+            <div class="seg" id="stepBy"><button data-v="token" class="on">Token</button><button data-v="layer">Layer</button></div>
+            <span class="status" id="status"></span>
+        </div>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {ModelAtlas, ModelAtlasLayout, Random} = JSNGraph;
+    const q = new URLSearchParams(location.search);
+
+    // ── an invented model: 40 layers in ten blocks of four (three linear-memory mixers, then one full attention),
+    //    256 routed experts per layer (8 active) + one shared expert ──
+    const D = 2048, VOCAB = 152064, LAYERS = 40, EXPERTS = 256, ACTIVE = 8, EXPERT_FF = 512;
+    const M = 1e6;
+    const P = {
+        embedding: VOCAB * D,
+        head: VOCAB * D,
+        attention: 4096 * D * 2 + 512 * D * 2 + 4096 * D,       // q, o, k, v, output gate
+        memory: 8192 * D + 4096 * D + 4096 * D + 64 * D,         // qkv, out, gate, decay
+        expert: 3 * D * EXPERT_FF,
+        router: EXPERTS * D
+    };
+    const attnLayers = Array.from({length: LAYERS}, (_, i) => i).filter((i) => i % 4 === 3);
+    const memLayers = Array.from({length: LAYERS}, (_, i) => i).filter((i) => i % 4 !== 3);
+    const TOTAL = P.embedding + P.head + attnLayers.length * P.attention + memLayers.length * P.memory + LAYERS * (EXPERTS + 1) * P.expert + LAYERS * P.router;
+    const ACTIVE_P = P.head + attnLayers.length * P.attention + memLayers.length * P.memory + LAYERS * (ACTIVE + 1) * P.expert + LAYERS * P.router;
+    const B = (v) => (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'B';
+    const MODEL_NAME = `Larkspur-${Math.round(TOTAL / 1e9)}B-A${Math.round(ACTIVE_P / 1e9)}B`;
+
+    const KIND_TEXT = {
+        embedding: ['Embedding', 'The token id picks one row of a learned table: 2,048 numbers that start every occurrence of this token the same way, before any context.'],
+        memory: ['Linear memory', 'Reads and updates a compact running memory with a decay and a gated write. The memory keeps its size however long the text gets.'],
+        attention: ['Full attention', 'Compares a query with the keys of every earlier token and blends their values — it can look back at any single position.'],
+        head: ['Output head', 'Scores the final vector against every vocabulary row. The highest score is the next token.']
+    };
+    const stages = [{id: 'emb', label: 'Embedding', kind: 'embedding', group: -1}];
+    for (let i = 0; i < LAYERS; i++) {
+        const attn = i % 4 === 3;
+        stages.push({id: 'L' + i, label: 'Layer ' + i, kind: attn ? 'attention' : 'memory', group: Math.floor(i / 4),
+            sublabel: attn ? 'full attention' : 'linear memory', experts: EXPERTS});
+    }
+    stages.push({id: 'head', label: 'Output head', kind: 'head', group: 99});
+
+    // ── made-up examples: prompt tokens, then the greedy continuation ──
+    const EXAMPLES = [
+        {id: 'fox', name: 'Pangram', prompt: ['The', ' quick', ' brown', ' fox'], gen: [' jumps', ' over', ' the', ' lazy', ' dog', '.'], end: '\n',
+            pool: [' and', ' ran', ' sat', ' fox', ' cat', ' was', ' is', ',', ' jumped', ' leaps', ' from', ' a', ' sleeping', ' old', '!']},
+        {id: 'harbour', name: 'Harbour', prompt: ['The', ' harbour', ' of', ' Valle', ' Gran'], gen: [' Rey', ' lies', ' on', ' the', ' west', ' coast', '.'], end: ' Boats',
+            pool: [' is', ' was', ' has', ' sits', ' in', ' at', ' north', ' south', ' island', ' bay', ',', ' town', ' a', ' its', ' Canaria']},
+        {id: 'code', name: 'Code', prompt: ['def', ' add', '(a', ',', ' b', '):'], gen: ['\n   ', ' return', ' a', ' +', ' b'], end: '\n\n',
+            pool: [' x', ' c', ')', ' -', ' *', ' if', ' print', '\n', ' result', ' sum', ':', ' self', ' None', ' b', ' =']},
+        {id: 'sky', name: 'Physics', prompt: ['The', ' sky', ' looks'], gen: [' blue', ' because', ' air', ' scatters', ' short', ' waves', ' more', '.'], end: ' At',
+            pool: [' red', ' grey', ' dark', ' clear', ' bright', ' since', ' light', ' sunlight', ' molecules', ' longer', ' strongly', ',', ' the', ' and', ' most']}
+    ];
+
+    const hashStr = (s) => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+    const tokenId = (t) => hashStr(t) % VOCAB;
+    const embedCache = new Map();
+    const embed = (t) => {
+        if (!embedCache.has(t)) {
+            const r = new Random(hashStr(t) + 11), v = new Float32Array(D);
+            for (let i = 0; i < D; i++) v[i] = r.normal(0, 0.5);
+            // a few token-specific features stand out in a band
+            const at = Math.floor(r.next() * (D - 64));
+            for (let i = 0; i < 64; i++) v[at + i] += (r.next() < 0.5 ? -1 : 1) * r.range(0.8, 1.6);
+            embedCache.set(t, v);
+        }
+        return embedCache.get(t);
+    };
+    const MASSIVE = [[117, 1], [902, -0.8], [1530, 0.7]];   // dimensions that grow huge with depth in every token
+
+    let ex = EXAMPLES[0];
+    let tokens = [];
+    let passes = [];
+
+    const softmax = (scores) => { const m = Math.max(...scores); const e = scores.map((s) => Math.exp(s - m)); const z = e.reduce((a, b) => a + b, 0); return e.map((v) => v / z); };
+
+    const makePass = (pos) => {
+        const tok = tokens[pos];
+        const r = new Random(hashStr(ex.id) * 31 + pos * 977 + 5);
+        const v = Float32Array.from(embed(tok));
+        const activations = [Float32Array.from(v)];
+        const experts = [null], attention = [null];
+        const context = tokens.slice(0, pos + 1);
+        const ctxVecs = context.slice(0, -1).map(embed);
+        for (let L = 0; L < LAYERS; L++) {
+            const lr = new Random(L * 7919 + 3);
+            const band = Math.floor(lr.next() * (D - 96)), bandSign = lr.next() < 0.5 ? -1 : 1;
+            const grow = 1 + L / 22;
+            const mixFrom = ctxVecs.length ? ctxVecs[Math.floor(r.next() * ctxVecs.length)] : null;
+            for (let d = 0; d < D; d++) {
+                let x = v[d] * 0.88 + r.normal(0, 0.28 * grow);
+                if (mixFrom !== null && L % 4 === 3) x += mixFrom[d] * 0.18;
+                v[d] = x;
+            }
+            const relevance = (hashStr(tok + L) % 100) / 100;
+            for (let i = 0; i < 96; i++) v[band + i] += bandSign * relevance * 0.35 * grow;
+            if (L >= 2) for (const [d, s] of MASSIVE) v[d] = s * (4 + L * 0.9) * (1 + r.normal(0, 0.05));
+            activations.push(Float32Array.from(v));
+
+            const er = new Random(hashStr(tok) + L * 131 + pos);
+            const ids = new Set();
+            while (ids.size < ACTIVE) ids.add(Math.floor(er.next() * EXPERTS));
+            const w = softmax([...ids].map(() => er.normal(0, 1.1))).sort((a, b) => b - a);
+            experts.push([...ids].map((id, k) => ({id, weight: w[k]})));
+
+            if (L % 4 === 3) {
+                const sc = context.map((t, j) => (j === 0 ? 2.4 : 0) + (j === pos ? 1.3 : 0) + (hashStr(t + tok + L) % 1000) / 1000 * 2.2 - (pos - j) * 0.05);
+                attention.push(softmax(sc));
+            } else {
+                attention.push(null);
+            }
+        }
+        const out = new Float32Array(D);
+        for (let d = 0; d < D; d++) out[d] = v[d] / (1 + Math.abs(v[d]) * 0.08);
+        for (const [d] of MASSIVE) out[d] *= 0.15;
+        activations.push(out);
+        experts.push(null);
+        attention.push(null);
+
+        // next-token probabilities: the recorded next token and distractors from the example's pool
+        const truth = pos + 1 < tokens.length ? tokens[pos + 1] : ex.end;
+        const inPrompt = pos + 1 < ex.prompt.length;
+        const pr = new Random(hashStr(ex.id + pos) + 17);
+        const cands = new Map();
+        const top = inPrompt ? pr.pick(ex.pool.filter((t) => t !== truth)) : truth;
+        cands.set(top, pr.range(2.6, 4.2));
+        if (inPrompt) cands.set(truth, pr.range(0.4, 2.2));
+        while (cands.size < 6) { const t = pr.pick(ex.pool); if (!cands.has(t)) cands.set(t, pr.range(-0.6, 1.8)); }
+        const names = [...cands.keys()], probs = softmax(names.map((t) => cands.get(t))).map((p) => p * 0.92);
+        const ranked = names.map((t, k) => ({t, p: probs[k]})).sort((a, b) => b.p - a.p);
+
+        return {pass: {input: tok, output: top, activations, experts, attention, context}, truth, top, ranked, inPrompt};
+    };
+    const passOf = (pos) => (passes[pos] ??= makePass(pos));
+
+    // ── the atlas ──
+    const stageEl = document.getElementById('stage');
+    const narrow = () => innerWidth <= 860;
+    const atlas = new ModelAtlas(document.getElementById('atlas'), {
+        background: '#070a11',
+        callouts: narrow() ? ['emb', {id: 'L21', below: true}] : ['emb', {id: 'L13', below: true}, 'L27', {id: 'L38', below: true}, 'head'],
+        padding: {top: narrow() ? 60 : 74, bottom: 30, left: 10, right: 10},
+        passMs: 2600
+    });
+    atlas.setModel({stages});
+    window.atlas = atlas;
+
+    document.getElementById('modelName').textContent = MODEL_NAME;
+    document.getElementById('modelStats').innerHTML =
+        `<span><b>${B(TOTAL)}</b> parameters</span><span><b>${B(ACTIVE_P)}</b> active</span><span><b>${LAYERS}</b> layers</span><span><b>${EXPERTS}</b> experts / layer</span>`;
+
+    // ── state + playback ──
+    let pos = 0;
+    let autoplay = false;
+    let stepBy = 'token';
+    let stageNow = -1;
+    let timer = 0;
+    const $ = (id) => document.getElementById(id);
+    const vis = (t) => t.replace(/\n/g, '↵').replace(/^ /, '·');
+
+    const loadExample = (id) => {
+        ex = EXAMPLES.find((e) => e.id === id) ?? EXAMPLES[0];
+        tokens = [...ex.prompt, ...ex.gen];
+        passes = [];
+        $('example').value = ex.id;
+        buildChips();
+    };
+
+    const buildChips = () => {
+        const el = $('chips');
+        el.innerHTML = '';
+        tokens.forEach((t, i) => {
+            const c = document.createElement('span');
+            c.className = 'chip ' + (i < ex.prompt.length ? 'prompt' : 'gen');
+            c.textContent = vis(t);
+            c.title = `token ${i + 1} · id ${tokenId(t)}`;
+            c.onclick = () => { stopAuto(); go(i, true); };
+            el.appendChild(c);
+        });
+        const s = $('scrub');
+        s.querySelectorAll('.tick').forEach((t) => t.remove());
+        for (let i = 1; i < tokens.length; i++) {
+            const t = document.createElement('div');
+            t.className = 'tick';
+            t.style.left = (i / tokens.length * 100) + '%';
+            s.appendChild(t);
+        }
+    };
+
+    const go = (i, animate) => {
+        clearTimeout(timer);
+        pos = Math.max(0, Math.min(tokens.length - 1, i));
+        const rec = passOf(pos);
+        atlas.setPass(rec.pass, {animate});
+        [...$('chips').children].forEach((c, k) => {
+            c.classList.toggle('cur', k === pos);
+            c.classList.toggle('next', k === pos + 1);
+            c.classList.toggle('future', k > pos + 1);
+        });
+        $('chips').children[pos]?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+        $('count').textContent = `${pos + 1} / ${tokens.length} tokens`;
+        stageNow = animate ? -1 : stages.length - 1;
+        renderSide();
+        renderScrub();
+        renderStatus();
+    };
+
+    const playBtn = () => { $('play').textContent = autoplay || atlas.playing ? '❚❚' : '▶'; };
+    const stopAuto = () => { autoplay = false; clearTimeout(timer); atlas.pause(); playBtn(); };
+
+    atlas.on('progress', ({stage}) => {
+        stageNow = stage;
+        renderScrub();
+        renderStatus();
+        if (atlas.getFocus() === null) renderVector();
+        if (stage === stages.length - 1) renderProbs();
+    });
+    atlas.on('passEnd', () => {
+        renderScrub();
+        renderProbs();
+        if (autoplay && pos < tokens.length - 1) {
+            timer = setTimeout(() => { go(pos + 1, true); playBtn(); }, 420);
+        } else {
+            autoplay = false;
+        }
+        playBtn();
+    });
+
+    $('play').onclick = () => {
+        if (autoplay || atlas.playing) { stopAuto(); return; }
+        autoplay = stepBy === 'token';
+        if (pos === tokens.length - 1 && atlas.getProgress() >= 1) go(0, true);
+        else if (atlas.getProgress() >= 1) go(pos + 1, true);
+        else atlas.play();
+        playBtn();
+    };
+    $('restart').onclick = () => { stopAuto(); go(0, true); autoplay = true; playBtn(); };
+    const stepLayer = (dir) => {
+        stopAuto();
+        const n = stages.length;
+        const cur = ModelAtlasLayout.front(atlas.getProgress(), n).reached;
+        const target = Math.max(-1, Math.min(n, cur + dir));
+        if (target >= n) { if (pos < tokens.length - 1) { go(pos + 1, false); atlas.setProgress(0); } return; }
+        if (target < -1 || (target === -1 && cur === -1)) { if (pos > 0) go(pos - 1, false); return; }
+        atlas.setProgress(target < 0 ? 0 : ModelAtlasLayout.progressAt(target, n) + 1e-6);
+    };
+    $('prev').onclick = () => (stepBy === 'token' ? (stopAuto(), go(pos - 1, false)) : stepLayer(-1));
+    $('next').onclick = () => (stepBy === 'token' ? (stopAuto(), go(pos + 1, true)) : stepLayer(1));
+    $('speed').onchange = (e) => atlas.setSpeed(Number(e.target.value));
+    atlas.setSpeed(2);
+    segment('stepBy', (v) => { stepBy = v; });
+    segment('colorBy', (v) => atlas.setColorBy(v));
+    $('example').innerHTML = EXAMPLES.map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
+    $('example').onchange = (e) => { stopAuto(); loadExample(e.target.value); go(0, true); autoplay = true; playBtn(); };
+
+    // scrubber: whole recording = tokens × one pass
+    const scrubAt = (clientX) => {
+        const r = $('scrub').getBoundingClientRect();
+        const f = Math.max(0, Math.min(0.99999, (clientX - r.left) / r.width)) * tokens.length;
+        const i = Math.floor(f);
+        stopAuto();
+        if (i !== pos) go(i, false);
+        atlas.setProgress(f - i);
+    };
+    $('scrub').addEventListener('pointerdown', (e) => {
+        $('scrub').setPointerCapture(e.pointerId);
+        scrubAt(e.clientX);
+        const move = (ev) => scrubAt(ev.clientX);
+        const up = () => { $('scrub').removeEventListener('pointermove', move); $('scrub').removeEventListener('pointerup', up); };
+        $('scrub').addEventListener('pointermove', move);
+        $('scrub').addEventListener('pointerup', up);
+    });
+    function renderScrub() {
+        const f = (pos + atlas.getProgress()) / tokens.length * 100;
+        $('fill').style.width = f + '%';
+        $('knob').style.left = f + '%';
+    }
+    // keep the scrubber smooth while the pulse runs
+    (function tick() { if (atlas.playing) renderScrub(); requestAnimationFrame(tick); })();
+
+    function renderStatus() {
+        const n = stages.length;
+        const s = stageNow;
+        let text;
+        if (s < 0) text = '<b>Input</b> · token id ' + tokenId(tokens[pos]);
+        else if (s === 0) text = '<b>Embedding</b> · row lookup';
+        else if (s === n - 1) text = '<b>Output head</b> · ' + (atlas.getProgress() >= 1 ? 'next token' : 'scoring');
+        else text = `<b>L${s - 1}</b> · ${stages[s].kind === 'attention' ? 'full attention' : 'linear memory'} → experts`;
+        $('status').innerHTML = text;
+    }
+
+    function segment(id, fn) {
+        const el = $(id);
+        el.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+            fn(b.dataset.v);
+        });
+    }
+    const setSegment = (id, v) => $(id).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+
+    // ── side panel: token inspector, or the opened layer ──
+    function renderSide() {
+        const focus = atlas.getFocus();
+        if (focus !== null) { renderLayer(focus); return; }
+        const rec = passOf(pos);
+        $('side').innerHTML = `
+            <h2>Token inspector <small>${rec.inPrompt ? 'reading the prompt' : 'generating'}</small></h2>
+            <div class="sec">
+                <div class="k">Current token</div>
+                <div class="tok"><b>${esc(vis(tokens[pos]))}</b><span>id ${tokenId(tokens[pos])}</span></div>
+            </div>
+            <div class="sec">
+                <div class="row"><span class="k" id="vecTitle">Token vector</span><span class="v">${D.toLocaleString('en')} values</span></div>
+                <canvas class="vec" id="vec"></canvas>
+                <div class="legend"><span><i style="background:var(--teal)"></i>positive</span><span><i style="background:var(--pink)"></i>negative</span><span>peaks per 16 dims</span></div>
+            </div>
+            <div class="sec">
+                <div class="row"><span class="k">Next-token probabilities</span><span class="v">top 6</span></div>
+                <div class="probs" id="probs"></div>
+                <div class="note" id="probNote"></div>
+            </div>`;
+        renderVector();
+        renderProbs();
+    }
+
+    function renderVector() {
+        const c = $('vec');
+        if (!c) return;
+        const rec = passOf(pos);
+        const si = Math.max(0, Math.min(stages.length - 1, stageNow));
+        const v = rec.pass.activations[si];
+        $('vecTitle').textContent = 'Vector · ' + stages[si].label;
+        const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+        c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+        const g = c.getContext('2d');
+        g.scale(dpr, dpr);
+        const cols = 128, w = r.width / cols, mid = r.height / 2;
+        let max = 0;
+        const pos_ = new Float32Array(cols), neg = new Float32Array(cols);
+        for (let k = 0; k < cols; k++) {
+            for (let d = k * 16; d < k * 16 + 16; d++) { pos_[k] = Math.max(pos_[k], v[d]); neg[k] = Math.min(neg[k], v[d]); }
+        }
+        // robust scale: a few massive dims would flatten everything else
+        const mags = [...pos_, ...neg.map(Math.abs)].sort((a, b) => a - b);
+        max = mags[Math.floor(mags.length * 0.96)] || 1;
+        g.fillStyle = '#172033'; g.fillRect(0, mid - 0.5, r.width, 1);
+        for (let k = 0; k < cols; k++) {
+            const hp = Math.min(1, pos_[k] / max) * (mid - 3), hn = Math.min(1, -neg[k] / max) * (mid - 3);
+            g.fillStyle = pos_[k] > max ? '#d9fff8' : '#36e2c6'; g.fillRect(k * w + 0.3, mid - hp, Math.max(0.8, w - 0.6), hp);
+            g.fillStyle = -neg[k] > max ? '#ffe0f1' : '#ff6fc0'; g.fillRect(k * w + 0.3, mid, Math.max(0.8, w - 0.6), hn);
+        }
+    }
+
+    function renderProbs() {
+        const el = $('probs');
+        if (!el) return;
+        const rec = passOf(pos);
+        const arrived = atlas.getProgress() >= 1 || stageNow >= stages.length - 1;
+        el.innerHTML = rec.ranked.map((x, k) => `<div class="prob ${k === 0 && arrived ? 'best' : ''}"><span class="t">${esc(vis(x.t))}</span>
+            <span class="b"><u style="width:${arrived ? (x.p * 100).toFixed(1) : 0}%"></u></span><span class="p">${arrived ? (x.p * 100).toFixed(1) + '%' : '…'}</span></div>`).join('');
+        $('probNote').textContent = !arrived ? 'Waiting for the output head…'
+            : rec.inPrompt ? `The model would pick “${vis(rec.top)}”, but the next token comes from the prompt: “${vis(rec.truth)}”.`
+            : pos === tokens.length - 1 ? 'End of the recording — the score previews a possible continuation.'
+            : 'Greedy decoding: the top score becomes the next input token.';
+    }
+
+    function renderLayer(id) {
+        const i = stages.findIndex((s) => s.id === id);
+        const s = stages[i];
+        const rec = passOf(pos);
+        const [title, text] = KIND_TEXT[s.kind];
+        const params = s.kind === 'embedding' ? P.embedding : s.kind === 'head' ? P.head
+            : (s.kind === 'attention' ? P.attention : P.memory) + (EXPERTS + 1) * P.expert + P.router;
+        const active = s.kind === 'embedding' ? D : s.kind === 'head' ? P.head
+            : (s.kind === 'attention' ? P.attention : P.memory) + (ACTIVE + 1) * P.expert + P.router;
+        const picks = rec.pass.experts[i];
+        const att = rec.pass.attention[i];
+        let extra = '';
+        if (picks) {
+            extra += `<div class="sec"><div class="row"><span class="k">Routed experts</span><span class="v">${ACTIVE} of ${EXPERTS}</span></div><div class="experts">` +
+                picks.map((p) => `<div class="exp"><span>#${String(p.id).padStart(3, '0')}</span><span class="b"><u style="width:${(p.weight / picks[0].weight * 100).toFixed(0)}%"></u></span><span>${(p.weight * 100).toFixed(1)}%</span></div>`).join('') +
+                `<div class="exp shared"><span>shared</span><span class="b"><u style="width:100%"></u></span><span>always</span></div></div>
+                <div class="note">A router scores all ${EXPERTS} experts; the eight best share the routed update by softmax weight.</div></div>`;
+        }
+        if (att) {
+            const ranked = rec.pass.context.map((t, j) => ({t, j, w: att[j]})).sort((a, b) => b.w - a.w).slice(0, 5);
+            extra += `<div class="sec"><div class="row"><span class="k">Strongest attention</span><span class="v">over ${rec.pass.context.length} tokens</span></div><div class="experts">` +
+                ranked.map((x) => `<div class="exp"><span>${esc(vis(x.t))}</span><span class="b"><u style="width:${(x.w / ranked[0].w * 100).toFixed(0)}%;background:var(--orange)"></u></span><span>${(x.w * 100).toFixed(0)}%</span></div>`).join('') +
+                `</div><div class="note">The first token draws a lot of attention in every head — a common “sink”.</div></div>`;
+        }
+        $('side').innerHTML = `
+            <h2>${s.label} <small>${title}</small></h2>
+            <div class="sec"><p class="desc">${text}</p>
+                <div class="facts"><div><b>${fmtP(params)}</b>parameters</div><div><b>${fmtP(active)}</b>active per token</div></div></div>
+            <div class="sec">
+                <div class="row"><span class="k" id="vecTitle">Vector</span><span class="v">input to this stage</span></div>
+                <canvas class="vec" id="vec"></canvas>
+            </div>
+            ${extra}`;
+        const keep = stageNow;
+        stageNow = i;
+        renderVector();
+        stageNow = keep;
+    }
+    const fmtP = (v) => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v.toLocaleString('en');
+    const esc = (s) => s.replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+    atlas.on('focusChange', ({id}) => {
+        $('back').classList.toggle('show', id !== null);
+        hideTip();
+        renderSide();
+        if (id !== null) {
+            const u = new URL(location.href); u.searchParams.set('open', id); history.replaceState(null, '', u);
+        } else {
+            const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u);
+        }
+    });
+    $('back').onclick = () => atlas.focusStage(null);
+    $('fit').onclick = () => atlas.resetView();
+    $('zoomIn').onclick = () => wheelZoom(-240);
+    $('zoomOut').onclick = () => wheelZoom(240);
+    const wheelZoom = (dy) => {
+        const r = stageEl.getBoundingClientRect();
+        atlas.element.querySelector('canvas').dispatchEvent(new WheelEvent('wheel', {deltaY: dy, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true}));
+    };
+    addEventListener('keydown', (e) => {
+        if (e.target.closest('select, input')) return;
+        if (e.key === 'Escape') atlas.focusStage(null);
+        else if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+        else if (e.key === 'ArrowRight') $('next').click();
+        else if (e.key === 'ArrowLeft') $('prev').click();
+    });
+
+    // ── hover card ──
+    const tip = $('tip');
+    const hideTip = () => tip.classList.remove('show');
+    atlas.on('stageHover', (h) => {
+        if (h === null || atlas.getFocus() !== null) { hideTip(); return; }
+        const s = h.stage;
+        const tone = {embedding: 'var(--teal)', memory: 'var(--blue)', attention: 'var(--orange)', head: 'var(--gold)'}[s.kind];
+        const [title, text] = KIND_TEXT[s.kind];
+        const picks = passOf(pos).pass.experts[h.index];
+        const fact = picks ? `${ACTIVE} of ${EXPERTS} experts + shared · top #${picks[0].id} (${(picks[0].weight * 100).toFixed(0)}%)`
+            : s.kind === 'embedding' ? `${VOCAB.toLocaleString('en')} rows × ${D.toLocaleString('en')}` : `${VOCAB.toLocaleString('en')} scores per token`;
+        tip.style.setProperty('--tone', tone);
+        tip.innerHTML = `<div class="meta"><span>${title}</span><span>${s.kind === 'embedding' || s.kind === 'head' ? '' : 'block ' + (s.group + 1) + ' / 10'}</span></div>
+            <strong>${s.label}</strong><p>${text}</p><div class="fact">${fact} · click to open</div>`;
+        const w = stageEl.clientWidth;
+        tip.style.left = Math.max(8, Math.min(w - 268, h.x - 130)) + 'px';
+        tip.style.top = Math.max(8, h.y - tip.offsetHeight - 18) + 'px';
+        tip.classList.add('show');
+    });
+
+    // ── parameters tab ──
+    const PARTS = [
+        {k: 'Routed experts', v: LAYERS * EXPERTS * P.expert, a: LAYERS * ACTIVE * P.expert, c: '#a678ff', ids: stages.filter((s) => s.experts).map((s) => s.id),
+            s: `${EXPERTS} per layer, each gate + up + down (${fmtP(P.expert)}); ${ACTIVE} run per token`},
+        {k: 'Linear memory mixers', v: memLayers.length * P.memory, a: memLayers.length * P.memory, c: '#4f8dff', ids: memLayers.map((i) => 'L' + i), s: `${memLayers.length} layers`},
+        {k: 'Full attention', v: attnLayers.length * P.attention, a: attnLayers.length * P.attention, c: '#ff8a5c', ids: attnLayers.map((i) => 'L' + i), s: `${attnLayers.length} layers, every fourth`},
+        {k: 'Embedding table', v: P.embedding, a: 0, c: '#36e2c6', ids: ['emb'], s: 'one row looked up per token'},
+        {k: 'Output head', v: P.head, a: P.head, c: '#f4b84a', ids: ['head'], s: 'scores every vocabulary entry'},
+        {k: 'Shared experts', v: LAYERS * P.expert, a: LAYERS * P.expert, c: '#e0a050', ids: stages.filter((s) => s.experts).map((s) => s.id), s: 'one per layer, always active'},
+        {k: 'Routers', v: LAYERS * P.router, a: LAYERS * P.router, c: '#8f9bb8', ids: stages.filter((s) => s.experts).map((s) => s.id), s: `${EXPERTS} scores per layer`}
+    ];
+    const renderParams = () => {
+        const bar = (key) => `<div class="stack" data-stack="${key}">` + PARTS.map((p, i) => `<div data-i="${i}" style="width:${(p[key] / TOTAL * 100).toFixed(3)}%;background:${p.c}" title="${p.k}"></div>`).join('') + '</div>';
+        $('params').innerHTML = `<div><h3>Where the ${B(TOTAL)} parameters live</h3>
+            <p>Almost all weights sit in the expert banks, but a token only runs eight of the ${EXPERTS} experts per layer — so each step touches about ${B(ACTIVE_P)}.
+            Hover a row to light its sheets in the model.</p>
+            <div class="k">All parameters</div>${bar('v')}
+            <div class="k" style="margin-top:12px">Active per token</div>${bar('a')}
+            <div class="scale"><span>0</span><span>${B(TOTAL / 2)}</span><span>${B(TOTAL)}</span></div></div><div>
+            <table class="pt"><thead><tr><th>Part</th><th></th><th>Parameters</th><th>Share</th><th>Active / token</th></tr></thead><tbody>` +
+            PARTS.map((p, i) => `<tr data-i="${i}"><td><i style="background:${p.c}"></i>${p.k}</td><td class="s">${p.s}</td><td class="m">${fmtP(p.v)}</td>
+                <td class="m">${(p.v / TOTAL * 100).toFixed(1)}%</td><td class="m">${p.a ? fmtP(p.a) : '—'}</td></tr>`).join('') +
+            `<tr><td><b>Total</b></td><td></td><td class="m"><b>${fmtP(TOTAL)}</b></td><td class="m">100%</td><td class="m"><b>${fmtP(ACTIVE_P)}</b></td></tr></tbody></table></div>`;
+        const light = (i) => {
+            $('params').querySelectorAll('.stack').forEach((s) => {
+                s.classList.toggle('dim', i !== null);
+                s.querySelectorAll('div').forEach((d) => d.classList.toggle('hot', Number(d.dataset.i) === i));
+            });
+            atlas.highlight(i === null ? null : PARTS[i].ids);
+        };
+        $('params').querySelectorAll('[data-i]').forEach((el) => {
+            el.addEventListener('pointerenter', () => light(Number(el.dataset.i)));
+            el.addEventListener('pointerleave', () => light(null));
+        });
+    };
+    renderParams();
+    document.querySelector('.tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        $('params').classList.toggle('show', b.dataset.tab === 'params');
+        stageEl.classList.toggle('withParams', b.dataset.tab === 'params');
+        if (b.dataset.tab !== 'params') atlas.highlight(null);
+    });
+
+    // ── start: ?example=&step=&p=&open=&color=&tab=params ──
+    loadExample(q.get('example') ?? 'fox');
+    const startStep = Math.max(0, Math.min(tokens.length - 1, Number(q.get('step') ?? 0) || 0));
+    if (q.has('p') || q.has('open') || q.has('step')) {
+        go(startStep, false);
+        if (q.has('p')) atlas.setProgress(Number(q.get('p')));
+    } else {
+        go(0, true);
+        autoplay = true;
+    }
+    if (q.get('color') === 'kind') { atlas.setColorBy('kind'); setSegment('colorBy', 'kind'); }
+    if (q.get('tab') === 'params') document.querySelector('.tabs [data-tab=params]').click();
+    if (q.has('open')) atlas.focusStage(q.get('open'));
+    playBtn();
+})();
+</script>
+</body>
+</html>

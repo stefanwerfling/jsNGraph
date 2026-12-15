@@ -526,6 +526,26 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   scripted intents — status, time, weather, agenda, network scan, test run ending in the error state —, typing makes it
   listen, real microphone via the Mic button, optional speech synthesis; `?state=&progress=`, `?say=`, `?quiet=1`).
 
+  `ModelAtlas` (canvas, `jsngraph/chart`): a language model as a row of glowing sheets in 3D (`Camera3D` up 'z', fov 18,
+  overview yaw −24 / pitch 8, sheets in the y-z plane along x) — `AtlasModel.stages` (`AtlasStage` id/label/kind
+  embedding|memory|attention|head|generic, `group` = closer together, `sublabel`, `experts` = bank size). `setPass(AtlasPass
+  {input, output, activations per stage, experts (id/weight) per stage, attention over `context`})` sends a pulse input →
+  sheets → output (`passMs`, `setSpeed`, `play`/`pause`, `setProgress`, `progressOf(id)`; events `progress` per reached stage,
+  `passEnd`); unreached sheets dim, a reached one flashes, ambient dots keep drifting (`ambient`). Each sheet = the vector
+  folded into cols × rows cells (signed max, normalised at p95), painted once per pass into an ImageData texture and drawn in
+  3×3 tiles through `Camera3DFrame.affine` (30k fillRects were 110 ms/frame in headless Chrome; now ~35, mostly compositing);
+  threads join the k strongest cells of neighbours by rank. Colours `colorBy` depth (gradient) | kind. Hover/click a sheet
+  (`stageHover`/`stageClick` with screen x/y); click opens it (`focusStage`: fly face-on, others keep only an outline, expert
+  bank grid with the routed experts lit by weight + shared expert, attention bars over the context; `focusChange`),
+  double-click / `resetView` back to the fit (auto-fit with `padding` until the user moves). `callouts` (id or {id, below}),
+  `highlight(ids)`, `stagePoint(id)`, `setPaused`, `advance(s)`. Pure `ModelAtlasLayout` (`place`, `fold`, `normalize`,
+  `strongest`, `threads`, `cell`, `front`/`progressAt`, `bankGrid`, `inPolygon`, `hash`; `test/ModelAtlas.test.ts`). Example:
+  `examples/tokenatlas.html` (invented "Larkspur-34B-A3B": 40 layers in blocks of three linear-memory + one attention, 256
+  experts, made-up activations with a few massive dims; token inspector with vector peaks + next-token scores, layer panel,
+  token chips + scrubber + step by token/layer, parameters tab docked under the scene whose rows highlight sheets;
+  `?example=fox|harbour|code|sky&step=&p=&open=L23&color=kind&tab=params`). Idea after a "Neural Atlas" Qwen infographic,
+  own design and data.
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

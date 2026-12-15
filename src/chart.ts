@@ -146,3 +146,9 @@ export { OrbMath } from './chart/OrbMath';
 export type { OrbState, OrbPoint3, OrbMotion } from './chart/OrbMath';
 export { VoiceOrb } from './chart/VoiceOrb';
 export type { OrbAnalyser, VoiceOrbOptions, VoiceOrbEvents } from './chart/VoiceOrb';
+export { ModelAtlasLayout } from './chart/ModelAtlasLayout';
+export type { AtlasStage, AtlasStageKind, AtlasLayoutOptions, AtlasThread } from './chart/ModelAtlasLayout';
+export { ModelAtlas } from './chart/ModelAtlas';
+export type {
+    AtlasExpertPick, AtlasPass, AtlasModel, AtlasColorBy, ModelAtlasOptions, AtlasStageEvent, ModelAtlasEvents
+} from './chart/ModelAtlas';
