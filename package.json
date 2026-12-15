@@ -69,6 +69,11 @@
       "import": "./dist/lab.js",
       "require": "./dist/lab.cjs"
     },
+    "./energy": {
+      "types": "./dist/energy.d.ts",
+      "import": "./dist/energy.js",
+      "require": "./dist/energy.cjs"
+    },
     "./vfx": {
       "types": "./dist/vfx.d.ts",
       "import": "./dist/vfx.js",

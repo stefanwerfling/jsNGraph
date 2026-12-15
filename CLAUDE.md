@@ -656,6 +656,29 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   pipeline panels; simulated read-only checks find a 1G cable and a filling pool; `?check=1&fast=1&traffic=1&theme=light&
   select=&focus=&net=&find=`).
 
+- `energy/` — home energy widgets (subpath `jsngraph/energy`, after a reel of a solar dashboard, own design + invented
+  data). Pure `EnergyModel`: `solarAt` (sine arch sunrise→sunset ^1.35, passing clouds via seeded value `noise`), `loadAt`
+  (base + morning/evening/day bumps), `priceAt` (TOU periods, wrap over midnight), `dispatch(solar, home, ev, soc,
+  battery, hours)` = solar serves house + car, surplus charges the battery (room / `maxCharge`), rest exported; deficit
+  from the battery down to `reserve`, then the grid (battery > 0 charging, grid > 0 importing; balance solar + grid = home +
+  ev + battery), `simulate` (a day in `step` minutes, EV window `solarOnly`, `gridChargeTo` in the cheapest period) →
+  samples + `totals` (kWh in/out, self-sufficiency/-consumption, cost vs `costWithout`, savings, peak), `at` (blend),
+  `until`, `timeToFull`, `runtime`. `EnergyIso` (pure): `project(p, scale, plan)` iso ↔ top view, `box` faces,
+  `panels` on a plane, `along`, `shade`/`mix`, `sun(hour)`. `EnergyHouse` (SVG + HTML labels): procedural isometric house
+  (roof panels, chimney, garage, battery with SOC strip, inverter, car + charger, grid pole with a hanging wire, trees),
+  cables from the inverter to every part with dots (count/speed by |kW|, direction by sign — rAF, `advance`, reduced
+  motion = still), label bubbles in % of the view box (element keeps the view box's aspect ratio), sun arc + lit windows
+  via `setHour`, `setFlows`/`setSoc`/`setFormat` (kWh for a "today" view), `highlight`, `partHover`/`partClick`, light/dark.
+  `SolarRoof` (SVG): strings as plates (`plates`: next one to the right on screen), panels as columns by output (colour
+  ramp, `shaded` grey, `blocked` slots = chimney block), morph iso ↔ `plan`, hover/click/`select`, `setOutputs`, `stats`
+  (blocked/empty slots skipped). `--en-*` / `:where()` sheet `EnergyStyles`. Tests `test/Energy.test.ts`,
+  `test/EnergyDom.test.ts`. Example: `examples/solar.html` (invented "Sunhaven", Birch Lane 12: 21 × 410 W, 13.5 kWh
+  LFP, EV on surplus; Overview = house + solar today + battery ring + production vs consumption + savings + activity feed
+  generated from the simulated day; Production = SolarRoof with a chimney-shaded A-05 after 13:00, strings, panel
+  curve, month bars, record day; Battery = cell, SOC + hourly charge/discharge, mode Self/TOU/Backup and reserve slider
+  re-simulate; Billing = KPIs, 12-month savings, grid balance, tariff timeline, invoices; live clock 1 sim-min/s;
+  `?view=&t=&theme=dark&live=0&panel=&roof=plan`).
+
 - `vfx/` — 2.5D game effects (subpath `jsngraph/vfx`). `VfxStage` (DOM): one canvas fitted to a design size (960×610,
   floor origin 150 up), cached `background(ctx, view, project)` painter, camera shake, floor click → `castAll` there
   (`floorClick`/`missClick`), `auto` repeat, `speed`, `setPaused`, `advance(s)` (pre-warm / freeze), `getActivity`,

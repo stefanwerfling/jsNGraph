@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — home energy dashboard</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { color-scheme: light; }
+    html { background: #f3f4f7; }
+    html:has(body.dark) { background: #0d1118; }
+    body { --page: #f3f4f7; --card: #ffffff; --ink: #151a23; --sub: #6b7280; --faint: #9aa1ad; --line: #e8eaef; --chip: #f3f4f7;
+        --amber: #f5a524; --blue: #3b82f6; --violet: #8b5cf6; --green: #10b981; --slate: #64748b; --red: #ef4444;
+        background: var(--page); color: var(--ink); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; }
+    body.dark { color-scheme: dark; --page: #0d1118; --card: #161b24; --ink: #eef1f5; --sub: #9aa3b2; --faint: #6b7380; --line: #252c38; --chip: #1f2632; }
+    #nav { background: var(--card); border-bottom: 1px solid var(--line); }
+    #nav .brand { color: var(--ink); }
+    .app { max-width: 1280px; margin: 0 auto; padding: 14px 18px 40px; }
+    .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo .mark { width: 34px; height: 34px; border-radius: 10px; background: #151a23; display: grid; place-items: center; }
+    body.dark .logo .mark { background: #f5a524; }
+    .logo b { display: block; font-size: 15px; }
+    .logo small { color: var(--sub); font-size: 11px; }
+    .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); margin: 0 auto; }
+    .tabs button { border: 0; background: none; color: var(--sub); padding: 7px 14px; border-radius: 9px; font: 600 12.5px inherit; font-family: inherit; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+    .tabs button.on { background: #151a23; color: #fff; }
+    body.dark .tabs button.on { background: #eef1f5; color: #151a23; }
+    .right { display: flex; align-items: center; gap: 8px; }
+    .live { display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 12px; color: var(--sub); }
+    .live b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 25%, transparent); }
+    .iconbtn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; height: 32px; padding: 0 10px; cursor: pointer; font: 600 12px inherit; font-family: inherit; }
+    .view { display: none; }
+    .view.on { display: block; }
+    .grid { display: grid; gap: 14px; }
+    .box { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(16,24,40,.04); min-width: 0; position: relative; }
+    .box h3 { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+    .box h3 .ic { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--chip); font-size: 12px; }
+    .box .hsub { color: var(--sub); font-size: 11px; margin: 2px 0 0 32px; }
+    .box .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 650; padding: 3px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; }
+    .pill.green { background: color-mix(in srgb, var(--green) 14%, transparent); color: #059669; }
+    .pill.violet { background: color-mix(in srgb, var(--violet) 14%, transparent); color: #7c3aed; }
+    .pill.amber { background: color-mix(in srgb, var(--amber) 18%, transparent); color: #b45309; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--chip); gap: 2px; }
+    .seg button { border: 0; background: none; padding: 4px 10px; border-radius: 7px; font: 600 11px inherit; font-family: inherit; color: var(--sub); cursor: pointer; }
+    .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .big { font-size: 36px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .big small { font-size: 15px; font-weight: 600; color: var(--sub); margin-left: 3px; }
+    .label { font-size: 10px; letter-spacing: .1em; font-weight: 700; color: var(--sub); text-transform: uppercase; }
+    .facts { display: grid; gap: 10px; }
+    .fact { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--sub); border-bottom: 1px dashed var(--line); padding-bottom: 7px; }
+    .fact b { color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .fact b small { display: block; font-size: 10px; color: var(--faint); font-weight: 500; text-align: right; }
+    .chart { height: 170px; }
+
+    /* overview */
+    .ov { grid-template-columns: 2.1fr 1fr; }
+    .ov2 { grid-template-columns: 1.55fr 1fr 1.05fr; }
+    .hero { padding: 0; overflow: hidden; background: linear-gradient(160deg, #dcebff 0%, #eef4fb 45%, #fbf1df 100%); border: 0; min-height: 360px; display: grid; grid-template-columns: 250px 1fr; }
+    body.dark .hero { background: linear-gradient(160deg, #142540 0%, #141c2a 55%, #2a2116 100%); }
+    body.night .hero { background: linear-gradient(160deg, #1c2440 0%, #262c4a 60%, #3b2c3c 100%); color: #eef1f5; }
+    .hero .txt { padding: 20px 0 18px 22px; display: flex; flex-direction: column; gap: 10px; z-index: 1; }
+    .hero h2 { font-size: 26px; line-height: 1.1; margin: 4px 0 0; letter-spacing: -.02em; }
+    .hero p { margin: 0; font-size: 12px; color: var(--sub); line-height: 1.45; }
+    body.night .hero p, body.night .hero .label { color: #b9c0d0; }
+    .hero .scene { position: relative; padding: 14px 14px 8px 0; }
+    .hero .scene .seg { position: absolute; right: 16px; top: 14px; z-index: 2; background: rgba(255,255,255,.7); }
+    body.dark .hero .scene .seg, body.night .hero .scene .seg { background: rgba(20,26,38,.7); }
+    .weather { margin-top: auto; background: rgba(255,255,255,.75); border-radius: 14px; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px; font-size: 11px; color: var(--sub); max-width: 210px; }
+    body.dark .weather, body.night .weather { background: rgba(20,26,38,.65); color: #b9c0d0; }
+    .weather b { color: var(--ink); font-size: 12px; }
+    body.night .weather b { color: #fff; }
+    .weather .t { font-size: 22px; font-weight: 700; color: var(--ink); grid-row: span 2; }
+    body.night .weather .t { color: #fff; }
+    .wbars { display: flex; align-items: flex-end; gap: 2px; height: 22px; grid-column: span 2; }
+    .wbars i { flex: 1; background: var(--amber); border-radius: 2px 2px 0 0; opacity: .8; }
+    .slider { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); position: absolute; left: 0; right: 16px; bottom: 10px; }
+    .slider input { flex: 1; accent-color: var(--amber); }
+    .sunny { background: linear-gradient(150deg, #fbbf24, #f59e0b 60%, #f97316); color: #1f1300; border: 0; }
+    .sunny .label, .sunny .hsub { color: rgba(31,19,0,.65); }
+    .sunny h3 .ic { background: rgba(255,255,255,.35); }
+    .sunny .pill { background: rgba(31,19,0,.85); color: #fde68a; }
+    .hourbars { display: flex; align-items: flex-end; gap: 3px; height: 54px; }
+    .hourbars i { flex: 1; background: rgba(31,19,0,.85); border-radius: 2px 2px 0 0; min-height: 2px; }
+    .hourbars i.f { background: rgba(31,19,0,.22); }
+    .battery-row { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: center; margin-top: 8px; }
+    .feed { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 9px; }
+    .feed li { display: grid; grid-template-columns: 26px 1fr auto; gap: 9px; align-items: center; font-size: 12px; }
+    .feed li .ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; }
+    .feed li b { display: block; font-size: 12px; }
+    .feed li small { color: var(--faint); font-size: 10.5px; }
+    .feed li time { color: var(--faint); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+    .legend { display: flex; gap: 12px; font-size: 11px; color: var(--sub); }
+    .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+
+    /* production */
+    .kpis { display: flex; gap: 10px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; font-size: 10.5px; color: var(--sub); min-width: 86px; }
+    .kpi b { display: block; font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .kpi b small { font-size: 11px; color: var(--sub); font-weight: 600; }
+    .pagehead { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin: 4px 0 14px; }
+    .pagehead h2 { margin: 2px 0 2px; font-size: 26px; letter-spacing: -.02em; }
+    .pagehead p { margin: 0; color: var(--sub); font-size: 12.5px; }
+    .pagehead .label { color: #b45309; }
+    .pr { grid-template-columns: 2fr 1fr; }
+    .roofwrap { display: grid; grid-template-columns: 1fr 150px; grid-template-rows: minmax(0, 1fr); gap: 12px; height: 260px; margin-top: 8px; }
+    #roof { min-height: 0; }
+    .roofside { display: grid; gap: 8px; align-content: start; }
+    .roofside div { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; font-size: 10.5px; color: var(--sub); }
+    .roofside i { grid-row: span 3; width: 18px; height: 18px; border-radius: 5px; margin-top: 2px; }
+    .roofside b { color: var(--ink); font-size: 14px; }
+    .gradient { height: 6px; width: 120px; border-radius: 3px; background: linear-gradient(90deg, #fde9b8, #f59e0b); display: inline-block; vertical-align: middle; margin: 0 6px; }
+    .strings { display: grid; gap: 12px; margin-top: 10px; }
+    .string { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; font-size: 11px; color: var(--sub); }
+    .string > i { width: 28px; height: 28px; border-radius: 8px; background: #151a23; color: #fff; display: grid; place-items: center; font-style: normal; font-weight: 700; }
+    body.dark .string > i { background: #eef1f5; color: #151a23; }
+    .string b { color: var(--ink); font-size: 12.5px; }
+    .string .kw { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .bar { height: 5px; border-radius: 3px; background: var(--chip); margin-top: 5px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--amber); border-radius: 3px; transition: width .6s; }
+    .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; font-size: 10.5px; color: var(--sub); }
+    .trio b { display: block; font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+    /* battery */
+    .bt { grid-template-columns: 1fr 1.55fr; }
+    .bigbat { display: grid; grid-template-columns: 1fr 160px; gap: 14px; align-items: center; margin-top: 10px; }
+    .cell { position: relative; width: 120px; height: 200px; margin: 0 auto; }
+    .cell .cap { position: absolute; left: 38px; right: 38px; top: 0; height: 12px; border-radius: 4px 4px 0 0; background: #c4b5fd; }
+    .cell .body { position: absolute; inset: 10px 0 0; border-radius: 22px; background: color-mix(in srgb, var(--violet) 10%, var(--card)); border: 2px solid color-mix(in srgb, var(--violet) 35%, transparent); overflow: hidden; }
+    .cell .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #a78bfa, #7c3aed); transition: height .8s; }
+    .cell .fill::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 12px; background: #c4b5fd; border-radius: 50%; opacity: .9; }
+    .cell .pct { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 30px; font-weight: 800; text-shadow: 0 2px 8px rgba(76,29,149,.4); z-index: 1; text-align: center; }
+    .cell .pct small { display: block; font-size: 10px; font-weight: 600; text-align: center; opacity: .85; }
+    .cell .res { position: absolute; left: -8px; right: -8px; border-top: 2px dashed #111827; z-index: 2; }
+    body.dark .cell .res { border-color: #eef1f5; }
+    .cell .res span { position: absolute; right: -66px; top: -9px; font-size: 9.5px; font-weight: 700; background: #111827; color: #fff; padding: 2px 6px; border-radius: 6px; }
+    .boxes { display: grid; gap: 8px; }
+    .boxes div { background: var(--chip); border-radius: 10px; padding: 7px 10px; font-size: 10.5px; color: var(--sub); }
+    .boxes b { display: block; color: var(--ink); font-size: 14px; }
+    .range { width: 100%; accent-color: var(--violet); }
+    .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--faint); }
+    .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 12px; }
+    .toggle small { display: block; color: var(--sub); font-size: 10.5px; }
+    .switch { width: 38px; height: 22px; border-radius: 11px; background: var(--line); border: 0; position: relative; cursor: pointer; flex: none; }
+    .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .switch.on { background: #151a23; }
+    .switch.on::after { left: 19px; background: var(--amber); }
+
+    /* billing */
+    .bl { grid-template-columns: repeat(4, 1fr); }
+    .bl2 { grid-template-columns: 1.4fr 1fr; }
+    .darkcard { background: #121826; color: #eef1f5; border: 0; }
+    .darkcard .hsub, .darkcard .label { color: #9aa3b2; }
+    .darkcard h3 .ic { background: rgba(255,255,255,.08); }
+    .tariff { margin-top: 12px; }
+    .tariff .hbars { display: flex; align-items: flex-end; gap: 2px; height: 46px; }
+    .tariff .hbars i { flex: 1; background: var(--line); border-radius: 2px 2px 0 0; }
+    .tariff .hbars i.cur { background: var(--slate); }
+    .tariff .bands { display: flex; height: 34px; margin-top: 6px; border-radius: 8px; overflow: hidden; position: relative; }
+    .tariff .bands div { display: grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1.15; text-align: center; }
+    .tariff .bands small { display: block; font-weight: 500; opacity: .7; }
+    .tariff .now { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--amber); }
+    .tariff .now span { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); background: #151a23; color: #fff; font-size: 9.5px; padding: 1px 5px; border-radius: 5px; }
+    .tariff .axis { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--faint); margin-top: 4px; }
+    .inv { display: grid; gap: 8px; margin-top: 10px; }
+    .inv > div { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; font-size: 11px; color: var(--sub); }
+    .inv > div.cur { background: color-mix(in srgb, var(--amber) 12%, transparent); }
+    .inv b { display: block; color: var(--ink); font-size: 12px; }
+    .inv .amt { text-align: right; }
+    .inv .amt b { font-size: 13px; }
+    .spark { height: 36px; }
+    .code { position: fixed; right: 14px; bottom: 14px; }
+    @media (max-width: 1050px) {
+        .ov, .ov2, .pr, .bt, .bl2 { grid-template-columns: 1fr; }
+        .bl { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 680px) {
+        .app { padding: 10px; }
+        .hero { grid-template-columns: 1fr; }
+        .hero .txt { padding-right: 20px; }
+        .tabs { order: 3; margin: 0; width: 100%; overflow-x: auto; }
+        .roofwrap { grid-template-columns: 1fr; height: auto; }
+        #roof { height: 220px; }
+        .bigbat, .battery-row { grid-template-columns: 1fr; }
+        .bl { grid-template-columns: 1fr; }
+        .kpis { flex-wrap: wrap; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="solar.html" class="active">Home energy</a>
+</nav>
+<div class="app">
+    <div class="top">
+        <div class="logo">
+            <div class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+            <div><b>Sunhaven</b><small>Birch Lane 12 · 8.6 kWp · 13.5 kWh</small></div>
+        </div>
+        <div class="tabs" id="tabs">
+            <button data-view="overview" class="on">▦ Overview</button>
+            <button data-view="production">☀ Production</button>
+            <button data-view="battery">▮ Battery</button>
+            <button data-view="billing">▤ Billing</button>
+        </div>
+        <div class="right">
+            <div class="live"><i></i>Live <b id="liveKw">–</b></div>
+            <button class="iconbtn" id="play">Pause</button>
+            <button class="iconbtn" id="theme">Dark</button>
+        </div>
+    </div>
+
+    <!-- ─── overview ─── -->
+    <section class="view on" id="v-overview">
+        <div class="grid ov">
+            <div class="box hero">
+                <div class="txt">
+                    <span class="pill" id="date">–</span>
+                    <h2 id="greet">Good afternoon,<br>Jonas</h2>
+                    <p id="mood">–</p>
+                    <div><div class="label">Producing now</div><div class="big" id="nowKw">–<small>kW</small></div></div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill green" id="selfPill">–</span><span class="pill" id="gridPill">–</span></div>
+                    <div class="weather"><div><b id="wx">Clear sky</b><br><span id="wxSub">–</span></div><div class="t" id="temp">–</div>
+                        <div class="wbars" id="wbars"></div></div>
+                </div>
+                <div class="scene">
+                    <div class="seg" id="mode"><button class="on" data-m="live">Live power</button><button data-m="today">Today</button></div>
+                    <div id="house" style="margin-top:22px"></div>
+                    <label class="slider">Time <input type="range" id="clock" min="0" max="1439" step="1"><b id="clockTxt">–</b></label>
+                </div>
+            </div>
+            <div class="grid" style="grid-template-rows:auto 1fr">
+                <div class="box sunny">
+                    <div class="head"><div><h3><span class="ic">☀</span>Solar today</h3><div class="hsub" id="fcSub">–</div></div><span class="pill" id="peakPill">–</span></div>
+                    <div style="display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:end;margin-top:10px">
+                        <div><div class="big" id="todayKwh">–<small>kWh</small></div><div style="font-size:11px;margin-top:4px" id="fcPct">–</div></div>
+                        <div class="hourbars" id="hourbars"></div>
+                    </div>
+                </div>
+                <div class="box">
+                    <div class="head"><div><h3><span class="ic" style="color:var(--violet)">▮</span>Home battery</h3><div class="hsub" id="batSub">–</div></div><span class="pill violet" id="batPill">–</span></div>
+                    <div class="battery-row"><div id="ring"></div>
+                        <div class="facts"><div class="fact">Full by<b id="fullBy">–</b></div><div class="fact">Backup reserve<b id="reserveTxt">–</b></div><div class="fact">Outage cover<b id="cover">–</b></div></div></div>
+                </div>
+            </div>
+        </div>
+        <div class="grid ov2" style="margin-top:14px">
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">∿</span>Production vs consumption</h3><div class="hsub">Today · kW, every 5 min</div></div>
+                    <div class="legend"><span><i style="background:var(--amber)"></i>Solar</span><span><i style="background:var(--blue)"></i>Home</span><span><i style="background:var(--faint)"></i>Forecast</span></div></div>
+                <div class="chart" id="pvc"></div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic" style="color:var(--green)">$</span>Savings</h3><div class="hsub">vs. no solar</div></div><span class="pill green" id="savePill">–</span></div>
+                <div style="display:flex;justify-content:space-between;align-items:end;margin-top:10px"><div><div class="label">Saved today</div><div class="big" id="saved">–</div></div>
+                    <div style="text-align:right;font-size:11px;color:var(--sub)"><b style="color:var(--ink);font-size:14px" id="savedMonth">–</b><br>this month</div></div>
+                <div class="chart" id="saveChart" style="height:90px"></div>
+                <div class="trio" style="grid-template-columns:1fr 1fr"><div>CO₂ today<b id="co2">–</b></div><div>Trees equiv.<b id="trees">–</b></div></div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic" style="color:var(--green)">●</span>Live activity</h3><div class="hsub">Events from your devices</div></div></div>
+                <ul class="feed" id="feed"></ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── production ─── -->
+    <section class="view" id="v-production">
+        <div class="pagehead">
+            <div><div class="label">● Array · 21 panels · 8.6 kWp</div><h2>Production</h2><p id="prodLead">–</p></div>
+            <div class="kpis"><div class="kpi">Output now<b id="kOut">–</b></div><div class="kpi">Today<b id="kToday">–</b></div><div class="kpi">This month<b id="kMonth">–</b></div></div>
+        </div>
+        <div class="grid pr">
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">▦</span>Roof layout</h3><div class="hsub">Column height = live output · hover or tap a panel</div></div>
+                    <div style="display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--sub)">60 W<span class="gradient"></span>410 W
+                        <div class="seg" id="roofView"><button class="on" data-v="iso">3D</button><button data-v="plan">Plan</button></div></div></div>
+                <div class="roofwrap"><div id="roof"></div>
+                    <div class="roofside">
+                        <div><i style="background:#f59e0b"></i>Best panel<b id="best">–</b><span id="bestId">–</span></div>
+                        <div><i style="background:#fbc65a"></i>Average<b id="avg">–</b><span>per panel</span></div>
+                        <div><i style="background:#fde9b8"></i>Lowest<b id="low">–</b><span id="lowId">–</span></div>
+                        <div><i style="background:var(--chip)"></i>Cell temp<b id="ctemp">–</b><span>array average</span></div>
+                    </div></div>
+            </div>
+            <div class="grid" style="grid-template-rows:auto 1fr">
+                <div class="box">
+                    <div class="head"><div><h3><span class="ic">⇅</span>Strings</h3><div class="hsub">DC input to the inverter</div></div><span class="pill green">● Normal</span></div>
+                    <div class="strings" id="strings"></div>
+                </div>
+                <div class="box">
+                    <div class="head"><div><h3><span class="ic" style="color:var(--amber)">▣</span><span id="pTitle">Panel A-04</span></h3><div class="hsub" id="pSub">–</div></div><span class="pill amber" id="pTag">–</span></div>
+                    <div class="trio"><div>Output<b id="pOut">–</b></div><div>Today<b id="pToday">–</b></div><div>vs string<b id="pVs">–</b></div></div>
+                    <div class="chart" id="pChart" style="height:80px"></div>
+                </div>
+            </div>
+        </div>
+        <div class="grid pr" style="margin-top:14px">
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">▥</span>Energy produced</h3><div class="hsub" id="monthSub">–</div></div></div>
+                <div class="chart" id="days"></div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">★</span>Best day on record</h3><div class="hsub">21 Jun 2026</div></div>
+                    <div class="legend"><span><i style="background:var(--amber)"></i>Record</span><span><i style="background:var(--ink)"></i>Today</span></div></div>
+                <div style="margin-top:8px"><span class="big" style="font-size:28px">52.6<small>kWh</small></span> <span style="font-size:11px;color:var(--sub)">peak 7.2 kW</span></div>
+                <div class="chart" id="record" style="height:120px"></div>
+                <div style="font-size:11px;color:var(--sub);display:flex;justify-content:space-between"><span>Today's forecast vs record</span><b id="vsRecord" style="color:var(--ink)">–</b></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── battery ─── -->
+    <section class="view" id="v-battery">
+        <div class="pagehead">
+            <div><div class="label">● Home battery · LFP · 13.5 kWh</div><h2>Battery</h2><p id="batLead">–</p></div>
+            <div class="kpis"><div class="kpi">Stored<b id="kStored">–</b></div><div class="kpi">Power<b id="kPower">–</b></div><div class="kpi">Health<b>97.2<small> %</small></b></div></div>
+        </div>
+        <div class="grid bt">
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">⚡</span>Charge</h3><div class="hsub">Operating mode</div></div>
+                    <div class="seg" id="batMode"><button class="on" data-m="self">Self-powered</button><button data-m="tou">TOU</button><button data-m="backup">Backup</button></div></div>
+                <div class="bigbat">
+                    <div class="cell"><div class="cap"></div><div class="body"><div class="fill" id="cellFill"></div><div class="pct" id="cellPct">–</div></div>
+                        <div class="res" id="cellRes"><span>Reserve</span></div></div>
+                    <div class="boxes"><div><span class="pill violet" id="cellState">–</span></div><div>Full in<b id="fullIn">–</b></div><div>Cell temp<b>24 °C</b>optimal range</div><div>Outage cover<b id="cover2">–</b>essential loads</div></div>
+                </div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">∿</span>Charge &amp; discharge</h3><div class="hsub">Today · state of charge and battery power</div></div>
+                    <div class="legend"><span><i style="background:var(--violet)"></i>Charge level</span><span><i style="background:#a78bfa"></i>Charging</span><span><i style="background:#60a5fa"></i>Discharging</span></div></div>
+                <div class="chart" id="soc" style="height:130px"></div>
+                <div class="chart" id="batBars" style="height:110px"></div>
+            </div>
+        </div>
+        <div class="grid bt" style="margin-top:14px">
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">◈</span>Backup reserve</h3><div class="hsub">Energy always kept for outages</div></div><span class="big" style="font-size:24px" id="resPct">20<small>%</small></span></div>
+                <input type="range" class="range" id="reserve" min="0" max="100" step="5" value="20" style="margin-top:14px">
+                <div class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+                <div class="trio" style="grid-template-columns:1fr 1fr"><div>Kept for outages<b id="kept">–</b></div><div>Essential loads<b id="essential">–</b></div></div>
+                <div class="toggle"><div><b>Storm watch</b><small>Charge to 100 % when severe weather is forecast</small></div><button class="switch on" id="storm" aria-label="Storm watch"></button></div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic" style="color:var(--green)">♥</span>Cycle health</h3><div class="hsub">Capacity retention over the last 12 months</div></div><span class="pill green">Excellent</span></div>
+                <div style="display:grid;grid-template-columns:250px 1fr;gap:14px;align-items:center">
+                    <div><div class="label">State of health</div><div class="big">97.2<small>%</small></div><div style="font-size:11px;color:var(--sub)">warranty to 2036 · 312 of 6,000 cycles</div>
+                        <div class="trio"><div>Throughput<b>4.1 MWh</b></div><div>Avg depth<b>64 %</b></div><div>Cycles/wk<b>6.1</b></div></div></div>
+                    <div class="chart" id="health" style="height:140px"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── billing ─── -->
+    <section class="view" id="v-billing">
+        <div class="pagehead">
+            <div><div class="label">● Plan · Solar flex TOU · net metering</div><h2>Billing</h2><p id="billLead">–</p></div>
+            <div class="kpis"><div class="kpi">Period<b>Oct 2026</b></div></div>
+        </div>
+        <div class="grid bl">
+            <div class="box"><div class="label">Saved this month</div><div class="big" style="font-size:28px" id="bSaved">–</div><div style="font-size:11px;color:#059669" id="bSavedSub">–</div></div>
+            <div class="box"><div class="label">Grid import</div><div class="big" style="font-size:28px" id="bImport">–</div><div style="font-size:11px;color:var(--sub)" id="bImportSub">–</div></div>
+            <div class="box"><div class="label">Export credit</div><div class="big" style="font-size:28px" id="bExport">–</div><div style="font-size:11px;color:var(--sub)" id="bExportSub">–</div></div>
+            <div class="box darkcard"><div class="head"><div class="label">Estimated bill</div><span class="pill amber">Due Nov 12</span></div><div class="big" style="font-size:28px" id="bBill">–</div>
+                <div style="font-size:11px;color:#9aa3b2" id="bBillSub">–</div></div>
+        </div>
+        <div class="grid bl2" style="margin-top:14px">
+            <div class="box darkcard">
+                <div class="head"><div><h3><span class="ic">$</span>Savings, last 12 months</h3><div class="hsub">vs. the same home without solar</div></div><div style="text-align:right"><div class="big" style="font-size:26px" id="yearSaved">–</div><div style="font-size:10.5px;color:#fbbf24">payback 61 % · year 3 of 8</div></div></div>
+                <div class="chart" id="months" style="height:190px"></div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">±</span>Grid balance</h3><div class="hsub">October · kWh per day</div></div>
+                    <div class="legend"><span><i style="background:var(--amber)"></i>Export</span><span><i style="background:var(--slate)"></i>Import</span></div></div>
+                <div style="margin-top:6px;font-size:12px;color:var(--sub)"><b style="font-size:18px;color:var(--ink)" id="netKwh">–</b> <span id="netTxt">–</span></div>
+                <div class="chart" id="balance" style="height:170px"></div>
+            </div>
+        </div>
+        <div class="grid bl2" style="margin-top:14px">
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">◷</span>Tariff timeline</h3><div class="hsub">Time-of-use rates today · grid import per hour</div></div><span class="pill amber" id="nowRate">–</span></div>
+                <div class="tariff"><div class="hbars" id="hbars"></div><div class="bands" id="bands"></div>
+                    <div class="axis"><span>00:00</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span><span>24:00</span></div></div>
+                <div style="font-size:11px;color:var(--sub);margin-top:10px" id="tariffNote">–</div>
+            </div>
+            <div class="box">
+                <div class="head"><div><h3><span class="ic">▤</span>Invoices</h3><div class="hsub">Utility statements · net of export credit</div></div></div>
+                <div class="inv" id="invoices"></div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const J = JSNGraph;
+    const {EnergyModel, EnergyHouse, SolarRoof, LineChart, BarChart, RingGauge, ChartTheme, Random} = J;
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
+    const fmtH = (h) => { const m = Math.round(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    const money = (v) => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2);
+    let dark = q.get('theme') === 'dark';
+    document.body.classList.toggle('dark', dark);
+
+    // ── the house (invented): 21 × 410 W panels, 13.5 kWh battery, a car charging from surplus ──
+    const SYSTEM = {peak: 7.2, sunrise: 7.6, sunset: 18.6};
+    const TARIFF = [{from: 0, to: 7, price: 0.12, label: 'Off-peak'}, {from: 7, to: 16, price: 0.24, label: 'Mid-peak'},
+        {from: 16, to: 21, price: 0.41, label: 'Peak'}, {from: 21, to: 24, price: 0.12, label: 'Off-peak'}];
+    const FEED_IN = 0.08;
+    const battery = {capacity: 13.5, reserve: 0.2, maxCharge: 5, maxDischarge: 5};
+    let batMode = 'self';
+    const simDay = (seed, clouds, extra = {}) => EnergyModel.simulate({
+        solar: {...SYSTEM, clouds, seed}, load: {seed: seed + 3}, battery: {...battery, ...(extra.battery ?? {})}, startSoc: extra.startSoc ?? 0.42,
+        ev: extra.ev === undefined ? {from: 11, to: 15.5, power: 3.7, solarOnly: true} : extra.ev, tariff: TARIFF, feedIn: FEED_IN, step: 5,
+        gridChargeTo: extra.gridChargeTo});
+    const simToday = () => simDay(26, 0.12, batMode === 'tou' ? {gridChargeTo: 0.9} : batMode === 'backup' ? {battery: {reserve: 0.95}, startSoc: 0.95} : {});
+    let today = simToday();
+    const forecast = simDay(26, 0.05);
+
+    // October: 26 days so far, seeded weather
+    const rnd = new Random(2026);
+    const month = Array.from({length: 26}, (_, i) => {
+        const clouds = Math.min(0.95, Math.max(0, rnd.normal(0.35, 0.28)));
+        const d = i === 25 ? today : simDay(i + 1, clouds, {});
+        return {day: i + 1, clouds, totals: d.totals};
+    });
+
+    // ── clock ──
+    let hour = Number(q.get('t') ?? 14.08);
+    let playing = q.get('live') !== '0';
+    let mode = 'live';
+
+    // ── chart themes on the card colours ──
+    const chartTheme = () => ({...(dark ? ChartTheme.dark : ChartTheme.light), background: dark ? '#161b24' : '#ffffff', band: ''});
+    const darkCardTheme = () => ({...ChartTheme.dark, background: '#121826', band: ''});
+
+    // ── overview ──
+    const house = new EnergyHouse($('house'), {theme: dark ? 'dark' : 'light', hour, sunrise: SYSTEM.sunrise, sunset: SYSTEM.sunset});
+    const ring = new RingGauge($('ring'), {theme: dark ? 'dark' : 'light', rings: [{value: 50, max: 100, color: '#8b5cf6'}], thickness: 18, rounded: true,
+        format: (v) => `${Math.round(v)}%`, size: 130});
+    const pvc = new LineChart($('pvc'), {theme: chartTheme(), xRange: {min: 0, max: 24}, xFormat: (v) => fmtH(v), yFormat: (v) => v.toFixed(0), legend: false});
+    const saveChart = new LineChart($('saveChart'), {theme: chartTheme(), xRange: {min: 0, max: 24}, xFormat: (v) => fmtH(v), yFormat: (v) => '$' + v.toFixed(0), legend: false, grid: false});
+    house.on('partClick', (e) => {
+        const target = {solar: 'production', battery: 'battery', grid: 'billing', home: 'overview', ev: 'overview'}[e.part];
+        setView(target);
+    });
+
+    // ── production ──
+    const PANEL_W = 410;
+    const strA = {id: 'A', label: 'String A · south 30°', cols: 7, rows: 2, blocked: [4], panels: []};
+    const strB = {id: 'B', label: 'String B · west 22°', cols: 4, rows: 2, panels: []};
+    for (let i = 0; i < 14; i++) strA.panels[i] = i === 4 ? undefined : {id: `A-${String(i < 4 ? i + 1 : i).padStart(2, '0')}`, output: 0, rated: PANEL_W};
+    for (let i = 0; i < 8; i++) strB.panels[i] = {id: `B-${String(i + 1).padStart(2, '0')}`, output: 0, rated: PANEL_W};
+    const jitter = (id) => 0.93 + 0.1 * EnergyModel.noise(id.charCodeAt(2) * 1.7 + id.charCodeAt(3) * 0.3, id.charCodeAt(0));
+    const panelOutputs = (h) => {
+        const kw = EnergyModel.solarAt(h, {...SYSTEM, clouds: 0.12, seed: 26});
+        const out = {};
+        // south string peaks at noon, west string later in the afternoon; A-05 sits beside the chimney: shaded after 13:00
+        const tilt = {A: Math.max(0, 1.05 - Math.max(0, h - 14) * 0.08), B: Math.min(1.15, 0.6 + Math.max(0, h - 10) * 0.09)};
+        for (const s of [strA, strB]) for (const p of s.panels) {
+            if (!p) continue;
+            const shaded = p.id === 'A-05' && h > 13;
+            out[p.id] = {output: Math.round(kw / 21 * 1000 * tilt[s.id] * jitter(p.id) * (shaded ? 0.25 : 1)), shaded};
+        }
+        return out;
+    };
+    const roof = new SolarRoof($('roof'), {theme: dark ? 'dark' : 'light', strings: [strA, strB].map((s) => ({...s, panels: s.panels.map((p) => p ?? {id: '', output: 0})})), max: PANEL_W});
+    let pickedPanel = q.get('panel') ?? 'A-04';
+    const pChart = new LineChart($('pChart'), {theme: chartTheme(), xRange: {min: 6, max: 20}, xFormat: (v) => fmtH(v), yFormat: (v) => v.toFixed(0), legend: false, grid: false});
+    const days = new BarChart($('days'), {theme: chartTheme(), yFormat: (v) => v.toFixed(0), legend: false, rotateLabels: 0});
+    const record = new LineChart($('record'), {theme: chartTheme(), xRange: {min: 4, max: 22}, xFormat: (v) => fmtH(v), legend: false, grid: false});
+    roof.on('panelClick', (e) => { pickedPanel = e.panel.id; paintProduction(); });
+    $('roofView').onclick = (e) => {
+        const v = e.target.dataset.v; if (!v) return;
+        [...$('roofView').children].forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+        roof.setView(v);
+    };
+
+    // ── battery ──
+    const socChart = new LineChart($('soc'), {theme: chartTheme(), xRange: {min: 0, max: 24}, yRange: {min: 0, max: 100}, xFormat: (v) => fmtH(v), yFormat: (v) => v + '%', legend: false});
+    const batBars = new BarChart($('batBars'), {theme: chartTheme(), mode: 'stacked', yFormat: (v) => v.toFixed(0), legend: false, rotateLabels: 0, animate: false});
+    const health = new LineChart($('health'), {theme: chartTheme(), xLabels: ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'],
+        yRange: {min: 94, max: 100.5}, yFormat: (v) => v.toFixed(0) + '%', legend: false});
+    health.setSeries([{y: [100, 99.8, 99.5, 99.3, 99.0, 98.8, 98.5, 98.2, 97.9, 97.7, 97.4, 97.2], color: '#10b981', width: 2, highlight: 11,
+        fill: ['rgba(16,185,129,.22)', 'rgba(16,185,129,0)']},
+        {y: [100, 99.6, 99.2, 98.8, 98.4, 98.0, 97.6, 97.2, 96.8, 96.4, 96.0, 95.6], color: '#9aa1ad', width: 1.2, dash: [4, 4]}]);
+    $('batMode').onclick = (e) => {
+        const m = e.target.dataset.m; if (!m) return;
+        batMode = m;
+        [...$('batMode').children].forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+        resimulate(`Battery mode: ${e.target.textContent}`);
+    };
+    $('reserve').oninput = (e) => {
+        battery.reserve = Number(e.target.value) / 100;
+        resimulate();
+    };
+    $('storm').onclick = () => { $('storm').classList.toggle('on'); };
+
+    // ── billing ──
+    const months = new BarChart($('months'), {theme: darkCardTheme(), categories: ['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'],
+        yFormat: (v) => '$' + v.toFixed(0), legend: false, valueLabels: false, rotateLabels: 0});
+    const balance = new BarChart($('balance'), {theme: chartTheme(), mode: 'stacked', yFormat: (v) => v.toFixed(0), legend: false, rotateLabels: 0});
+
+    const resimulate = (note) => {
+        today = simToday();
+        month[25].totals = today.totals;
+        if (note) addFeed(hour, '⚙', note, 'settings changed', '#64748b');
+        paintAll(true);
+    };
+
+    // ── activity feed from the simulation ──
+    const feed = [];
+    const addFeed = (h, icon, title, sub, color) => {
+        feed.unshift({h, icon, title, sub, color});
+        feed.length = Math.min(feed.length, 5);
+        $('feed').innerHTML = feed.map((f) => `<li><span class="ic" style="background:color-mix(in srgb,${f.color} 15%,transparent);color:${f.color}">${f.icon}</span>
+            <div><b>${f.title}</b><small>${f.sub}</small></div><time>${fmtH(f.h)}</time></li>`).join('');
+    };
+    const events = (from, to) => {
+        // walk the samples between two hours and report what changed
+        const s = today.samples.filter((x) => x.t > from && x.t <= to);
+        let prev = EnergyModel.at(today.samples, from);
+        for (const x of s) {
+            if (prev) {
+                if (prev.grid > -0.05 && x.grid <= -0.05) addFeed(x.t, '↗', 'Exporting surplus to the grid', `${(-x.grid).toFixed(2)} kW · credit ${money(-x.grid * FEED_IN)}/h`, '#f5a524');
+                if (prev.grid < 0.05 && x.grid >= 0.05 && x.t > 6) addFeed(x.t, '↙', 'Importing from the grid', `${x.grid.toFixed(2)} kW at ${money(x.price)}/kWh`, '#64748b');
+                for (const lvl of [0.5, 0.75, 1]) if (prev.soc < lvl - 0.001 && x.soc >= lvl - 0.001) addFeed(x.t, '▮', `Battery passed ${Math.round(lvl * 100)}%`, lvl === 1 ? 'full — surplus goes to the grid' : 'charging from solar', '#8b5cf6');
+                if (prev.ev < 0.05 && x.ev >= 0.05) addFeed(x.t, '⚡', 'EV charging from solar', `${x.ev.toFixed(1)} kW · surplus only`, '#10b981');
+                if (prev.ev >= 0.05 && x.ev < 0.05) addFeed(x.t, '⚡', 'EV charging paused', 'not enough surplus', '#10b981');
+                if (Math.abs(x.t - today.totals.peakAt) < 0.05) addFeed(x.t, '☀', 'Peak production reached', `${x.solar.toFixed(2)} kW`, '#f5a524');
+                if (prev.solar > 0.02 && x.solar <= 0.02) addFeed(x.t, '☾', 'Panels asleep', `${today.totals.produced.toFixed(1)} kWh today`, '#64748b');
+            }
+            prev = x;
+        }
+    };
+
+    // ── painters ──
+    const paintOverview = () => {
+        const s = EnergyModel.at(today.samples, hour);
+        const so = EnergyModel.until(today, hour, FEED_IN);
+        const fc = forecast.totals.produced;
+        const dt = new Date(2026, 9, 26, Math.floor(hour), Math.round((hour % 1) * 60));
+        $('date').textContent = dt.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'}).toUpperCase() + ' · ' + fmtH(hour);
+        $('greet').innerHTML = `${hour < 5 || hour >= 22 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'},<br>Jonas`;
+        const self = s.home + s.ev > 0 ? Math.max(0, Math.min(1, 1 - Math.max(0, s.grid) / (s.home + s.ev))) : 1;
+        $('mood').textContent = s.solar > s.home + s.ev ? 'Your home is running on sunshine. Solar covers everything you use right now.'
+            : s.solar > 0.1 ? 'Solar covers part of what you use; the rest comes from the battery and the grid.'
+                : s.battery < -0.05 ? 'The sun is down — the battery is carrying the house.' : 'Quiet hours: the house draws from the grid at the off-peak rate.';
+        $('nowKw').innerHTML = `${s.solar.toFixed(2)}<small>kW</small>`;
+        $('selfPill').textContent = `${Math.round(self * 100)}% self-powered`;
+        $('gridPill').textContent = s.grid < -0.02 ? `Exporting ${(-s.grid).toFixed(2)} kW` : s.grid > 0.02 ? `Importing ${s.grid.toFixed(2)} kW` : 'Grid idle';
+        $('liveKw').textContent = `${s.solar.toFixed(1)} kW`;
+        $('clock').value = String(Math.round(hour * 60));
+        $('clockTxt').textContent = fmtH(hour);
+        const irr = Math.round(s.solar / SYSTEM.peak * 960);
+        $('wxSub').textContent = `${irr} W/m² · UV ${Math.max(0, Math.round(irr / 160))}`;
+        $('temp').textContent = `${Math.round(13 + 8 * Math.sin(Math.PI * Math.max(0, (hour - 6) / 16)))}°`;
+        $('wbars').innerHTML = Array.from({length: 14}, (_, i) => {
+            const h = 6 + i; const v = EnergyModel.solarAt(h, {...SYSTEM, clouds: 0.12, seed: 26}) / SYSTEM.peak;
+            return `<i style="height:${Math.max(4, v * 100)}%;opacity:${h <= hour ? .9 : .3}"></i>`;
+        }).join('');
+        document.body.classList.toggle('night', !dark && (hour < SYSTEM.sunrise || hour > SYSTEM.sunset));
+
+        house.setHour(hour).setSoc(s.soc);
+        if (mode === 'live') {
+            house.setFlows(s);
+        } else {
+            house.setFlows({solar: so.produced, home: so.consumed - today.samples.filter((x) => x.t <= hour).reduce((a, x) => a + x.ev / 12, 0),
+                ev: today.samples.filter((x) => x.t <= hour).reduce((a, x) => a + x.ev / 12, 0), battery: so.charged - so.discharged, grid: so.imported - so.exported});
+        }
+
+        $('todayKwh').innerHTML = `${so.produced.toFixed(1)}<small>kWh</small>`;
+        $('fcSub').textContent = `of ${fc.toFixed(1)} kWh forecast`;
+        $('fcPct').innerHTML = `<b>${Math.round(so.produced / fc * 100)}%</b> of forecast · ${Math.max(0, SYSTEM.sunset - hour).toFixed(1)} h sun left`;
+        $('peakPill').textContent = `Peak ${today.totals.peakSolar.toFixed(2)} kW · ${fmtH(today.totals.peakAt)}`;
+        $('hourbars').innerHTML = Array.from({length: 13}, (_, i) => {
+            const h = 7 + i; const kwh = today.samples.filter((x) => x.t >= h && x.t < h + 1).reduce((a, x) => a + x.solar / 12, 0);
+            return `<i class="${h + 1 > hour ? 'f' : ''}" style="height:${Math.max(3, kwh / 7 * 100)}%" title="${h}:00 · ${kwh.toFixed(1)} kWh"></i>`;
+        }).join('');
+
+        ring.setValues([s.soc * 100]);
+        const charging = s.battery > 0.02, discharging = s.battery < -0.02;
+        $('batSub').textContent = charging ? (s.grid > 0.02 ? 'Charging from the grid (off-peak)' : 'Charging from solar surplus') : discharging ? 'Powering the house' : s.soc > 0.99 ? 'Full' : 'Holding charge';
+        $('batPill').textContent = `${charging ? '+' : discharging ? '−' : ''}${Math.abs(s.battery).toFixed(2)} kW`;
+        const ttf = EnergyModel.timeToFull(s.soc, s.battery, battery);
+        $('fullBy').innerHTML = s.soc > 0.995 ? 'Full<small>surplus goes to the grid</small>' : isFinite(ttf) ? `${fmtH(hour + ttf)}<small>in ${Math.floor(ttf)} h ${Math.round((ttf % 1) * 60)} min</small>` : `–<small>not charging</small>`;
+        $('reserveTxt').innerHTML = `${Math.round(battery.reserve * 100)}%<small>${(battery.reserve * battery.capacity).toFixed(1)} kWh kept</small>`;
+        const cover = battery.capacity * s.soc / 0.75;
+        $('cover').innerHTML = `≈ ${Math.round(cover)} h<small>essential loads</small>`;
+
+        // production vs consumption
+        const past = today.samples.filter((x) => x.t <= hour);
+        const idx = past.length - 1;
+        pvc.setSeries([
+            {x: forecast.samples.map((x) => x.t), y: forecast.samples.map((x) => x.solar), color: css('--faint'), width: 1.2, dash: [4, 4]},
+            {x: past.map((x) => x.t), y: past.map((x) => x.solar), color: '#f5a524', width: 2, fill: ['rgba(245,165,36,.35)', 'rgba(245,165,36,0)'], highlight: idx >= 0 ? idx : undefined},
+            {x: past.map((x) => x.t), y: past.map((x) => x.home + x.ev), color: '#3b82f6', width: 1.6}
+        ]);
+        // savings
+        let acc = 0;
+        const cum = today.samples.map((x) => { acc += ((x.home + x.ev) * x.price - (Math.max(0, x.grid) * x.price - Math.max(0, -x.grid) * FEED_IN)) / 12; return acc; });
+        const cp = cum.slice(0, Math.max(1, idx + 1));
+        $('saved').textContent = money(so.savings);
+        const monthSaved = month.slice(0, 25).reduce((a, d) => a + d.totals.savings, 0) + so.savings;
+        $('savedMonth').textContent = money(monthSaved);
+        $('savePill').textContent = `↗ ${Math.round(so.savings / Math.max(0.01, so.costWithout) * 100)}%`;
+        saveChart.setSeries([{x: today.samples.slice(0, cp.length).map((x) => x.t), y: cp, color: '#10b981', width: 2, fill: ['rgba(16,185,129,.25)', 'rgba(16,185,129,0)']}]);
+        $('co2').textContent = `${(so.produced * 0.38).toFixed(1)} kg`;
+        $('trees').textContent = `${Math.round(so.produced * 0.38 * 365 / 21)} /yr`;
+    };
+
+    const paintProduction = () => {
+        const s = EnergyModel.at(today.samples, hour);
+        const so = EnergyModel.until(today, hour, FEED_IN);
+        const outs = panelOutputs(hour);
+        roof.setOutputs(outs);
+        const st = roof.stats();
+        $('best').textContent = `${st.best?.output ?? 0} W`; $('bestId').textContent = st.best?.id ?? '';
+        $('avg').textContent = `${Math.round(st.mean)} W`;
+        $('low').textContent = `${st.worst?.output ?? 0} W`; $('lowId').textContent = (st.worst?.id ?? '') + (outs[st.worst?.id]?.shaded ? ' · shaded' : '');
+        $('ctemp').textContent = `${Math.round(14 + s.solar * 4)} °C`;
+        $('kOut').innerHTML = `${s.solar.toFixed(2)}<small> kW</small>`;
+        $('kToday').innerHTML = `${so.produced.toFixed(1)}<small> kWh</small>`;
+        const mTotal = month.slice(0, 25).reduce((a, d) => a + d.totals.produced, 0) + so.produced;
+        $('kMonth').innerHTML = `${mTotal.toFixed(0)}<small> kWh</small>`;
+        $('prodLead').textContent = hour > 13 && hour < SYSTEM.sunset ? 'Both strings track within 3 % of forecast. One panel is shaded by the chimney after 13:00.'
+            : s.solar > 0.05 ? 'Both strings track within 3 % of forecast.' : 'The array is asleep until sunrise.';
+        const sum = (id) => Object.entries(outs).filter(([k]) => k.startsWith(id)).reduce((a, [, v]) => a + v.output, 0) / 1000;
+        const a = sum('A'), b = sum('B'), tot = Math.max(0.001, a + b);
+        $('strings').innerHTML = [['A', 'South roof · 30° · 13 panels', a, 384], ['B', 'West garage · 22° · 8 panels', b, 236]].map(([id, sub, kw, v]) =>
+            `<div class="string"><i>${id}</i><div><b>String ${id}</b> · ${v} V · ${(kw * 1000 / v).toFixed(1)} A<br>${sub} · ${Math.round(kw / tot * 100)}%
+            <div class="bar"><i style="width:${Math.round(kw / tot * 100)}%"></i></div></div><div class="kw">${kw.toFixed(2)} kW</div></div>`).join('');
+        // picked panel
+        const pid = outs[pickedPanel] ? pickedPanel : 'A-04';
+        const sid = pid[0];
+        const curve = [];
+        for (let h = 6; h <= 20; h += 0.25) curve.push([h, panelOutputs(h)[pid].output]);
+        const kwh = curve.filter(([h]) => h <= hour).reduce((x, [, w]) => x + w / 4000, 0);
+        const mean = Object.entries(outs).filter(([k]) => k[0] === sid).reduce((x, [, v], _, arr) => x + v.output / arr.length, 0);
+        $('pTitle').textContent = `Panel ${pid}`;
+        $('pSub').textContent = `String ${sid} · ${PANEL_W} W mono PERC`;
+        $('pTag').textContent = outs[pid].shaded ? 'Shaded' : outs[pid].output >= (st.best?.output ?? 0) ? 'Top performer' : 'Normal';
+        $('pOut').textContent = `${outs[pid].output} W`;
+        $('pToday').textContent = `${kwh.toFixed(2)} kWh`;
+        const vs = mean > 0 ? (outs[pid].output / mean - 1) * 100 : 0;
+        $('pVs').textContent = `${vs >= 0 ? '+' : ''}${vs.toFixed(1)} %`;
+        roof.select(pid);
+        const pastIdx = curve.filter(([h]) => h <= hour).length - 1;
+        pChart.setSeries([{x: curve.map((c) => c[0]), y: curve.map((c) => c[1]), color: '#f5a524', width: 1.8, fill: ['rgba(245,165,36,.25)', 'rgba(245,165,36,0)'],
+            highlight: pastIdx >= 0 ? pastIdx : undefined}]);
+        // month bars
+        const vals = month.map((d, i) => i === 25 ? so.produced : d.totals.produced);
+        days.setData([{series: [{name: 'kWh', values: vals, color: '#f5a524'}]}], month.map((d) => d.day % 5 === 1 ? String(d.day) : ''));
+        $('monthSub').textContent = `October 2026 · kWh per day · ${vals.reduce((a, v) => a + v, 0).toFixed(0)} kWh so far`;
+        // record
+        const recordDay = EnergyModel.simulate({solar: {peak: 7.2, sunrise: 5.3, sunset: 21.6, clouds: 0, seed: 1}, battery, tariff: TARIFF});
+        record.setSeries([
+            {x: recordDay.samples.map((x) => x.t), y: recordDay.samples.map((x) => x.solar), color: '#f5a524', width: 1.8, fill: ['rgba(245,165,36,.25)', 'rgba(245,165,36,0)']},
+            {x: forecast.samples.map((x) => x.t), y: forecast.samples.map((x) => x.solar), color: css('--ink'), width: 1.6}]);
+        $('vsRecord').textContent = `${forecast.totals.produced.toFixed(1)} kWh · ${Math.round(forecast.totals.produced / 52.6 * 100)}%`;
+    };
+
+    const paintBattery = () => {
+        const s = EnergyModel.at(today.samples, hour);
+        $('cellFill').style.height = `${s.soc * 100}%`;
+        $('cellPct').innerHTML = `<div>${Math.round(s.soc * 100)}%<small>${(s.soc * battery.capacity).toFixed(1)} of ${battery.capacity} kWh</small></div>`;
+        $('cellRes').style.bottom = `${battery.reserve * 186 + 2}px`;
+        $('cellRes').querySelector('span').textContent = `Reserve ${Math.round(battery.reserve * 100)}%`;
+        $('cellState').textContent = s.battery > 0.02 ? `Charging +${s.battery.toFixed(2)} kW` : s.battery < -0.02 ? `Discharging −${(-s.battery).toFixed(2)} kW` : 'Idle';
+        const ttf = EnergyModel.timeToFull(s.soc, s.battery, battery);
+        $('fullIn').textContent = s.soc > 0.995 ? 'full' : isFinite(ttf) ? `${Math.floor(ttf)} h ${Math.round((ttf % 1) * 60)} min` : '–';
+        $('cover2').textContent = `≈ ${Math.round(battery.capacity * s.soc / 0.75)} h`;
+        $('kStored').innerHTML = `${(s.soc * battery.capacity).toFixed(1)}<small> kWh</small>`;
+        $('kPower').innerHTML = `${s.battery >= 0 ? '+' : '−'}${Math.abs(s.battery).toFixed(2)}<small> kW</small>`;
+        const full = today.samples.find((x) => x.soc > 0.995);
+        $('batLead').textContent = s.battery > 0.02 ? `Charging from solar surplus${full ? ` — full by ${fmtH(full.t)}, then the excess flows to the grid` : ''}.`
+            : s.battery < -0.02 ? 'Discharging to cover the house while the sun is low.' : 'Holding its charge.';
+        const past = today.samples.filter((x) => x.t <= hour), idx = past.length - 1;
+        socChart.setSeries([
+            {x: today.samples.map((x) => x.t), y: today.samples.map((x) => x.soc * 100), color: '#a78bfa', width: 1.2, dash: [4, 4]},
+            {x: past.map((x) => x.t), y: past.map((x) => x.soc * 100), color: '#8b5cf6', width: 2, fill: ['rgba(139,92,246,.25)', 'rgba(139,92,246,0)'], highlight: idx >= 0 ? idx : undefined},
+            {x: [0, 24], y: [battery.reserve * 100, battery.reserve * 100], color: css('--faint'), width: 1, dash: [2, 3]}]);
+        const hourly = Array.from({length: 24}, (_, h) => today.samples.filter((x) => x.t >= h && x.t < h + 1).reduce((a, x) => a + x.battery / 12, 0));
+        batBars.setData([{series: [{name: 'Charging', values: hourly.map((v) => Math.max(0, v)), color: '#a78bfa'},
+            {name: 'Discharging', values: hourly.map((v) => Math.min(0, v)), color: '#60a5fa'}]}], hourly.map((_, h) => h % 6 === 0 ? `${String(h).padStart(2, '0')}:00` : ''));
+        $('resPct').innerHTML = `${Math.round(battery.reserve * 100)}<small>%</small>`;
+        $('kept').textContent = `${(battery.reserve * battery.capacity).toFixed(1)} kWh`;
+        $('essential').textContent = `≈ ${Math.round(battery.reserve * battery.capacity / 0.75)} h`;
+    };
+
+    const paintBilling = () => {
+        const so = EnergyModel.until(today, hour, FEED_IN);
+        const totals = month.map((d, i) => i === 25 ? so : d.totals);
+        const sum = (k) => totals.reduce((a, t) => a + t[k], 0);
+        const saved = sum('savings'), imp = sum('imported'), exp = sum('exported'), cost = sum('cost'), without = sum('costWithout');
+        const scale = 31 / 26;
+        $('bSaved').textContent = money(saved);
+        $('bSavedSub').textContent = `${Math.round(saved / without * 100)}% of the bill without solar`;
+        $('bImport').innerHTML = `${imp.toFixed(0)} <small style="font-size:14px">kWh</small>`;
+        $('bImportSub').textContent = `${money(totals.reduce((a, t) => a + t.cost + t.exported * FEED_IN, 0))} at TOU rates`;
+        $('bExport').innerHTML = `${exp.toFixed(0)} <small style="font-size:14px">kWh</small>`;
+        $('bExportSub').textContent = `−${money(exp * FEED_IN)} credit at ${money(FEED_IN)}/kWh`;
+        $('bBill').textContent = money(cost * scale + 9.5);
+        $('bBillSub').textContent = `vs ${money(without * scale + 9.5)} without solar · incl. $9.50 service`;
+        $('billLead').textContent = `October is on track for ${money(cost * scale + 9.5)} — ${Math.round((1 - (cost + 9.5 / scale) / (without + 9.5 / scale)) * 100)}% less than without solar.`;
+        // earlier months scaled from this one by an invented seasonal shape
+        const seasonal = [0.62, 0.45, 0.42, 0.58, 0.88, 1.15, 1.35, 1.45, 1.5, 1.4, 1.2];
+        const monthsVals = [...seasonal.map((f) => f * 230), saved * scale];
+        months.setData([{series: [{name: 'Saved', values: monthsVals.map((v) => Math.round(v * 100) / 100), color: '#10b981'}]}]);
+        $('yearSaved').textContent = '$' + Math.round(monthsVals.reduce((a, v) => a + v, 0)).toLocaleString('en-US');
+        balance.setData([{series: [{name: 'Export', values: totals.map((t) => t.exported), color: '#f5a524'},
+            {name: 'Import', values: totals.map((t) => -t.imported), color: '#64748b'}]}], month.map((d) => d.day % 5 === 1 ? String(d.day) : ''));
+        $('netKwh').textContent = `${exp - imp >= 0 ? '+' : '−'}${Math.abs(exp - imp).toFixed(0)} kWh`;
+        $('netTxt').textContent = exp >= imp ? 'net exporter this month' : 'net importer this month';
+        // tariff timeline
+        const imps = Array.from({length: 24}, (_, h) => today.samples.filter((x) => x.t >= h && x.t < h + 1).reduce((a, x) => a + Math.max(0, x.grid) / 12, 0));
+        const mx = Math.max(0.5, ...imps);
+        $('hbars').innerHTML = imps.map((v, h) => `<i class="${h <= hour && hour < h + 1 ? 'cur' : ''}" style="height:${Math.max(2, v / mx * 100)}%;opacity:${h < hour ? 1 : .45}" title="${h}:00 · ${v.toFixed(2)} kWh"></i>`).join('');
+        const colors = {'Off-peak': ['#d1fae5', '#065f46'], 'Mid-peak': ['#fef3c7', '#92400e'], 'Peak': ['#1f2937', '#fff']};
+        $('bands').innerHTML = TARIFF.map((p) => `<div style="width:${(p.to - p.from) / 24 * 100}%;background:${colors[p.label][0]};color:${colors[p.label][1]}">${money(p.price)}<small>${p.label}</small></div>`).join('')
+            + `<div class="now" style="left:${hour / 24 * 100}%"><span>${fmtH(hour)}</span></div>`;
+        const cur = TARIFF.filter((p) => hour >= p.from && hour < p.to).pop();
+        $('nowRate').textContent = `Now · ${cur.label} · ${money(cur.price)}/kWh`;
+        const offPeak = imps.reduce((a, v, h) => a + (EnergyModel.priceAt(h + 0.5, TARIFF) <= 0.12 ? v : 0), 0), allImp = imps.reduce((a, v) => a + v, 0);
+        const peakCover = today.samples.filter((x) => x.t >= 16 && x.t < 21 && x.grid < 0.05).length / 60;
+        $('tariffNote').innerHTML = `<b style="color:var(--ink)">${Math.round(offPeak / Math.max(0.01, allImp) * 100)}%</b> of today's grid energy bought off-peak · the battery covers <b style="color:var(--ink)">${Math.round(peakCover * 100)}%</b> of the 16:00–21:00 peak`;
+        $('invoices').innerHTML = [['October 2026', 'SLR-2610 · estimate', money(cost * scale + 9.5), 'Pending', 1], ['September 2026', 'SLR-2609 · 132 kWh in · 251 kWh out', '$18.42', 'Paid', 0],
+            ['August 2026', 'SLR-2608 · 98 kWh in · 302 kWh out', '$9.86', 'Paid', 0], ['July 2026', 'SLR-2607 · 104 kWh in · 318 kWh out', '$11.02', 'Paid', 0]].map(([m, sub, amt, st, curr]) =>
+            `<div class="${curr ? 'cur' : ''}"><span>▤</span><div><b>${m}</b>${sub}</div><div class="amt"><b>${amt}</b><span style="color:${st === 'Paid' ? '#059669' : '#b45309'}">● ${st}</span></div></div>`).join('');
+    };
+
+    let view = 'overview';
+    const paintAll = () => {
+        paintOverview();
+        if (view === 'production') paintProduction();
+        if (view === 'battery') paintBattery();
+        if (view === 'billing') paintBilling();
+    };
+    const setView = (v) => {
+        view = v;
+        [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+        document.querySelectorAll('.view').forEach((s) => s.classList.toggle('on', s.id === `v-${v}`));
+        paintAll();
+        window.dispatchEvent(new Event('resize'));
+        syncUrl();
+    };
+    $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); };
+    $('mode').onclick = (e) => {
+        const m = e.target.dataset.m; if (!m) return;
+        mode = m;
+        [...$('mode').children].forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+        house.setFormat(m === 'today' ? kwh : null);
+        paintOverview();
+    };
+    // "Today" shows kWh instead of kW in the house labels
+    const kwh = (v) => `${v.toFixed(1)} kWh`;
+    $('clock').oninput = (e) => { const h0 = hour; hour = Number(e.target.value) / 60; if (hour > h0) events(h0, hour); paintAll(); syncUrl(); };
+
+    $('theme').onclick = () => {
+        dark = !dark;
+        document.body.classList.toggle('dark', dark);
+        $('theme').textContent = dark ? 'Light' : 'Dark';
+        house.setTheme(dark ? 'dark' : 'light');
+        roof.setTheme(dark ? 'dark' : 'light');
+        ring.setTheme(dark ? 'dark' : 'light');
+        for (const c of [pvc, saveChart, pChart, days, record, socChart, batBars, health, balance]) c.setTheme(chartTheme());
+        paintAll();
+        syncUrl();
+    };
+    $('theme').textContent = dark ? 'Light' : 'Dark';
+    $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; syncUrl(); };
+    $('play').textContent = playing ? 'Pause' : 'Play';
+
+    const syncUrl = () => {
+        const u = new URL(location.href);
+        u.searchParams.set('view', view);
+        u.searchParams.set('t', hour.toFixed(2));
+        dark ? u.searchParams.set('theme', 'dark') : u.searchParams.delete('theme');
+        playing ? u.searchParams.delete('live') : u.searchParams.set('live', '0');
+        history.replaceState(null, '', u);
+    };
+
+    // live clock: one simulated minute per real second, a fresh frame every 2 s
+    setInterval(() => {
+        if (!playing) return;
+        const h0 = hour;
+        hour = (hour + 2 / 60) % 24;
+        if (hour > h0) events(h0, hour);
+        paintAll();
+    }, 2000);
+
+    // seed the feed with what happened since 10:00, then start
+    events(0, hour);
+    setView(q.get('view') ?? 'overview');
+    if (q.get('panel')) pickedPanel = q.get('panel');
+    if (q.get('roof') === 'plan') $('roofView').querySelector('[data-v=plan]').click();
+    window.solar = {house, roof, today, EnergyModel};
+})();
+</script>
+</body>
+</html>
