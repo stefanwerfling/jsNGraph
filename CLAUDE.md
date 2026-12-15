@@ -806,6 +806,28 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   levels/aisles/bays; pallet / crane cards with own product drawings; `?select=STK-…|crane10|pallet&fault=1&axis=z&lo=&hi=
   &intro=0&still=1`, `window.warehouse`).
 
+- `arch/` — `ArchDiagram` (subpath `jsngraph/arch`): an architecture map of a code base (after a GitDiagram page, own
+  design + invented data). `ArchData {groups (label, color, row), nodes (label, file, group, kind component|actor, row,
+  note, url, data), edges (from, to, label, style solid|dashed)}`. DOM cards (title + monospace file, broken only after
+  "/" via `<wbr>`; measured at `max-content`, estimated without a layout engine) + two SVG layers (tinted group frames with
+  an uppercase mono caption; edges with arrowheads, a transparent hit path and labels on a plate in the colour underneath)
+  on a stage moved by `view/Camera`. Pure `ArchLayout`: two-level layered layout top → bottom — each group laid out alone
+  (rows = longest path of its inner edges, barycentre sweeps, cards pulled under their parents by `place1d`), then groups
+  and loose nodes as units the same way; `ranks` breaks cycles by a DFS in input order, pulls sources down to just above
+  their first successor, `row` fixes a unit's layer; `labelAt` = segment midpoints (longest first) clear of cards and
+  earlier labels. Pure `ArchRouter`: sides by relative position, ports spread per side in the order of the far ends and
+  snapped to the grid, then A* per edge on an 8 px grid (state = cell + heading; costs for turns, running along / crossing
+  earlier edges, entering a foreign group frame; cards + clearance blocked; short edges first; fallback Z route),
+  `simplify`, rounded `path`. Viewer: drag pans, wheel zooms only with Ctrl/⌘ or pinch (`wheel` 'ctrl' | 'always' |
+  'none') so a page keeps scrolling, double-click fits; `autoHeight` sizes the element to the diagram at the fitted width
+  (`padTop` for an overlay toolbar, `setAutoHeight(false)` for fullscreen); hover lights a card's edges (violet, bold
+  labels), `select`, `highlight(ids)` dims the rest, `trace(edgeIds)` = marching dashes, `focus`, `zoomTo`/`zoomBy`/`fit`,
+  `edgesOf`, `getLayout`, static `toMermaid`; themes light (lavender) / dark / auto via `--ad-*` + `:where()` sheet
+  (`ArchStyles`). `test/Arch.test.ts`. Example: `examples/repodiagram.html` (invented repo "fernhollow / kestrel", a
+  self-hosted file sync server: 5 groups, 25 parts, 31 connections; zoom bar, file panel with uses / used-by, tour of one
+  upload, Info / Export (Mermaid, JSON, SVG wiring) / Re-layout, write-up with entry points and component / connection
+  lists; `?select=&fly=1&tour=n&theme=dark`, `window.diagram`).
+
 ## Commands
 
 - `npm run dev` — `tsup --watch`. `npm run build` — `dist/index.{js,cjs,d.ts}` (npm) +

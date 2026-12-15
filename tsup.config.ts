@@ -18,6 +18,7 @@ export default defineConfig([
             rack: 'src/rack.ts',
             lab: 'src/lab.ts',
             warehouse: 'src/warehouse.ts',
+            arch: 'src/arch.ts',
             energy: 'src/energy.ts',
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',

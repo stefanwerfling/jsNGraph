@@ -74,6 +74,11 @@
       "import": "./dist/warehouse.js",
       "require": "./dist/warehouse.cjs"
     },
+    "./arch": {
+      "types": "./dist/arch.d.ts",
+      "import": "./dist/arch.js",
+      "require": "./dist/arch.cjs"
+    },
     "./energy": {
       "types": "./dist/energy.d.ts",
       "import": "./dist/energy.js",
