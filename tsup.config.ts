@@ -20,6 +20,7 @@ export default defineConfig([
             warehouse: 'src/warehouse.ts',
             arch: 'src/arch.ts',
             energy: 'src/energy.ts',
+            office: 'src/office.ts',
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',
             ocean: 'src/ocean.ts',

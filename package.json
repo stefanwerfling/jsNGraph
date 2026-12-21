@@ -84,6 +84,11 @@
       "import": "./dist/energy.js",
       "require": "./dist/energy.cjs"
     },
+    "./office": {
+      "types": "./dist/office.d.ts",
+      "import": "./dist/office.js",
+      "require": "./dist/office.cjs"
+    },
     "./vfx": {
       "types": "./dist/vfx.d.ts",
       "import": "./dist/vfx.js",

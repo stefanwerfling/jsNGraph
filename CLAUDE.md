@@ -828,6 +828,31 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   upload, Info / Export (Mermaid, JSON, SVG wiring) / Re-layout, write-up with entry points and component / connection
   lists; `?select=&fly=1&tour=n&theme=dark`, `window.diagram`).
 
+- `office/` — `OfficeFloor` (subpath `jsngraph/office`): an office floor for a badge / attendance dashboard (after a
+  reel of a Three.js office template, own design + invented data, no Three.js). Canvas on `ChartSurface` through
+  `Camera3D` up 'z' (metres) + `Camera3DControls`; boxes painted in `RackGeometry.paintOrder` (which got an `eps`
+  argument — 0.5 = mm for racks, 1e-4 here). Plan `OfficePlan {width, depth, zones (team tint + name/“n / m desks” printed
+  on the floor), desks (facing 0/90/180/270, kind fixed/hot), rooms (cut-away walls, `doors` gaps, table + chairs), props,
+  entrance, reader}`. Desk = panel legs, top (id printed on it), monitor whose screen takes the sitter's colour, chair;
+  people = billboard torso + head with initials. `setOccupant(desk, occ, {animate})` (fill = light column + floor rings +
+  pop-in; leave = fade), `setOccupants`, `walk(occ, {from, to, speed, vacate})` → Promise (A* route, dashed route ahead +
+  target ring, seats on arrival, `arrive` event), `pulseReader`, `select`/`highlight` (desk / zone / team / occupant ids),
+  `focus` (desk / zone / room / 'all'), `resetView`, `deskPoint`, `deskAtScreen`, `setPadding`, `setLabels` (name pills,
+  weak ones dropped when they overlap), `setPaused`/`advance`, dark/light `OfficeThemeTokens`. Home pose via static `fitView`
+  (projected floor box fills the padded viewport, then the target's screen point is shifted to centre it). Events
+  `deskHover`/`deskClick`/`zoneClick`/`roomClick`/`backgroundClick`/`select`/`arrive`/`viewChange`. Pure `OfficeLayout`
+  (`seat`, `footprint`, `deskBoxes`, `walls`, `roomFurniture`, `propBox`, `bench` = facing rows, `zoneAt`/`roomAt`/`deskAt`,
+  `grid` + `route` = 8-neighbour A* without corner cutting, string-pulled; `along`, `pathLength`, `clear`) and pure
+  `OfficeRoster` (teams, people with own desks, visits, leave, remote days; `tap` in/out hands out own desk → free hot /
+  ownerless desk in the team zone → anywhere, `full`; `move` re-seats into the new zone; `approve`/`decline`; `status`
+  office › leave › remote › absent, `attendance`, `hourly`, `utilisation`; UTC day helpers `days`/`monday`/`shift`/
+  `workdays`/`clock`). Tests `test/Office.test.ts`, `test/OfficeDom.test.ts`. Example: `examples/office.html` (invented
+  “Tidewell Studio · Level 4”: 41 people in 5 teams, 42 desks, simulated day at 1 min/s with arrivals walking in, badge
+  card, activity log, KPIs, roster with team selects, leave requests, stacked attendance BarChart over three weeks with
+  booked/remote/leave, hourly LineChart; “Play the story” = Jonas taps in → A3 fills → moved to Data → Priya's leave
+  approved and shown in the chart; phone view turns the floor lengthwise; `?story=1&t=HH:MM&live=0&team=&select=&theme=light`,
+  `window.floor`/`window.roster`).
+
 ## Commands
 
 - `npm run dev` — `tsup --watch`. `npm run build` — `dist/index.{js,cjs,d.ts}` (npm) +

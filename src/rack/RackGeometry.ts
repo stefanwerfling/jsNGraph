@@ -309,9 +309,9 @@ export class RackGeometry {
     /**
      * Painting order of two disjoint boxes: they are split by an axis plane and the
      * box on the eye's side is drawn later. true = a first, false = b first, null = they overlap.
+     * `eps` = how far boxes may interpenetrate and still count as split (scene units; default 0.5 = mm).
      */
-    public static before(a: RackBox, b: RackBox, eye: Readonly<RackVec>): boolean | null {
-        const eps = 0.5;
+    public static before(a: RackBox, b: RackBox, eye: Readonly<RackVec>, eps = 0.5): boolean | null {
 
         if (a.z1 <= b.z0 + eps) {
             return eye[2] > a.z1;
@@ -339,13 +339,13 @@ export class RackGeometry {
      * Back-to-front order of boxes (topological over `before`, ties and overlaps by
      * centre distance, a cycle broken at the farthest box). Returns indices.
      */
-    public static paintOrder(boxes: ReadonlyArray<RackBox>, eye: Readonly<RackVec>): number[] {
+    public static paintOrder(boxes: ReadonlyArray<RackBox>, eye: Readonly<RackVec>, eps = 0.5): number[] {
         const n = boxes.length, indeg = new Array<number>(n).fill(0), queued = new Array<boolean>(n).fill(false);
         const next: number[][] = boxes.map(() => []);
 
         for (let i = 0; i < n; i++) {
             for (let j = i + 1; j < n; j++) {
-                const r = RackGeometry.before(boxes[i]!, boxes[j]!, eye);
+                const r = RackGeometry.before(boxes[i]!, boxes[j]!, eye, eps);
 
                 if (r === true) {
                     next[i]!.push(j);

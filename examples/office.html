@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — office floor</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    body { --page: #0b0f17; --card: #121826; --card2: #171f30; --ink: #e9eef8; --sub: #94a0b8; --faint: #5f6b82; --line: #232c3f;
+        --chip: #1b2335; --accent: #7aa2ff; --ok: #34d399; --remote: #60a5fa; --leave: #f59e0b; --absent: #4b5568; color-scheme: dark; }
+    body.light { --page: #eef1f6; --card: #ffffff; --card2: #f6f8fb; --ink: #172033; --sub: #5d6880; --faint: #9aa3b5; --line: #e1e6ee;
+        --chip: #eef2f7; --accent: #2f5bd3; --absent: #b4bccb; color-scheme: light; }
+    html, body { background: var(--page); color: var(--ink); }
+    html:has(body.light) { background: #eef1f6; }
+    #nav { background: var(--card); border-bottom: 1px solid var(--line); }
+    #nav .brand { color: var(--ink); }
+    .app { max-width: 1480px; margin: 0 auto; padding: 16px 16px 48px; }
+    .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo .mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #5b8cff, #22d3ee); display: grid; place-items: center; }
+    .logo .mark svg { width: 17px; height: 17px; }
+    .logo h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+    .logo h1 span { color: var(--sub); font-weight: 500; }
+    .clock { font: 600 13px ui-monospace, Menlo, monospace; color: var(--sub); background: var(--chip); padding: 5px 10px; border-radius: 8px; }
+    .clock b { color: var(--ink); }
+    .top .tools { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { font: 600 12.5px system-ui; color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 8px;
+        padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: linear-gradient(135deg, #4f7cff, #3b5bdb); color: #fff; border-color: transparent; }
+    .btn.on { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: .5; cursor: default; }
+
+    .grid { display: grid; grid-template-columns: 290px minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+    .card h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--sub); font-weight: 700;
+        display: flex; align-items: center; gap: 8px; }
+    .card h2 .n { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--faint); }
+    .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    /* badge terminal */
+    .terminal { position: relative; padding: 16px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); overflow: hidden; }
+    .reader { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--sub); margin-bottom: 14px; }
+    .reader .led { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); transition: background .2s, box-shadow .2s; }
+    .reader.ok .led { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .reader.bad .led { background: #f87171; box-shadow: 0 0 10px #f87171; }
+    .reader.out .led { background: var(--remote); box-shadow: 0 0 10px var(--remote); }
+    .badge { position: relative; width: 100%; aspect-ratio: 1.58; border-radius: 12px; padding: 14px; color: #fff; overflow: hidden;
+        background: linear-gradient(145deg, #1f2a44, #121a2c); box-shadow: 0 10px 24px rgba(0,0,0,.35); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+    body.light .badge { box-shadow: 0 10px 24px rgba(30,40,80,.18); }
+    .badge .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--team, #5b8cff); }
+    .badge .org { font: 700 10px system-ui; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+    .badge .ava { position: absolute; right: 14px; top: 14px; width: 46px; height: 46px; border-radius: 50%; background: var(--team, #5b8cff);
+        display: grid; place-items: center; font: 700 16px system-ui; border: 2px solid rgba(255,255,255,.8); }
+    .badge .name { position: absolute; left: 18px; bottom: 38px; font: 700 17px system-ui; }
+    .badge .role { position: absolute; left: 18px; bottom: 20px; font-size: 11.5px; opacity: .75; }
+    .badge .no { position: absolute; right: 14px; bottom: 14px; font: 600 10px ui-monospace, monospace; opacity: .6; }
+    .badge .nfc { position: absolute; left: 18px; top: 38px; width: 22px; height: 22px; opacity: .55; }
+    .badge.tap { animation: tap .9s cubic-bezier(.2,.8,.2,1); }
+    @keyframes tap { 0% { transform: none; } 35% { transform: translateY(-10px) rotateX(18deg) scale(.96); } 100% { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .badge.tap { animation: none; } }
+    .result { margin-top: 12px; font-size: 12.5px; color: var(--sub); min-height: 36px; line-height: 1.45; }
+    .result b { color: var(--ink); }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    select { font: 13px system-ui; color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+    .row select { flex: 1; }
+
+    .log { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; font-size: 12.5px; }
+    .log li { display: grid; grid-template-columns: 42px 10px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+    .log li:first-child { border-top: 0; }
+    .log time { font: 600 11px ui-monospace, monospace; color: var(--faint); }
+    .log .dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; }
+    .log span { color: var(--sub); }
+    .log span b { color: var(--ink); font-weight: 600; }
+    .log li.new { animation: fresh 1.4s ease-out; }
+    @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 18%, transparent); } to { background: transparent; } }
+
+    /* floor */
+    .floorcard { padding: 0; overflow: hidden; position: relative; }
+    #floor { height: 660px; }
+    .kpis { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; right: 140px; }
+    .kpi { background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px;
+        padding: 7px 11px; min-width: 86px; }
+    .kpi .v { font: 700 19px system-ui; font-variant-numeric: tabular-nums; }
+    .kpi .v small { font-size: 12px; color: var(--sub); font-weight: 600; }
+    .kpi .l { font-size: 10.5px; color: var(--sub); text-transform: uppercase; letter-spacing: .06em; margin-top: 1px; }
+    .floortools { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; }
+    .legend { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; right: 300px; }
+    .legend button { font: 600 11.5px system-ui; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 99px;
+        background: color-mix(in srgb, var(--card) 86%, transparent); border: 1px solid var(--line); cursor: pointer; }
+    .legend button i { width: 8px; height: 8px; border-radius: 50%; }
+    .legend button.on { border-color: currentColor; }
+    .deskcard { position: absolute; right: 12px; bottom: 12px; width: 270px; background: color-mix(in srgb, var(--card) 92%, transparent);
+        backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; display: none; }
+    .deskcard.show { display: block; }
+    .deskcard .h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+    .deskcard .h .id { font: 700 12px ui-monospace, monospace; background: var(--chip); padding: 2px 7px; border-radius: 6px; }
+    .deskcard .h .x { margin-left: auto; background: none; border: 0; color: var(--sub); cursor: pointer; font-size: 16px; }
+    .deskcard dl { display: grid; grid-template-columns: 74px 1fr; gap: 4px 8px; margin: 10px 0 0; }
+    .deskcard dt { color: var(--sub); }
+    .deskcard dd { margin: 0; }
+    .caption { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); background: rgba(10,14,22,.88); color: #fff; padding: 9px 16px;
+        border-radius: 99px; font: 600 14px system-ui; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+    .caption.show { opacity: 1; }
+
+    /* roster */
+    .team { border-top: 1px solid var(--line); padding: 8px 0 4px; }
+    .team:first-of-type { border-top: 0; padding-top: 0; }
+    .team header { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; cursor: pointer; padding: 2px 0 6px; }
+    .team header i { width: 10px; height: 10px; border-radius: 3px; }
+    .team header span { margin-left: auto; font-weight: 600; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .person { display: grid; grid-template-columns: 9px 1fr auto auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; font-size: 12.5px; cursor: pointer; }
+    .person:hover, .person.sel { background: var(--chip); }
+    .person .st { width: 8px; height: 8px; border-radius: 50%; }
+    .person .desk { font: 600 11px ui-monospace, monospace; color: var(--sub); }
+    .person select { font-size: 11px; padding: 2px 4px; max-width: 92px; }
+    .person.moved { animation: fresh 1.6s ease-out; }
+    .roster { max-height: 330px; overflow: auto; padding-right: 2px; }
+
+    .reqs { max-height: 270px; overflow: auto; padding-right: 2px; }
+    .req { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+    .req:first-of-type { border-top: 0; padding-top: 0; }
+    .req .ava { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 12px system-ui; }
+    .req .who { font-weight: 600; }
+    .req .what { color: var(--sub); margin-top: 2px; }
+    .req .acts { display: flex; gap: 6px; margin-top: 7px; align-items: center; }
+    .req .acts .btn { padding: 4px 10px; font-size: 12px; }
+    .req .chip { font: 700 10.5px system-ui; text-transform: uppercase; letter-spacing: .05em; padding: 3px 8px; border-radius: 99px; }
+    .req .chip.approved { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+    .req .chip.declined { background: color-mix(in srgb, #f87171 18%, transparent); color: #f87171; }
+    .req.settled { opacity: .7; }
+    .req.flash { animation: fresh 1.6s ease-out; }
+
+    /* charts */
+    .charts { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+    .chartbox { height: 270px; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: -2px 0 10px; }
+    .filters button { font: 600 11.5px system-ui; color: var(--sub); background: var(--chip); border: 1px solid transparent; border-radius: 99px; padding: 4px 10px; cursor: pointer; }
+    .filters button.on { color: var(--ink); border-color: var(--line); background: var(--card2); }
+    .filters button i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+    .note { font-size: 12px; color: var(--faint); margin: 8px 0 0; }
+
+    @media (max-width: 1180px) {
+        .grid { grid-template-columns: minmax(0, 1fr) 320px; }
+        .grid > .col:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 820px) {
+        .grid, .charts { grid-template-columns: minmax(0, 1fr); }
+        .grid > .col:first-child { grid-template-columns: minmax(0, 1fr); }
+        #floor { height: 560px; }
+        .legend { right: 12px; bottom: 54px; }
+        .kpis { right: 12px; }
+        .kpi { min-width: 0; padding: 5px 8px; }
+        .kpi .v { font-size: 16px; }
+        .floortools { top: auto; bottom: 12px; }
+        .deskcard { left: 12px; right: 12px; width: auto; bottom: 56px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="office.html" class="active">Office floor</a>
+</nav>
+<div class="app">
+    <div class="top">
+        <div class="logo">
+            <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg></div>
+            <h1>Tidewell Studio <span>· Level 4 · Badge &amp; attendance</span></h1>
+        </div>
+        <div class="clock" id="clock">Wed 13 Jan · <b>08:40</b></div>
+        <div class="tools">
+            <button class="btn primary" id="story">▶ Play the story</button>
+            <button class="btn" id="live">⏸ Pause day</button>
+            <button class="btn" id="fast">×1</button>
+            <button class="btn" id="theme">Light</button>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="col">
+            <section class="card">
+                <h2>Badge reader <span class="n">Main entrance</span></h2>
+                <div class="terminal">
+                    <div class="reader" id="reader"><span class="led"></span><span id="readerText">Waiting for a badge…</span></div>
+                    <div class="badge" id="badge">
+                        <div class="stripe"></div>
+                        <div class="org">Tidewell Studio</div>
+                        <svg class="nfc" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 8.5a5 5 0 0 1 0 7"/><path d="M9.5 6a9 9 0 0 1 0 12"/><path d="M13 3.5a13 13 0 0 1 0 17"/></svg>
+                        <div class="ava" id="bAva">—</div>
+                        <div class="name" id="bName">No badge yet</div>
+                        <div class="role" id="bRole">Tap a badge to check in</div>
+                        <div class="no" id="bNo">#0000</div>
+                    </div>
+                    <div class="result" id="result">The reader hands out the person's own desk when it is free, otherwise a free desk in their team's zone.</div>
+                </div>
+                <div class="row">
+                    <select id="who" aria-label="Person"></select>
+                    <button class="btn" id="tap">Tap</button>
+                </div>
+                <div class="row"><button class="btn" id="random" style="flex:1">Tap a random badge</button></div>
+            </section>
+            <section class="card">
+                <h2>Activity <span class="n" id="logCount"></span></h2>
+                <ul class="log" id="log"></ul>
+            </section>
+        </div>
+
+        <div class="col">
+            <section class="card floorcard">
+                <div id="floor"></div>
+                <div class="kpis">
+                    <div class="kpi"><div class="v" id="kIn">0</div><div class="l">In office</div></div>
+                    <div class="kpi"><div class="v" id="kDesk">0<small>%</small></div><div class="l">Desks used</div></div>
+                    <div class="kpi"><div class="v" id="kRemote">0</div><div class="l">Remote</div></div>
+                    <div class="kpi"><div class="v" id="kLeave">0</div><div class="l">On leave</div></div>
+                </div>
+                <div class="floortools">
+                    <button class="btn" id="labels">Names</button>
+                    <button class="btn" id="reset">Reset view</button>
+                </div>
+                <div class="legend" id="legend"></div>
+                <div class="deskcard" id="deskcard"></div>
+                <div class="caption" id="caption"></div>
+            </section>
+        </div>
+
+        <div class="col">
+            <section class="card">
+                <h2>Teams <span class="n" id="teamCount"></span></h2>
+                <div class="roster" id="roster"></div>
+            </section>
+            <section class="card">
+                <h2>Leave requests <span class="n" id="reqCount"></span></h2>
+                <div id="requests" class="reqs"></div>
+            </section>
+        </div>
+    </div>
+
+    <div class="charts">
+        <section class="card">
+            <h2>Attendance · three weeks <span class="n" id="attNote"></span></h2>
+            <div class="filters" id="filters"></div>
+            <div class="chartbox" id="att"></div>
+        </section>
+        <section class="card">
+            <h2>People inside today</h2>
+            <div class="chartbox" id="hourly"></div>
+            <p class="note">Today against the mean of the last nine working days, in half hours.</p>
+        </section>
+    </div>
+    <p class="note">Tidewell Studio, its people, badges and leave are invented; every tap is simulated in the page. The floor is
+        <code>OfficeFloor</code> (jsngraph/office) with the pure <code>OfficeRoster</code> behind the reader; charts are
+        <code>BarChart</code> and <code>LineChart</code>.</p>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const {OfficeFloor, OfficeLayout, OfficeRoster, BarChart, LineChart, ChartTheme, Random} = JSNGraph;
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const clockOf = OfficeRoster.clock;
+    const TODAY = '2027-01-13';
+    const HOLIDAY = '2027-01-01';
+    let light = q.get('theme') === 'light';
+
+    document.body.classList.toggle('light', light);
+
+    // ── the studio ──
+    const teams = [
+        {id: 'eng', label: 'Engineering', color: '#5b8cff', zone: 'z-eng'},
+        {id: 'design', label: 'Design', color: '#f472b6', zone: 'z-design'},
+        {id: 'product', label: 'Product', color: '#a78bfa', zone: 'z-product'},
+        {id: 'data', label: 'Data', color: '#22d3ee', zone: 'z-data'},
+        {id: 'ops', label: 'Operations', color: '#a3e635', zone: 'z-ops'}
+    ];
+    const teamOf = (id) => teams.find((t) => t.id === id);
+    const desks = [
+        ...OfficeLayout.bench('A', 2.8, 3.4, 3, {zone: 'z-eng'}),
+        ...OfficeLayout.bench('A', 8.0, 3.4, 3, {zone: 'z-eng', start: 7}),
+        ...OfficeLayout.bench('B', 2.8, 9.0, 3, {zone: 'z-design'}),
+        ...OfficeLayout.bench('B', 8.0, 9.0, 1, {zone: 'z-design', start: 7}),
+        ...OfficeLayout.bench('C', 15.2, 3.4, 3, {zone: 'z-product'}),
+        ...OfficeLayout.bench('D', 15.2, 9.0, 3, {zone: 'z-data'}),
+        ...OfficeLayout.bench('E', 2.8, 14.6, 2, {zone: 'z-ops'}),
+        ...OfficeLayout.bench('H', 10.6, 14.6, 3, {zone: 'z-flex', kind: 'hot'})
+    ];
+    const plan = {
+        width: 28, depth: 18, entrance: {x: 1.1, y: 0.9}, reader: {x: 2.1, y: 0.55},
+        zones: [
+            {id: 'z-eng', label: 'Engineering', team: 'eng', color: '#5b8cff', x: 2, y: 1.4, w: 11, h: 4.8},
+            {id: 'z-design', label: 'Design', team: 'design', color: '#f472b6', x: 2, y: 7.0, w: 11, h: 4.8},
+            {id: 'z-product', label: 'Product', team: 'product', color: '#a78bfa', x: 14.4, y: 1.4, w: 7.8, h: 4.8},
+            {id: 'z-data', label: 'Data', team: 'data', color: '#22d3ee', x: 14.4, y: 7.0, w: 7.8, h: 4.8},
+            {id: 'z-ops', label: 'Operations', team: 'ops', color: '#a3e635', x: 2, y: 12.6, w: 7.2, h: 4.6},
+            {id: 'z-flex', label: 'Flex desks', color: '#94a3b8', x: 9.8, y: 12.6, w: 7.6, h: 4.6}
+        ],
+        desks,
+        rooms: [
+            {id: 'harbour', label: 'Harbour · 8', kind: 'meeting', x: 23.2, y: 1.4, w: 4.4, h: 4.6, doors: [{side: 'w', at: 1.6, width: 1}], seats: 8},
+            {id: 'lantern', label: 'Lantern · 4', kind: 'meeting', x: 23.2, y: 6.4, w: 4.4, h: 3.6, doors: [{side: 'w', at: 1.3, width: 1}], seats: 4},
+            {id: 'galley', label: 'Galley', kind: 'kitchen', x: 23.2, y: 10.4, w: 4.4, h: 3.4, doors: [{side: 'w', at: 1.2, width: 1.1}], seats: 6},
+            {id: 'quiet', label: 'Quiet room', kind: 'focus', x: 18.2, y: 12.8, w: 4.4, h: 4.4, doors: [{side: 'w', at: 0.6, width: 0.9}], seats: 2}
+        ],
+        props: [
+            {kind: 'plant', x: 13.7, y: 0.9}, {kind: 'plant', x: 1.0, y: 12.2}, {kind: 'plant', x: 22.8, y: 0.9}, {kind: 'plant', x: 27.3, y: 17.3},
+            {kind: 'printer', x: 13.7, y: 9.4}, {kind: 'sofa', x: 25.4, y: 15.6}, {kind: 'locker', x: 6.0, y: 0.45, w: 2.4}
+        ]
+    };
+
+    const names = {
+        eng: ['Jonas Feld', 'Mira Okafor', 'Tomás Ibarra', 'Lena Vogt', 'Kofi Mensah', 'Sven Aalto', 'Yuki Tanabe', 'Nadia Haddad', 'Ravi Menon',
+            'Elif Kaya', 'Oscar Lund', 'Ines Duarte', 'Pavel Novak', 'Grace Mwangi', 'Arjun Shah'],
+        design: ['Priya Raman', 'Camille Roux', 'Theo Brandt', 'Aiyana Lee', 'Marta Silva', 'Felix Ortmann', 'Noor Aziz', 'June Park'],
+        product: ['Henrik Sand', 'Sofia Greco', 'Daniel Abebe', 'Leah Cohen', 'Mateo Ruiz', 'Clara Holm', 'Wen Li'],
+        data: ['Amara Diallo', 'Lukas Weber', 'Rosa Ferreira', 'Ivan Petrov', 'Hiro Sato', 'Zara Malik'],
+        ops: ['Ben Carter', 'Olga Ivanova', 'Samir Haddou', 'Kate Moreau', 'Liam Byrne']
+    };
+    const roles = {eng: ['Backend', 'Frontend', 'Platform', 'Mobile', 'QA'], design: ['Product design', 'Brand', 'Research'],
+        product: ['Product manager', 'Delivery'], data: ['Analyst', 'Data engineer', 'ML'], ops: ['Office', 'Finance', 'People']};
+    const rnd = new Random(41);
+    const people = [];
+
+    for (const t of teams) {
+        const own = desks.filter((d) => d.zone === t.zone).map((d) => d.id);
+
+        names[t.id].forEach((name, i) => {
+            const id = name.split(' ')[0].toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+            // most people own a desk; the rest of the team hot-desks
+            const desk = i < own.length - (t.id === 'eng' ? 0 : 1) ? own[(i + (t.id === 'eng' ? 2 : 0)) % own.length] : undefined;
+
+            people.push({id, name, team: t.id, role: roles[t.id][i % roles[t.id].length], badge: String(4100 + people.length * 7),
+                ...(desk ? {desk} : {}), p: 0.45 + rnd.next() * 0.45});
+        });
+    }
+    // the story: Jonas owns A3
+    const jonas = people.find((p) => p.id === 'jonas');
+    const a3owner = people.find((p) => p.desk === 'A3' && p.id !== 'jonas');
+
+    if (a3owner) {
+        a3owner.desk = jonas.desk;
+    }
+    jonas.desk = 'A3';
+
+    const workdays = OfficeRoster.days('2026-12-28', 40).filter((d) => d !== HOLIDAY);
+    const ti = workdays.indexOf(TODAY);
+    const past = workdays.slice(ti - 9, ti);
+    const future = workdays.slice(ti + 1, ti + 6);
+    const chartDays = [...past, TODAY, ...future];
+
+    const leaves = [
+        {id: 'lv1', person: 'mira', from: '2027-01-11', to: '2027-01-15', kind: 'vacation', status: 'approved'},
+        {id: 'lv2', person: 'henrik', from: '2027-01-04', to: '2027-01-06', kind: 'training', status: 'approved', note: 'Workshop in Lisbon'},
+        {id: 'lv3', person: 'olga', from: '2027-01-19', to: '2027-01-22', kind: 'vacation', status: 'approved'},
+        {id: 'lv4', person: 'priya', from: '2027-01-18', to: '2027-01-20', kind: 'vacation', status: 'pending', note: 'Family visit'},
+        {id: 'lv5', person: 'elif', from: '2027-01-19', to: '2027-01-19', kind: 'training', status: 'pending', note: 'Accessibility course'},
+        {id: 'lv6', person: 'camille', from: '2027-01-14', to: '2027-01-15', kind: 'other', status: 'pending', note: 'Moving flat'},
+        {id: 'lv7', person: 'lukas', from: '2027-01-25', to: '2027-02-05', kind: 'parental', status: 'pending'}
+    ];
+    const roster = new OfficeRoster({teams, people: people.map(({p, ...x}) => x), desks: desks.map((d) => ({id: d.id, zone: d.zone, kind: d.kind})), leaves});
+    const booked = new Set();
+    const arrivals = [];
+
+    // history and plans: every day a person is in (p), remote (most others) or absent
+    for (const day of [...past, TODAY, ...future]) {
+        const evs = [];
+
+        for (const p of people) {
+            if (roster.leaveOn(p.id, day)) {
+                continue;
+            }
+
+            const r = rnd.next();
+            const inOffice = p.id === 'jonas' ? day === TODAY || r < p.p : r < p.p;
+
+            if (inOffice) {
+                const tin = Math.round(Math.max(7.4, Math.min(10.6, rnd.normal(8.85, 0.55))) * 60);
+                const tout = Math.round(Math.min(19.2, tin / 60 + Math.max(4.5, rnd.normal(8.2, 0.7))) * 60);
+
+                if (day < TODAY) {
+                    evs.push([tin, p.id], [tout, p.id]);
+                } else if (day === TODAY) {
+                    arrivals.push({minute: p.id === 'jonas' ? 8 * 60 + 43 : tin, person: p.id, kind: 'in'},
+                        ...(p.id === 'jonas' ? [] : [{minute: tout, person: p.id, kind: 'out'}]));
+                } else {
+                    booked.add(`${p.id}|${day}`);
+                }
+            } else if (rnd.chance(0.85)) {
+                roster.setRemote(p.id, day, true);
+            }
+        }
+        evs.sort((a, b) => a[0] - b[0]);
+        for (const [m, id] of evs) {
+            roster.tap(id, day, m);
+        }
+    }
+    arrivals.sort((a, b) => a.minute - b.minute);
+
+    // ── floor ──
+    const occOf = (id) => {
+        const p = roster.getPerson(id), t = teamOf(p.team);
+
+        return {id, name: p.name, color: t.color, sub: `${t.label} · ${p.role}`};
+    };
+    const floor = new OfficeFloor($('floor'), {plan, theme: light ? 'light' : 'dark',
+        // on a phone the long side of the floor runs down the screen
+        view: innerWidth > 820 ? {yaw: 14, pitch: 50} : {yaw: 76, pitch: 52},
+        padding: innerWidth > 820 ? {top: 64, bottom: 44} : {top: 96, bottom: 86}});
+    window.floor = floor;
+    window.roster = roster;
+
+    // ── clock ──
+    const parseT = (s) => {
+        if (!s) {
+            return null;
+        }
+        const m = /^(\d{1,2}):(\d{2})$/.exec(s);
+
+        return m ? Number(m[1]) * 60 + Number(m[2]) : Number(s);
+    };
+    let minute = parseT(q.get('t')) ?? 8 * 60 + 40;
+    let next = 0;
+    let live = q.get('live') !== '0';
+    let speed = 1;
+    const plannedToday = () => new Set(arrivals.slice(next).filter((a) => a.kind === 'in').map((a) => a.person));
+
+    // everything before the start time happens silently
+    while (next < arrivals.length && arrivals[next].minute <= minute) {
+        const a = arrivals[next++], res = roster.tap(a.person, TODAY, a.minute);
+
+        if (res.kind === 'in') {
+            floor.setOccupant(res.desk, occOf(a.person));
+        } else if (res.kind === 'out' && res.desk) {
+            floor.setOccupant(res.desk, null);
+        }
+    }
+
+    // ── log ──
+    const log = [];
+    const addLog = (color, html) => {
+        log.unshift({t: clockOf(minute), color, html});
+        log.length = Math.min(log.length, 40);
+        $('log').innerHTML = log.map((e, i) => `<li class="${i === 0 ? 'new' : ''}"><time>${e.t}</time><i class="dot" style="background:${e.color}"></i><span>${e.html}</span></li>`).join('');
+        $('logCount').textContent = `${log.length} today`;
+    };
+
+    for (const a of arrivals.slice(Math.max(0, next - 8), next)) {
+        const p = roster.getPerson(a.person), t = teamOf(p.team), m = minute;
+
+        minute = a.minute;
+        addLog(a.kind === 'in' ? t.color : '#60a5fa', `<b>${esc(p.name)}</b> ${a.kind}`);
+        minute = m;
+    }
+
+    // ── badge reader ──
+    let readerTimer = 0;
+    const showBadge = (id, state, text) => {
+        const p = roster.getPerson(id), t = teamOf(p.team), b = $('badge');
+
+        b.style.setProperty('--team', t.color);
+        $('bAva').textContent = OfficeFloor.initials(p.name);
+        $('bName').textContent = p.name;
+        $('bRole').textContent = `${t.label} · ${p.role}`;
+        $('bNo').textContent = `#${p.badge}`;
+        b.classList.remove('tap');
+        void b.offsetWidth;
+        b.classList.add('tap');
+        $('reader').className = `reader ${state}`;
+        $('readerText').textContent = state === 'ok' ? 'Access granted' : state === 'out' ? 'Checked out' : 'No free desk';
+        $('result').innerHTML = text;
+        clearTimeout(readerTimer);
+        readerTimer = setTimeout(() => {
+            $('reader').className = 'reader';
+            $('readerText').textContent = 'Waiting for a badge…';
+        }, 2600);
+    };
+
+    /** One badge tap: the roster decides, the floor walks. Resolves when the walk is over. */
+    const tapPerson = (id, quiet = false, pace = 1) => {
+        const res = roster.tap(id, TODAY, minute);
+        const p = roster.getPerson(id), t = teamOf(p.team), occ = occOf(id);
+        let walk = Promise.resolve();
+
+        if (res.kind === 'in') {
+            const own = p.desk === res.desk;
+
+            floor.pulseReader('#34d399');
+            walk = floor.walk(occ, {to: res.desk, speed: pace});
+            if (!quiet) {
+                showBadge(id, 'ok', `<b>${esc(p.name)}</b> checked in at ${clockOf(minute)} → desk <b>${res.desk}</b>${own ? ' (own desk)' : ` in ${esc(zoneLabel(res.desk))}`}${res.onLeave ? ' · <b>on approved leave today</b>' : ''}.`);
+            }
+            addLog(t.color, `<b>${esc(p.name)}</b> in → ${res.desk}`);
+        } else if (res.kind === 'out') {
+            floor.pulseReader('#60a5fa');
+            walk = res.desk ? floor.walk(occ, {from: res.desk, to: plan.entrance, speed: pace}) : walk;
+            if (!quiet) {
+                showBadge(id, 'out', `<b>${esc(p.name)}</b> checked out at ${clockOf(minute)}; desk <b>${res.desk ?? '—'}</b> is free again.`);
+            }
+            addLog('#60a5fa', `<b>${esc(p.name)}</b> out · ${res.desk ?? ''} free`);
+        } else if (res.kind === 'full') {
+            floor.pulseReader('#f87171');
+            showBadge(id, 'bad', `No free desk for <b>${esc(p.name)}</b> — the floor is full.`);
+            addLog('#f87171', `<b>${esc(p.name)}</b>: floor full`);
+        }
+        refresh();
+
+        return walk;
+    };
+    const zoneLabel = (deskId) => plan.zones.find((z) => z.id === desks.find((d) => d.id === deskId)?.zone)?.label ?? '';
+
+    // ── roster panel ──
+    const statusColor = {office: 'var(--ok)', remote: 'var(--remote)', leave: 'var(--leave)', absent: 'var(--absent)'};
+    let selectedPerson = null;
+    const renderRoster = () => {
+        const seated = roster.seated(TODAY);
+        const deskOfP = new Map([...seated].map(([d, p]) => [p, d]));
+        const planned = plannedToday();
+        const html = teams.map((t) => {
+            const members = roster.getPeople().filter((p) => p.team === t.id);
+            const inCount = members.filter((p) => roster.isIn(p.id, TODAY)).length;
+            const rows = members.map((p) => {
+                const st = roster.status(p.id, TODAY), here = roster.isIn(p.id, TODAY);
+                const where = here ? deskOfP.get(p.id) ?? '' : st === 'office' ? 'left' : st === 'absent' && planned.has(p.id) ? 'due' : st;
+                const opts = teams.map((x) => `<option value="${x.id}"${x.id === p.team ? ' selected' : ''}>${x.label}</option>`).join('');
+
+                return `<div class="person${selectedPerson === p.id ? ' sel' : ''}" data-id="${p.id}" title="${esc(p.role)}">
+                    <i class="st" style="background:${here ? statusColor.office : statusColor[st === 'office' ? 'absent' : st]}"></i>
+                    <span>${esc(p.name)}</span><span class="desk">${esc(where)}</span>
+                    <select data-move="${p.id}" aria-label="Team of ${esc(p.name)}">${opts}</select></div>`;
+            }).join('');
+
+            return `<div class="team"><header data-team="${t.id}"><i style="background:${t.color}"></i>${t.label}<span>${inCount} in / ${members.length}</span></header>${rows}</div>`;
+        }).join('');
+
+        $('roster').innerHTML = html;
+        $('teamCount').textContent = `${roster.getPeople().length} people`;
+    };
+    $('roster').addEventListener('change', (e) => {
+        const id = e.target.dataset?.move;
+
+        if (id) {
+            movePerson(id, e.target.value);
+        }
+    });
+    $('roster').addEventListener('click', (e) => {
+        if (e.target.closest('select')) {
+            return;
+        }
+
+        const head = e.target.closest('header[data-team]');
+
+        if (head) {
+            setFilter(head.dataset.team);
+            return;
+        }
+
+        const row = e.target.closest('.person');
+
+        if (row) {
+            const desk = floor.deskOf(row.dataset.id);
+
+            selectedPerson = row.dataset.id;
+            if (desk) {
+                floor.select(desk);
+                floor.focus(desk);
+            } else {
+                floor.select(null);
+                renderRoster();
+            }
+        }
+    });
+    $('roster').addEventListener('mouseover', (e) => {
+        const row = e.target.closest('.person');
+
+        floor.highlight(row && floor.deskOf(row.dataset.id) ? [row.dataset.id] : null);
+    });
+    $('roster').addEventListener('mouseleave', () => floor.highlight(filterTeam === 'all' ? null : [filterTeam]));
+
+    const movePerson = (id, team, pace = 1) => {
+        const r = roster.move(id, team, TODAY);
+
+        if (!r) {
+            return Promise.resolve();
+        }
+
+        const p = roster.getPerson(id), from = teamOf(r.from), to = teamOf(r.to);
+        let walk = Promise.resolve();
+
+        if (r.desk && r.desk.to && r.desk.to !== r.desk.from) {
+            walk = floor.walk(occOf(id), {from: r.desk.from, to: r.desk.to, speed: pace});
+        } else if (r.desk === null && floor.deskOf(id)) {
+            floor.setOccupant(floor.deskOf(id), occOf(id));
+        }
+        addLog(to.color, `<b>${esc(p.name)}</b> moved ${from.label} → ${to.label}${r.desk?.to ? ` · desk ${r.desk.to}` : ''}`);
+        refresh();
+        document.querySelector(`.person[data-id="${id}"]`)?.classList.add('moved');
+
+        return walk;
+    };
+
+    // ── leave requests ──
+    const fmtDay = (d, o = {weekday: 'short', day: 'numeric', month: 'short'}) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', {...o, timeZone: 'UTC'});
+    let flashLeave = null;
+    const renderRequests = () => {
+        const ls = roster.getLeaves().filter((l) => l.to >= past[0]).sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || a.from.localeCompare(b.from));
+        const pending = ls.filter((l) => l.status === 'pending').length;
+
+        $('requests').innerHTML = ls.map((l) => {
+            const p = roster.getPerson(l.person), t = teamOf(p.team);
+            const n = OfficeRoster.workdays(l.from, l.to);
+            const range = l.from === l.to ? fmtDay(l.from) : `${fmtDay(l.from, {weekday: 'short', day: 'numeric'})} – ${fmtDay(l.to)}`;
+            const acts = l.status === 'pending'
+                ? `<button class="btn primary" data-approve="${l.id}">Approve</button><button class="btn" data-decline="${l.id}">Decline</button>`
+                : `<span class="chip ${l.status}">${l.status}</span>`;
+
+            return `<div class="req${l.status !== 'pending' ? ' settled' : ''}${flashLeave === l.id ? ' flash' : ''}" data-leave="${l.id}">
+                <div class="ava" style="background:${t.color}">${OfficeFloor.initials(p.name)}</div>
+                <div><div class="who">${esc(p.name)} <span style="color:var(--sub);font-weight:500">· ${t.label}</span></div>
+                <div class="what">${l.kind[0].toUpperCase() + l.kind.slice(1)} · ${range} · ${n} day${n === 1 ? '' : 's'}${l.note ? ` · ${esc(l.note)}` : ''}</div>
+                <div class="acts">${acts}</div></div></div>`;
+        }).join('');
+        $('reqCount').textContent = `${pending} pending`;
+        flashLeave = null;
+    };
+    const settle = (id, approve) => {
+        const l = approve ? roster.approve(id) : roster.decline(id);
+
+        if (!l) {
+            return;
+        }
+
+        const p = roster.getPerson(l.person);
+
+        flashLeave = id;
+        addLog(approve ? '#f59e0b' : '#f87171', `Leave of <b>${esc(p.name)}</b> ${approve ? 'approved' : 'declined'}`);
+        if (approve) {
+            leaveNote = {leave: l, until: performance.now() + 9000};
+            // planned office days during the leave are cancelled
+            for (const d of future) {
+                if (d >= l.from && d <= l.to) {
+                    booked.delete(`${l.person}|${d}`);
+                }
+            }
+        }
+        refresh();
+    };
+    $('requests').addEventListener('click', (e) => {
+        const a = e.target.dataset?.approve, d = e.target.dataset?.decline;
+
+        if (a || d) {
+            settle(a ?? d, Boolean(a));
+        }
+    });
+
+    // ── charts ──
+    let filterTeam = q.get('team') ?? 'all';
+    let leaveNote = null;
+    const chartTheme = () => ({...(light ? ChartTheme.light : ChartTheme.dark), background: css('--card')});
+    const att = new BarChart($('att'), {mode: 'stacked', theme: chartTheme(), animate: true, legend: true, rotateLabels: innerWidth > 820 ? 0 : 'auto',
+        yFormat: (v) => String(Math.round(v))});
+    const hourly = new LineChart($('hourly'), {theme: chartTheme(), yFormat: (v) => String(Math.round(v))});
+    const dayLabel = (d) => `${d === TODAY ? '● ' : ''}${fmtDay(d, {weekday: 'short'})} ${Number(d.slice(8))}`;
+    const renderAttendance = () => {
+        const who = roster.getPeople().filter((p) => filterTeam === 'all' || p.team === filterTeam);
+        const planned = plannedToday();
+        const counts = chartDays.map((day) => {
+            const c = {office: 0, booked: 0, remote: 0, leave: 0, absent: 0};
+
+            for (const p of who) {
+                let s = roster.status(p.id, day);
+
+                if (day > TODAY && s !== 'leave' && booked.has(`${p.id}|${day}`)) {
+                    s = 'booked';
+                } else if (day === TODAY && s === 'absent' && planned.has(p.id)) {
+                    s = 'booked';
+                }
+                c[s]++;
+            }
+
+            return c;
+        });
+        const series = [
+            {name: 'In office', color: '#34d399', values: counts.map((c) => c.office)},
+            {name: 'Booked', color: light ? '#a7f3d0' : '#1f6f57', values: counts.map((c) => c.booked)},
+            {name: 'Remote', color: '#60a5fa', values: counts.map((c) => c.remote)},
+            {name: 'On leave', color: '#f59e0b', values: counts.map((c) => c.leave)},
+            {name: 'Not in', color: light ? '#d5dbe6' : '#2c3549', values: counts.map((c) => c.absent)}
+        ];
+
+        att.setYRange({min: 0, max: Math.max(4, Math.ceil(who.length * 1.22))});
+        att.setData([{series}], chartDays.map(dayLabel));
+
+        const notes = [];
+
+        if (leaveNote && performance.now() < leaveNote.until && (filterTeam === 'all' || roster.getPerson(leaveNote.leave.person).team === filterTeam)) {
+            const i = chartDays.findIndex((d) => d >= leaveNote.leave.from && d <= leaveNote.leave.to);
+
+            if (i >= 0) {
+                notes.push({x: i, text: `**${roster.getPerson(leaveNote.leave.person).name.split(' ')[0]}** · ${leaveNote.leave.kind} approved`, color: '#f59e0b',
+                    dx: i > chartDays.length - 4 ? -120 : -40, dy: -26, width: 150, box: true});
+            }
+        }
+        att.setNotes(notes);
+        $('attNote').textContent = filterTeam === 'all' ? 'all teams' : teamOf(filterTeam).label;
+    };
+    const STEP = 30, FROM = 7 * 60, TO = 19 * 60;
+    const hourLabels = [];
+
+    for (let t = FROM; t <= TO; t += STEP) {
+        hourLabels.push(t % 60 === 0 && (t / 60) % 2 === 1 ? clockOf(t) : '');
+    }
+    const avg = (() => {
+        const rows = past.map((d) => roster.hourly(d, FROM, TO, STEP));
+
+        return rows[0].map((_, i) => rows.reduce((s, r) => s + r[i], 0) / rows.length);
+    })();
+    const renderHourly = () => {
+        const today = roster.hourly(TODAY, FROM, TO, STEP, minute);
+        const last = today.reduce((k, v, i) => (Number.isNaN(v) ? k : i), 0);
+
+        hourly.setXRange({min: 0, max: avg.length - 1});
+        hourly.setSeries([
+            {name: 'Mean of 9 days', color: light ? '#94a3b8' : '#64748b', dash: [4, 4], y: avg},
+            {name: 'Today', color: '#34d399', y: today.slice(0, last + 1), fill: ['rgba(52,211,153,0.35)', 'rgba(52,211,153,0)'], highlight: last}
+        ]);
+        hourly.setXLabels(hourLabels);
+    };
+    const renderFilters = () => {
+        $('filters').innerHTML = [{id: 'all', label: 'All teams', color: ''}, ...teams].map((t) =>
+            `<button data-f="${t.id}" class="${filterTeam === t.id ? 'on' : ''}">${t.color ? `<i style="background:${t.color}"></i>` : ''}${t.label}</button>`).join('');
+        $('legend').innerHTML = teams.map((t) => `<button data-f="${t.id}" class="${filterTeam === t.id ? 'on' : ''}" style="${filterTeam === t.id ? `color:${t.color}` : ''}"><i style="background:${t.color}"></i>${t.label}</button>`).join('');
+    };
+    const setFilter = (id) => {
+        filterTeam = filterTeam === id && id !== 'all' ? 'all' : id;
+        floor.highlight(filterTeam === 'all' ? null : [filterTeam]);
+        renderFilters();
+        renderAttendance();
+    };
+
+    $('filters').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-f]');
+
+        if (b) {
+            setFilter(b.dataset.f);
+        }
+    });
+    $('legend').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-f]');
+
+        if (b) {
+            setFilter(b.dataset.f);
+        }
+    });
+
+    // ── KPIs + desk card ──
+    const renderKpis = () => {
+        const u = roster.utilisation(TODAY), all = roster.attendance([TODAY])[0];
+        const inNow = roster.seated(TODAY).size;
+
+        $('kIn').innerHTML = `${inNow}<small> / ${roster.getPeople().length}</small>`;
+        $('kDesk').innerHTML = `${Math.round(u.share * 100)}<small>% · ${u.taken}/${u.total}</small>`;
+        $('kRemote').textContent = all.remote;
+        $('kLeave').textContent = all.leave;
+    };
+    const renderDeskCard = () => {
+        const id = floor.getSelection(), el = $('deskcard');
+
+        if (id === null) {
+            el.classList.remove('show');
+            return;
+        }
+
+        const d = desks.find((x) => x.id === id), z = plan.zones.find((x) => x.id === d.zone);
+        const who = roster.seated(TODAY).get(id);
+        const owner = roster.getPeople().find((p) => p.desk === id);
+        const visit = who ? roster.openVisit(who, TODAY) : null;
+        const p = who ? roster.getPerson(who) : null;
+
+        el.innerHTML = `<div class="h"><span class="id">${id}</span>${p ? esc(p.name) : 'Free desk'}<button class="x" aria-label="Close">×</button></div>
+            <dl><dt>Zone</dt><dd>${esc(z?.label ?? '')}</dd>
+            <dt>Type</dt><dd>${d.kind === 'hot' ? 'Bookable flex desk' : owner ? `Own desk of ${esc(owner.name)}` : 'Team desk'}</dd>
+            ${p ? `<dt>Team</dt><dd>${teamOf(p.team).label} · ${esc(p.role)}</dd><dt>Since</dt><dd>${clockOf(visit.in)} (${Math.max(0, Math.round((minute - visit.in) / 6) / 10)} h)</dd>` : ''}
+            ${!p && owner ? `<dt>Owner</dt><dd>${roster.status(owner.id, TODAY)} today</dd>` : ''}</dl>`;
+        el.classList.add('show');
+    };
+    $('deskcard').addEventListener('click', (e) => {
+        if (e.target.classList.contains('x')) {
+            floor.select(null);
+        }
+    });
+    floor.on('select', (id) => {
+        selectedPerson = id ? roster.seated(TODAY).get(id) ?? null : null;
+        renderDeskCard();
+        renderRoster();
+    });
+    floor.on('zoneClick', (z) => {
+        const team = plan.zones.find((x) => x.id === z.zone)?.team;
+
+        if (team) {
+            setFilter(team);
+        }
+    });
+
+    const refresh = () => {
+        renderKpis();
+        renderRoster();
+        renderRequests();
+        renderAttendance();
+        renderHourly();
+        renderDeskCard();
+        const dd = fmtDay(TODAY, {weekday: 'short', day: 'numeric', month: 'short'});
+
+        $('clock').innerHTML = `${dd} · <b>${clockOf(minute)}</b>`;
+    };
+
+    // people
+    const whoSel = $('who');
+
+    whoSel.innerHTML = roster.getPeople().slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    whoSel.value = 'jonas';
+    $('tap').addEventListener('click', () => tapPerson(whoSel.value));
+    $('random').addEventListener('click', () => {
+        const out = roster.getPeople().filter((p) => !roster.isIn(p.id, TODAY) && roster.status(p.id, TODAY) !== 'leave');
+        const p = out[Math.floor(Math.random() * out.length)];
+
+        if (p) {
+            whoSel.value = p.id;
+            tapPerson(p.id);
+        }
+    });
+
+    // ── day loop: one simulated minute per second (×4 fast) ──
+    let acc = 0, lastT = performance.now();
+    const tick = (now) => {
+        const dt = Math.min(0.25, (now - lastT) / 1000);
+
+        lastT = now;
+        if (live && !storyRunning) {
+            acc += dt * speed;
+            while (acc >= 1) {
+                acc -= 1;
+                minute++;
+                while (next < arrivals.length && arrivals[next].minute <= minute) {
+                    const a = arrivals[next++];
+
+                    if (a.kind === 'in' ? !roster.isIn(a.person, TODAY) : roster.isIn(a.person, TODAY)) {
+                        tapPerson(a.person, a.person !== 'jonas' && Math.random() < 0.4);
+                    }
+                }
+                if (minute % 5 === 0) {
+                    refresh();
+                }
+            }
+        }
+        if (leaveNote && now > leaveNote.until) {
+            leaveNote = null;
+            renderAttendance();
+        }
+        requestAnimationFrame(tick);
+    };
+
+    $('live').addEventListener('click', () => {
+        live = !live;
+        $('live').textContent = live ? '⏸ Pause day' : '▶ Run day';
+    });
+    $('fast').addEventListener('click', () => {
+        speed = speed === 1 ? 4 : speed === 4 ? 12 : 1;
+        $('fast').textContent = `×${speed}`;
+    });
+    $('reset').addEventListener('click', () => {
+        floor.select(null);
+        floor.resetView();
+    });
+    let labelsAll = false;
+
+    $('labels').addEventListener('click', () => {
+        labelsAll = !labelsAll;
+        floor.setLabels(labelsAll ? 'all' : 'auto');
+        $('labels').classList.toggle('on', labelsAll);
+    });
+    $('theme').addEventListener('click', () => {
+        light = !light;
+        document.body.classList.toggle('light', light);
+        $('theme').textContent = light ? 'Dark' : 'Light';
+        floor.setTheme(light ? 'light' : 'dark');
+        att.setTheme(chartTheme());
+        hourly.setTheme(chartTheme());
+        renderAttendance();
+    });
+    $('theme').textContent = light ? 'Dark' : 'Light';
+    if (!live) {
+        $('live').textContent = '▶ Run day';
+    }
+
+    // ── the story: tap in → move team → approve leave ──
+    let storyRunning = false;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const caption = (text) => {
+        $('caption').textContent = text;
+        $('caption').classList.toggle('show', text !== '');
+    };
+    const story = async () => {
+        if (storyRunning) {
+            return;
+        }
+        storyRunning = true;
+        $('story').disabled = true;
+        try {
+            // 1 — Jonas taps in, A3 fills
+            if (roster.isIn('jonas', TODAY)) {
+                const d = floor.deskOf('jonas');
+
+                roster.tap('jonas', TODAY, minute);
+                if (d) {
+                    floor.setOccupant(d, null);
+                }
+            }
+            if (roster.getPerson('jonas').team !== 'eng') {
+                roster.move('jonas', 'eng', TODAY);
+                roster.assignDesk('jonas', 'A3');
+            }
+            refresh();
+            floor.select(null);
+            floor.focus('z-eng', 900);
+            caption('Jonas taps his badge at the entrance');
+            whoSel.value = 'jonas';
+            await sleep(900);
+            await tapPerson('jonas', false, 0.8);
+            floor.select('A3');
+            caption('Desk A3 fills up');
+            await sleep(1800);
+
+            // 2 — move him to Data
+            caption('Move Jonas to Data');
+            const sel = document.querySelector('select[data-move="jonas"]');
+
+            if (sel) {
+                sel.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+                sel.value = 'data';
+            }
+            floor.focus('all', 900);
+            await sleep(700);
+            await movePerson('jonas', 'data', 1.6);
+            const nd = floor.deskOf('jonas');
+
+            if (nd) {
+                floor.select(nd);
+            }
+            caption(`He walks over to ${nd ?? 'Data'}`);
+            await sleep(1800);
+
+            // 3 — approve Priya's leave
+            caption("Approve Priya's leave");
+            setFilter('design');
+            document.querySelector('[data-leave="lv4"]')?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+            await sleep(900);
+            if (roster.getLeaves().find((l) => l.id === 'lv4')?.status === 'pending') {
+                settle('lv4', true);
+            }
+            caption('…and it appears in the attendance chart');
+            $('att').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+            await sleep(2600);
+        } finally {
+            caption('');
+            storyRunning = false;
+            $('story').disabled = false;
+        }
+    };
+    $('story').addEventListener('click', story);
+
+    renderFilters();
+    if (filterTeam !== 'all') {
+        floor.highlight([filterTeam]);
+    }
+    refresh();
+    if (q.get('select')) {
+        floor.select(q.get('select'));
+    }
+    requestAnimationFrame(tick);
+    if (q.get('story') === '1') {
+        story();
+    }
+})();
+</script>
+</body>
+</html>
