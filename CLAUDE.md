@@ -852,6 +852,13 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   booked/remote/leave, hourly LineChart; “Play the story” = Jonas taps in → A3 fills → moved to Data → Priya's leave
   approved and shown in the chart; phone view turns the floor lengthwise; `?story=1&t=HH:MM&live=0&team=&select=&theme=light`,
   `window.floor`/`window.roster`).
+  `look: 'diorama'` (for `examples/officemap.html`): orthographic, `WARM` theme, plank floor on a slab, rounded zone rugs,
+  furniture from `OfficeLayout.propParts` (sofa/pouf/coffee/lamp/shelf/meeting with `accent` chairs/rug/plant leaves),
+  full-height `outerWalls` with windows/art/clock (only the far ones: `wallFacesEye`), portrait `image` markers over
+  seated desks and "+" on free ones, chairs in the zone colour; `rotate(±1)` turns 90°, `zoomBy`. `fitView` includes the
+  outer wall tops. Example: `examples/officemap.html` (invented "Deskday" for Northbank: diorama map ↔ org chart with
+  drag-to-transfer, lanyard access pass dragged down to check in, presence pills, leave requests, January calendar,
+  attendance BarChart + who-was-where grid, page-drawn SVG portraits; story `?story=1`, `?select=&tab=&mode=org&pass=`).
 
 ## Commands
 

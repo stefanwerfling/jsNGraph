@@ -3,8 +3,9 @@ import { RackGeometry, RackFaceSide, RackVec } from '../rack/RackGeometry';
 import { Color } from '../util/Color';
 import { Camera3D, Camera3DFrame, Camera3DState } from '../view/Camera3D';
 import { Camera3DControls } from '../view/Camera3DControls';
-import { OfficeGrid, OfficeLayout, OfficePartBox } from './OfficeLayout';
-import { OfficeBox, OfficeDesk, OfficePart, OfficePlan, OfficePoint } from './OfficeTypes';
+import { ImageCache } from '../render/ImageCache';
+import { OfficeGrid, OfficeLayout, OfficePartBox, OfficePropPart } from './OfficeLayout';
+import { OfficeBox, OfficeDesk, OfficePart, OfficePlan, OfficePoint, OfficeProp, OfficeSide, OfficeWallItem } from './OfficeTypes';
 
 /** Who sits at a desk (or walks): drawn as a figure in `color` with `initials` on the head. */
 export interface OfficeOccupant {
@@ -14,6 +15,10 @@ export interface OfficeOccupant {
     initials?: string;
     /** Second line of the name pill (team, role). */
     sub?: string;
+    /** Avatar picture (URL or data: URL) for the 'avatars' markers; initials until it has loaded. */
+    image?: string;
+    /** Ring colour of the avatar marker (default white). */
+    ring?: string;
 }
 
 export interface OfficeThemeTokens {
@@ -37,11 +42,38 @@ export interface OfficeThemeTokens {
     pillText: string;
     select: string;
     shadow: string;
+    /** Diorama look: wood, plank lines, plants, sofa, glass, inner wall face, lamp shade, cushions, free-desk marker. */
+    wood?: string;
+    planks?: string;
+    leaf?: string;
+    pot?: string;
+    sofa?: string;
+    glass?: string;
+    wallInner?: string;
+    shade?: string;
+    cushion?: string;
+    free?: string;
 }
 
 export interface OfficeFloorOptions {
     plan?: OfficePlan;
-    theme?: 'dark' | 'light' | Partial<OfficeThemeTokens>;
+    theme?: 'dark' | 'light' | 'warm' | Partial<OfficeThemeTokens>;
+    /**
+     * 'plain' (default): tinted zones with printed names, grid floor, people as figures.
+     * 'diorama': a cut-away room — wooden floor, zones as rugs, outer walls with windows,
+     * chairs in the zone colour, avatars floating over the desks, "+" on free desks,
+     * orthographic camera and the warm theme unless set otherwise.
+     */
+    look?: 'plain' | 'diorama';
+    projection?: 'perspective' | 'orthographic';
+    /** People as standing / seated 'figures' or round 'avatars' over their desk (default by look). */
+    markers?: 'figures' | 'avatars';
+    /** A "+" over free desks (default true in the diorama). */
+    freeMarkers?: boolean;
+    /** Print zone names on the floor (default true in the plain look). */
+    zoneLabels?: boolean;
+    /** Draw the badge reader and the entrance mark (default true in the plain look). */
+    reader?: boolean;
     /** Home view (degrees). */
     view?: {yaw?: number; pitch?: number};
     fov?: number;
@@ -104,11 +136,25 @@ interface DeskAnim {
 
 interface Item {
     box: OfficeBox;
-    part: OfficePart | 'person' | 'walker';
+    part: OfficePart | 'person' | 'walker' | 'outer';
     desk?: OfficeDesk;
     deskIndex?: number;
     walker?: Walker;
     color?: string;
+    prop?: OfficeProp;
+    parts?: OfficePropPart[];
+    side?: OfficeSide;
+}
+
+interface Marker {
+    x: number;
+    y: number;
+    depth: number;
+    k: number;
+    occ: OfficeOccupant | null;
+    desk: string | null;
+    alpha: number;
+    scale: number;
 }
 
 /**
@@ -131,6 +177,16 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         select: '#ffffff', shadow: 'rgba(0,0,0,0.35)'
     };
 
+    private static readonly WARM: OfficeThemeTokens = {
+        background: '#f3f1ec', floor: '#ead9bd', floorSide: '#d9c19a', grid: 'rgba(120,90,50,0.08)', room: 'rgba(120,90,50,0.05)',
+        wall: '#e6dccb', desk: '#f6f1e8', leg: '#c9c2b6', monitor: '#2a2d33', screen: '#3a3f48', chair: '#3b4150', prop: '#cdbfa8',
+        plant: '#4f9a5b', edge: 'rgba(90,70,40,0.18)', text: '#3a3328', muted: '#8a7d68', pill: 'rgba(32,30,28,0.92)', pillText: '#ffffff',
+        select: '#f26b3a', shadow: 'rgba(80,60,30,0.16)', wood: '#d8b88c', planks: 'rgba(150,110,60,0.13)', leaf: '#4f9a5b', pot: '#e9e3d8',
+        sofa: '#ee6b35', glass: '#dfe9ee', wallInner: '#efe7da', shade: '#f6efe2', cushion: '#f1e4c8', free: '#4fb983'
+    };
+
+    private static readonly BOOKS = ['#e07a4f', '#5b8cc9', '#e8c35a', '#7aa874', '#b07cc9', '#d9d2c3'];
+
     private static readonly LIGHT: OfficeThemeTokens = {
         background: '#eef1f6', floor: '#ffffff', floorSide: '#d3d9e4', grid: 'rgba(40,60,100,0.07)', room: 'rgba(60,80,120,0.05)',
         wall: '#c9d1de', desk: '#f4f1ea', leg: '#9aa3b3', monitor: '#2b3038', screen: '#3a414d', chair: '#7f8899', prop: '#aab3c2',
@@ -141,7 +197,10 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
     private readonly camera: Camera3D;
     private readonly controls: Camera3DControls;
     private readonly opts: {view: {yaw: number; pitch: number}; fov: number; padding: {top: number; right: number; bottom: number; left: number};
-        walkSpeed: number; labels: 'auto' | 'all' | 'none'; selectOnClick: boolean};
+        walkSpeed: number; labels: 'auto' | 'all' | 'none'; selectOnClick: boolean; diorama: boolean; avatars: boolean; freeMarkers: boolean;
+        zoneLabels: boolean; reader: boolean};
+    private readonly images: ImageCache;
+    private markers: Marker[] = [];
     private look: OfficeThemeTokens;
     private plan: OfficePlan = {width: 10, depth: 10, desks: [], entrance: {x: 5, y: 0.5}};
     private grid: OfficeGrid | null = null;
@@ -168,8 +227,16 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
 
     public constructor(container: HTMLElement, options: OfficeFloorOptions = {}) {
         super(container, {background: 'rgba(0,0,0,0)'});
-        this.look = OfficeFloor.resolveTheme(options.theme);
+        const diorama = options.look === 'diorama';
+
+        this.look = OfficeFloor.resolveTheme(options.theme ?? (diorama ? 'warm' : 'dark'));
+        this.images = new ImageCache(() => this.redraw());
         this.opts = {
+            diorama,
+            avatars: (options.markers ?? (diorama ? 'avatars' : 'figures')) === 'avatars',
+            freeMarkers: options.freeMarkers ?? diorama,
+            zoneLabels: options.zoneLabels ?? !diorama,
+            reader: options.reader ?? !diorama,
             view: {yaw: options.view?.yaw ?? 24, pitch: options.view?.pitch ?? 46},
             fov: options.fov ?? 30,
             padding: {top: 0, right: 0, bottom: 0, left: 0, ...options.padding},
@@ -178,7 +245,8 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
             selectOnClick: options.selectOnClick ?? true
         };
         this.root.style.background = this.look.background;
-        this.camera = new Camera3D({...this.homeState}, {up: 'z', fov: this.opts.fov, limits: {pitch: [8, 89], distance: [3, 400]}});
+        this.camera = new Camera3D({...this.homeState}, {up: 'z', fov: this.opts.fov, limits: {pitch: [8, 89], distance: [3, 400]},
+            projection: options.projection ?? (diorama ? 'orthographic' : 'perspective')});
         this.controls = new Camera3DControls(this.canvas, this.camera, {pan: 'ground', home: null});
         this.controls.on('change', this.onCameraChange);
         this.controls.on('release', this.onRelease);
@@ -374,6 +442,30 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         return this;
     }
 
+    /** Turns the view a quarter round (1 = clockwise as seen from above) about the current target. */
+    public rotate(direction: 1 | -1 = 1, ms = 650): this {
+        const goal = this.camera.getGoal();
+
+        this.userMoved = true;
+        this.camera.flyTo({yaw: Math.round((goal.yaw + direction * 90) / 90) * 90 + (this.opts.view.yaw % 90)}, ms);
+        this.redraw();
+
+        return this;
+    }
+
+    /** Zooms by a factor (> 1 = closer). */
+    public zoomBy(factor: number, ms = 350): this {
+        const goal = this.camera.getGoal();
+
+        if (Number.isFinite(factor) && factor > 0) {
+            this.userMoved = true;
+            this.camera.flyTo({distance: goal.distance / factor}, ms);
+            this.redraw();
+        }
+
+        return this;
+    }
+
     public resetView(ms = 800): this {
         this.userMoved = false;
         this.camera.flyTo({...this.homeState}, ms);
@@ -448,7 +540,7 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         return this;
     }
 
-    public setTheme(theme: 'dark' | 'light' | Partial<OfficeThemeTokens>): void {
+    public setTheme(theme: 'dark' | 'light' | 'warm' | Partial<OfficeThemeTokens>): void {
         this.look = OfficeFloor.resolveTheme(theme);
         this.root.style.background = this.look.background;
         this.shades.clear();
@@ -468,9 +560,12 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
     }
 
     /** Theme tokens for 'dark' / 'light' / a partial override of dark. */
-    public static resolveTheme(theme: 'dark' | 'light' | Partial<OfficeThemeTokens> | undefined): OfficeThemeTokens {
+    public static resolveTheme(theme: 'dark' | 'light' | 'warm' | Partial<OfficeThemeTokens> | undefined): OfficeThemeTokens {
         if (theme === 'light') {
             return {...OfficeFloor.LIGHT};
+        }
+        if (theme === 'warm') {
+            return {...OfficeFloor.WARM};
         }
         if (theme === undefined || theme === 'dark') {
             return {...OfficeFloor.DARK};
@@ -499,6 +594,7 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         this.paintFloor(ctx, f);
         this.paintItems(ctx, f);
         this.paintEffects(ctx, f);
+        this.paintMarkers(ctx, f);
         this.paintLabels(ctx, f);
 
         for (const [id, a] of this.anims) {
@@ -545,12 +641,14 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
     public static fitView(plan: Readonly<OfficePlan>, view: {yaw: number; pitch: number}, fov: number, width: number, height: number,
         pad: {top: number; right: number; bottom: number; left: number}): {state: Camera3DState; cx: number; cy: number} {
         const iw = Math.max(40, width - pad.left - pad.right), ih = Math.max(40, height - pad.top - pad.bottom);
-        const W = plan.width, D = plan.depth, H = plan.wallHeight ?? 1.1;
+        const W = plan.width, D = plan.depth;
+        // outer walls (diorama) reach higher than the cut-away room walls
+        const H = plan.outerWalls ? Math.max(plan.outerWalls.height ?? 2.6, plan.wallHeight ?? 1.1) : (plan.wallHeight ?? 1.1) + 0.6;
         const corners: RackVec[] = [];
 
         for (const x of [0, W]) {
             for (const y of [0, D]) {
-                corners.push([x, y, -0.25], [x, y, H + 0.6]);
+                corners.push([x, y, -0.45], [x, y, H]);
             }
         }
 
@@ -588,12 +686,21 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
             }
         }
         for (const p of this.plan.props ?? []) {
-            items.push({box: OfficeLayout.propBox(p), part: 'prop', color: p.kind});
+            if (p.kind !== 'rug') {
+                items.push({box: OfficeLayout.propBox(p), part: 'prop', color: p.kind, prop: p, parts: OfficeLayout.propParts(p)});
+            }
+        }
+        if (this.plan.outerWalls) {
+            for (const side of ['n', 's', 'w', 'e'] as const) {
+                items.push({box: OfficeLayout.outerWall(this.plan, side), part: 'outer', side});
+            }
         }
 
         const r = this.plan.reader ?? {x: this.plan.entrance.x + 1.1, y: this.plan.entrance.y + 0.4};
 
-        items.push({box: {x0: r.x - 0.09, x1: r.x + 0.09, y0: r.y - 0.06, y1: r.y + 0.06, z0: 0, z1: 1.25}, part: 'reader'});
+        if (this.opts.reader) {
+            items.push({box: {x0: r.x - 0.09, x1: r.x + 0.09, y0: r.y - 0.06, y1: r.y + 0.06, z0: 0, z1: 1.25}, part: 'reader'});
+        }
         this.plan.desks.forEach((d, i) => {
             for (const p of this.deskParts[i]!) {
                 items.push({box: p.box, part: p.part, desk: d, deskIndex: i});
@@ -607,7 +714,7 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         const out = this.staticItems.slice();
 
         this.plan.desks.forEach((d, i) => {
-            if (this.seats.has(d.id) || this.anims.get(d.id)?.kind === 'leave') {
+            if (!this.opts.avatars && (this.seats.has(d.id) || this.anims.get(d.id)?.kind === 'leave')) {
                 const s = OfficeLayout.seat(d), v = OfficeLayout.facingVector(d.facing);
                 const cx = s.x + v.x * 0.03, cy = s.y + v.y * 0.03;
 
@@ -617,7 +724,9 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         for (const w of this.walkers.values()) {
             const p = this.walkerPos(w);
 
-            out.push({box: {x0: p.x - 0.2, x1: p.x + 0.2, y0: p.y - 0.2, y1: p.y + 0.2, z0: 0, z1: 1.8}, part: 'walker', walker: w});
+            if (!this.opts.avatars) {
+                out.push({box: {x0: p.x - 0.2, x1: p.x + 0.2, y0: p.y - 0.2, y1: p.y + 0.2, z0: 0, z1: 1.8}, part: 'walker', walker: w});
+            }
         }
 
         return out;
@@ -628,32 +737,60 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         const slab: OfficeBox = {x0: 0, x1: W, y0: 0, y1: D, z0: -0.25, z1: 0};
         const eye = f.eyeWorld as RackVec;
 
+        if (this.opts.diorama) {
+            slab.z0 = -0.45;
+        }
         for (const face of RackGeometry.faces(slab, eye)) {
-            this.poly(ctx, f, face.pts, face.side === 'top' ? L.floor : this.shade(L.floorSide, face.side), null);
+            this.poly(ctx, f, face.pts, face.side === 'top' ? L.floor : this.shade(L.floorSide, face.side), this.opts.diorama ? L.edge : null, 0.8);
         }
 
-        // grid every metre
         ctx.save();
-        ctx.strokeStyle = L.grid;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let x = 1; x < W; x++) {
-            this.line(ctx, f, x, 0, x, D);
-        }
-        for (let y = 1; y < D; y++) {
-            this.line(ctx, f, 0, y, W, y);
+        if (this.opts.diorama) {
+            // planks along x, 0.2 m wide, butt joints staggered
+            ctx.strokeStyle = L.planks ?? L.grid;
+            for (let y = 0.2, row = 0; y < D; y += 0.2, row++) {
+                this.line(ctx, f, 0, y, W, y);
+                for (let x = ((row * 0.73) % 1.6) + 0.4; x < W; x += 1.6) {
+                    this.line(ctx, f, x, y - 0.2, x, y);
+                }
+            }
+        } else {
+            // grid every metre
+            ctx.strokeStyle = L.grid;
+            for (let x = 1; x < W; x++) {
+                this.line(ctx, f, x, 0, x, D);
+            }
+            for (let y = 1; y < D; y++) {
+                this.line(ctx, f, 0, y, W, y);
+            }
         }
         ctx.stroke();
         ctx.restore();
 
-        // zones
+        // zones: tinted areas, or soft rugs in the diorama; rug props lie on the floor too
         for (const z of this.plan.zones ?? []) {
             const dim = this.dimmed(z.id, z.team);
-            const pts: RackVec[] = [[z.x, z.y, 0], [z.x + z.w, z.y, 0], [z.x + z.w, z.y + z.h, 0], [z.x, z.y + z.h, 0]];
 
             ctx.globalAlpha = dim ? 0.35 : 1;
-            this.poly(ctx, f, pts, Color.withAlpha(z.color, 0.13), Color.withAlpha(z.color, 0.55), 1.4);
+            if (this.opts.diorama) {
+                this.roundFloorRect(ctx, f, z.x + 0.12, z.y + 0.12, z.w - 0.24, z.h - 0.24, 0.35, Color.withAlpha(z.color, 0.2));
+            } else {
+                const pts: RackVec[] = [[z.x, z.y, 0], [z.x + z.w, z.y, 0], [z.x + z.w, z.y + z.h, 0], [z.x, z.y + z.h, 0]];
+
+                this.poly(ctx, f, pts, Color.withAlpha(z.color, 0.13), Color.withAlpha(z.color, 0.55), 1.4);
+            }
             ctx.globalAlpha = 1;
+        }
+        for (const p of this.plan.props ?? []) {
+            if (p.kind === 'rug') {
+                const b = OfficeLayout.propBox(p);
+
+                ctx.globalAlpha = this.highlighted !== null ? 0.4 : 1;
+                this.roundFloorRect(ctx, f, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 0.3, p.color ?? Color.withAlpha(L.prop, 0.5));
+                ctx.globalAlpha = 1;
+            }
         }
         // rooms
         for (const r of this.plan.rooms ?? []) {
@@ -661,7 +798,7 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         }
 
         // printed floor texts: zone names along the near edge, room names in the middle
-        for (const z of this.plan.zones ?? []) {
+        for (const z of this.opts.zoneLabels ? this.plan.zones ?? [] : []) {
             const taken = this.plan.desks.filter((d) => d.zone === z.id && this.seats.has(d.id)).length;
             const total = this.plan.desks.filter((d) => d.zone === z.id).length;
 
@@ -679,7 +816,9 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
         // entrance mark + walker shadows
         const e = this.plan.entrance;
 
-        this.floorText(ctx, f, 'ENTRANCE', e.x, e.y + 0.1, 0.24, L.muted, '700', 'center');
+        if (this.opts.reader) {
+            this.floorText(ctx, f, 'ENTRANCE', e.x, e.y + 0.1, 0.24, L.muted, '700', 'center');
+        }
         ctx.fillStyle = L.shadow;
         for (const w of this.walkers.values()) {
             const p = this.walkerPos(w);
@@ -705,6 +844,10 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
             }
             if (it.part === 'person') {
                 this.paintSeated(ctx, f, it);
+            } else if (it.part === 'prop' && it.parts) {
+                this.paintProp(ctx, f, it, eye);
+            } else if (it.part === 'outer') {
+                this.paintOuterWall(ctx, f, it, eye);
             } else if (it.part === 'walker') {
                 this.paintWalker(ctx, f, it.walker!);
             } else {
@@ -724,7 +867,12 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
             case 'top': base = occ ? Color.lerp(L.desk, occ.color, 0.12) : L.desk; break;
             case 'leg': case 'stand': base = L.leg; break;
             case 'monitor': base = L.monitor; break;
-            case 'seat': case 'back': base = occ ? Color.lerp(L.chair, occ.color, 0.45) : L.chair; break;
+            case 'seat': case 'back': {
+                const zc = this.opts.diorama ? (this.plan.zones ?? []).find((z) => z.id === d?.zone)?.color : undefined;
+
+                base = zc !== undefined ? Color.lerp(zc, '#ffffff', 0.12) : occ ? Color.lerp(L.chair, occ.color, 0.45) : L.chair;
+                break;
+            }
             case 'wall': base = L.wall; break;
             case 'table': base = L.desk; break;
             case 'reader': base = L.monitor; break;
@@ -751,12 +899,12 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
             const b = it.box, z = b.z1 + 0.001;
             const k = f.project(d.x, d.y, z).k;
 
-            if (k > 16) {
+            if (k > (this.opts.diorama ? 34 : 16)) {
                 const back = OfficeLayout.facingVector(d.facing);
 
                 this.floorText(ctx, f, d.id, d.x - back.x * 0.18, d.y - back.y * 0.18 - 0.06, 0.15, L.muted, '700', 'center', z);
             }
-            if (d.kind === 'hot') {
+            if (d.kind === 'hot' && !this.opts.diorama) {
                 ctx.fillStyle = occ ? occ.color : '#38bdf8';
                 this.ellipse(ctx, f, b.x0 + 0.12, b.y0 + 0.12, 0.05, z);
             }
@@ -767,6 +915,376 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
             }
         }
         ctx.globalAlpha = 1;
+    }
+
+    /** A prop from its parts: boxes by face, cylinders as ellipse stacks, leaf tufts as screen-space blades. */
+    private paintProp(ctx: CanvasRenderingContext2D, f: Camera3DFrame, it: Item, eye: RackVec): void {
+        const L = this.look, p = it.prop!;
+        const parts = it.parts!.slice();
+        // inside one prop: lower first, then far to near
+        const dist = (b: OfficeBox): number => Math.hypot((b.x0 + b.x1) / 2 - eye[0], (b.y0 + b.y1) / 2 - eye[1]);
+
+        parts.sort((a, b) => (a.shape === 'leaves' ? 1 : 0) - (b.shape === 'leaves' ? 1 : 0) || a.box.z0 - b.box.z0 || dist(b.box) - dist(a.box));
+        ctx.globalAlpha = this.highlighted !== null && !(p.id && this.highlighted.has(p.id)) ? 0.4 : 1;
+        for (const part of parts) {
+            const color = this.propColor(p, part);
+
+            if (part.shape === 'box') {
+                for (const face of RackGeometry.faces(part.box, eye)) {
+                    this.poly(ctx, f, face.pts, this.shade(color, face.side), L.edge, 0.7);
+                }
+            } else if (part.shape === 'cylinder') {
+                this.cylinder(ctx, f, part.box, color);
+            } else if (part.shape === 'leaves') {
+                this.leaves(ctx, f, part.box, color, part.n ?? 0);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    private propColor(p: OfficeProp, part: OfficePropPart): string {
+        const L = this.look;
+
+        switch (part.role) {
+            case 'main':
+                return p.color ?? (p.kind === 'sofa' ? L.sofa ?? '#ee6b35' : p.kind === 'table' || p.kind === 'meeting' || p.kind === 'coffee' ? L.desk : L.prop);
+            case 'cushion': return part.n === 0 ? L.cushion ?? '#f1e4c8' : Color.lerp(L.cushion ?? '#f1e4c8', '#f2c94c', 0.6);
+            case 'wood': return L.wood ?? L.prop;
+            case 'metal': return L.leg;
+            case 'pot': return L.pot ?? L.prop;
+            case 'leaf': return L.leaf ?? L.plant;
+            case 'shade': return L.shade ?? '#f6efe2';
+            case 'book': return OfficeFloor.BOOKS[(part.n ?? 0) % OfficeFloor.BOOKS.length]!;
+            case 'seat': return p.accent ?? L.chair;
+            default: return L.monitor;
+        }
+    }
+
+    /** An upright cylinder inscribed in `b`: side band, then the top ellipse. */
+    private cylinder(ctx: CanvasRenderingContext2D, f: Camera3DFrame, b: OfficeBox, color: string): void {
+        const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = (b.x1 - b.x0) / 2;
+        const ring = (z: number): Array<{x: number; y: number}> => {
+            const out: Array<{x: number; y: number}> = [];
+
+            for (let i = 0; i < 28; i++) {
+                const a = i / 28 * Math.PI * 2, q = f.project(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z);
+
+                out.push({x: q.x, y: q.y});
+            }
+
+            return out;
+        };
+        const lo = ring(b.z0), hi = ring(b.z1);
+        // side: the silhouette between the leftmost and rightmost points of both rings
+        let li = 0, ri = 0;
+
+        hi.forEach((q, i) => {
+            if (q.x < hi[li]!.x) {
+                li = i;
+            }
+            if (q.x > hi[ri]!.x) {
+                ri = i;
+            }
+        });
+
+        const lowerArc = (ring: Array<{x: number; y: number}>): Array<{x: number; y: number}> => {
+            // the half of the ring from right to left that lies lower on screen
+            const a: Array<{x: number; y: number}> = [], b2: Array<{x: number; y: number}> = [];
+
+            for (let i = ri; i !== li; i = (i + 1) % ring.length) {
+                a.push(ring[i]!);
+            }
+            a.push(ring[li]!);
+            for (let i = ri; i !== li; i = (i - 1 + ring.length) % ring.length) {
+                b2.push(ring[i]!);
+            }
+            b2.push(ring[li]!);
+
+            const avg = (pts: Array<{x: number; y: number}>): number => pts.reduce((s, q) => s + q.y, 0) / pts.length;
+
+            return avg(a) > avg(b2) ? a : b2;
+        };
+
+        ctx.fillStyle = this.shade(color, 'front');
+        ctx.strokeStyle = this.look.edge;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        const bottom = lowerArc(lo);
+
+        ctx.moveTo(hi[ri]!.x, hi[ri]!.y);
+        for (const q of bottom) {
+            ctx.lineTo(q.x, q.y);
+        }
+        ctx.lineTo(hi[li]!.x, hi[li]!.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        hi.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    /** A tuft of long leaves from the pot top, fanned in screen space (seeded per plant). */
+    private leaves(ctx: CanvasRenderingContext2D, f: Camera3DFrame, b: OfficeBox, color: string, seed: number): void {
+        const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+        const base = f.project(cx, cy, b.z0), k = base.k, size = (b.z1 - b.z0) * k;
+        const n = 11;
+        const dark = Color.lerp(color, '#0b2a12', 0.35), light = Color.lerp(color, '#d8f0a0', 0.25);
+
+        for (let i = 0; i < n; i++) {
+            const h = Math.sin((seed + 1) * 12.9898 + i * 78.233) * 43758.5453;
+            const rnd = h - Math.floor(h);
+            const ang = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.5 + (rnd - 0.5) * 0.35;
+            const len = size * (0.62 + rnd * 0.42) * (1 - Math.abs(i / (n - 1) - 0.5) * 0.5);
+            const tx = base.x + Math.cos(ang) * len, ty = base.y + Math.sin(ang) * len * 0.95;
+            const nx = -Math.sin(ang), ny = Math.cos(ang), w = Math.max(1.5, len * 0.17);
+            const mx = (base.x + tx) / 2, my = (base.y + ty) / 2 - len * 0.12;
+
+            ctx.fillStyle = i % 3 === 0 ? dark : i % 3 === 1 ? color : light;
+            ctx.beginPath();
+            ctx.moveTo(base.x, base.y);
+            ctx.quadraticCurveTo(mx + nx * w, my + ny * w, tx, ty);
+            ctx.quadraticCurveTo(mx - nx * w, my - ny * w, base.x, base.y);
+            ctx.fill();
+        }
+    }
+
+    /** One outer wall, only when the camera sees its inner face; windows, pictures and clocks on it. */
+    private paintOuterWall(ctx: CanvasRenderingContext2D, f: Camera3DFrame, it: Item, eye: RackVec): void {
+        const side = it.side!;
+
+        if (!OfficeLayout.wallFacesEye(this.plan, side, {x: eye[0], y: eye[1]})) {
+            return;
+        }
+
+        const L = this.look, b = it.box;
+        const inner: RackFaceSide = side === 'n' ? 'front' : side === 's' ? 'back' : side === 'w' ? 'right' : 'left';
+
+        ctx.globalAlpha = this.highlighted !== null ? 0.55 : 1;
+        for (const face of RackGeometry.faces(b, eye)) {
+            const fill = face.side === inner ? L.wallInner ?? L.wall : face.side === 'top' ? Color.lerp(L.wall, '#ffffff', 0.3) : this.shade(L.wall, face.side);
+
+            this.poly(ctx, f, face.pts, fill, L.edge, 0.8);
+        }
+
+        // a skirting line and the hung things, a hair inside the room
+        const W = this.plan.width, D = this.plan.depth;
+        const at = (u: number, z: number): RackVec => side === 'n' ? [u, D - 0.005, z] : side === 's' ? [u, 0.005, z] : side === 'w' ? [0.005, u, z] : [W - 0.005, u, z];
+        const len = side === 'n' || side === 's' ? W : D;
+        const quad = (u0: number, u1: number, z0: number, z1: number): RackVec[] => [at(u0, z0), at(u1, z0), at(u1, z1), at(u0, z1)];
+
+        this.poly(ctx, f, quad(0, len, 0, 0.08), Color.lerp(L.wall, '#000000', 0.08), null);
+        for (const w of this.plan.outerWalls?.items ?? []) {
+            if (w.side === side) {
+                this.wallItem(ctx, f, w, quad);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    private wallItem(ctx: CanvasRenderingContext2D, f: Camera3DFrame, w: OfficeWallItem, quad: (u0: number, u1: number, z0: number, z1: number) => RackVec[]): void {
+        const L = this.look, u0 = w.at, u1 = w.at + w.width;
+
+        if (w.kind === 'window') {
+            const z0 = w.bottom ?? 0.8, z1 = w.top ?? 2.3, frame = '#ffffff';
+            const panes = Math.max(1, Math.round(w.width / 1.1));
+
+            this.poly(ctx, f, quad(u0 - 0.05, u1 + 0.05, z0 - 0.06, z1 + 0.05), frame, L.edge, 0.8);
+            for (let i = 0; i < panes; i++) {
+                const a = u0 + (i / panes) * w.width + 0.04, b = u0 + ((i + 1) / panes) * w.width - 0.04;
+                const pts = quad(a, b, z0 + 0.03, z1 - 0.03);
+
+                this.poly(ctx, f, pts, L.glass ?? '#dfe9ee', null);
+                // a soft diagonal reflection
+                const r = quad(a + (b - a) * 0.15, a + (b - a) * 0.35, z0 + 0.1, z1 - 0.1);
+
+                this.poly(ctx, f, [r[0]!, r[1]!, r[2]!, r[3]!], 'rgba(255,255,255,0.35)', null);
+            }
+            this.poly(ctx, f, quad(u0 - 0.08, u1 + 0.08, z0 - 0.1, z0 - 0.04), Color.lerp(frame, '#000000', 0.1), null);
+        } else if (w.kind === 'art') {
+            const z0 = w.bottom ?? 1.3, z1 = w.top ?? 2.0, cols = w.colors ?? ['#f0a35e', '#6aa6a0', '#f3d7a7'];
+
+            this.poly(ctx, f, quad(u0, u1, z0, z1), '#fbf7f0', '#cdbfa8', 1.5);
+            this.poly(ctx, f, quad(u0 + 0.08, u0 + (u1 - u0) * 0.55, z0 + 0.08, z0 + (z1 - z0) * 0.55), cols[0]!, null);
+            this.poly(ctx, f, quad(u0 + (u1 - u0) * 0.45, u1 - 0.08, z0 + 0.08, z1 - 0.25), cols[1 % cols.length]!, null);
+            this.poly(ctx, f, quad(u0 + (u1 - u0) * 0.2, u0 + (u1 - u0) * 0.5, z1 - 0.3, z1 - 0.1), cols[2 % cols.length]!, null);
+        } else {
+            const zc = ((w.bottom ?? 1.9) + (w.top ?? 2.3)) / 2, r = w.width / 2;
+            const pts: RackVec[] = [];
+
+            for (let i = 0; i < 24; i++) {
+                const a = i / 24 * Math.PI * 2;
+
+                pts.push(quad(u0 + r + Math.cos(a) * r, u0 + r + Math.cos(a) * r, zc + Math.sin(a) * r, zc + Math.sin(a) * r)[0]!);
+            }
+            this.poly(ctx, f, pts, '#ffffff', '#3a3328', 1.6);
+
+            const c = quad(u0 + r, u0 + r, zc, zc)[0]!, h1 = quad(u0 + r, u0 + r, zc + r * 0.6, zc)[3]!, h2 = quad(u0 + r + r * 0.45, u0 + r, zc, zc)[0]!;
+            const C = f.project(c[0], c[1], c[2]), H1 = f.project(h1[0], h1[1], h1[2]), H2 = f.project(h2[0], h2[1], h2[2]);
+
+            ctx.strokeStyle = '#3a3328';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(H1.x, H1.y);
+            ctx.lineTo(C.x, C.y);
+            ctx.lineTo(H2.x, H2.y);
+            ctx.stroke();
+        }
+    }
+
+    /** A rounded rectangle lying on the floor (rugs, diorama zones). */
+    private roundFloorRect(ctx: CanvasRenderingContext2D, f: Camera3DFrame, x: number, y: number, w: number, h: number, r: number, fill: string): void {
+        const rr = Math.min(r, w / 2, h / 2), z = 0.003;
+        const pts: RackVec[] = [];
+        const corner = (cx: number, cy: number, a0: number): void => {
+            for (let i = 0; i <= 6; i++) {
+                const a = a0 + i / 6 * Math.PI / 2;
+
+                pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, z]);
+            }
+        };
+
+        corner(x + w - rr, y + rr, -Math.PI / 2);
+        corner(x + w - rr, y + h - rr, 0);
+        corner(x + rr, y + h - rr, Math.PI / 2);
+        corner(x + rr, y + rr, Math.PI);
+        this.poly(ctx, f, pts, fill, null);
+    }
+
+    // ── avatar markers (diorama) ──
+
+    /** Collects avatars of seated people / walkers and "+" over free desks, far to near. */
+    private collectMarkers(f: Camera3DFrame): Marker[] {
+        const out: Marker[] = [];
+
+        if (!this.opts.avatars && !this.opts.freeMarkers) {
+            return out;
+        }
+        this.plan.desks.forEach((d) => {
+            const occ = this.seats.get(d.id) ?? null;
+            const a = this.anims.get(d.id);
+            const s = OfficeLayout.seat(d);
+
+            if (occ !== null && this.opts.avatars) {
+                const p = f.project(s.x, s.y, 1.55);
+                const scale = a?.kind === 'fill' ? OfficeFloor.backOut(Math.min(1, (this.clock - a.start) / 0.55)) : 1;
+
+                out.push({x: p.x, y: p.y, depth: p.depth, k: p.k, occ, desk: d.id, alpha: this.dimmed(d.id, d.zone, occ.id) ? 0.3 : 1, scale});
+            } else if (occ === null && a?.kind === 'leave' && this.opts.avatars) {
+                const p = f.project(s.x, s.y, 1.55), t = (this.clock - a.start) / 0.5;
+
+                if (t < 1) {
+                    out.push({x: p.x, y: p.y, depth: p.depth, k: p.k, occ: a.occ, desk: d.id, alpha: 1 - t, scale: 1 - t * 0.4});
+                }
+            } else if (occ === null && this.opts.freeMarkers && ![...this.walkers.values()].some((w) => w.desk === d.id)) {
+                const p = f.project(s.x, s.y, 1.15);
+
+                out.push({x: p.x, y: p.y, depth: p.depth, k: p.k, occ: null, desk: d.id, alpha: this.dimmed(d.id, d.zone) ? 0.3 : 1, scale: 1});
+            }
+        });
+        if (this.opts.avatars) {
+            for (const w of this.walkers.values()) {
+                const q = this.walkerPos(w), bob = Math.abs(Math.sin(this.clock * 8)) * 0.06;
+                const p = f.project(q.x, q.y, 1.6 + bob);
+
+                out.push({x: p.x, y: p.y, depth: p.depth, k: p.k, occ: w.occ, desk: null, alpha: 1, scale: 1});
+            }
+        }
+
+        return out.filter((m) => m.depth > 0).sort((a, b) => b.depth - a.depth);
+    }
+
+    private paintMarkers(ctx: CanvasRenderingContext2D, f: Camera3DFrame): void {
+        this.markers = this.collectMarkers(f);
+        for (const m of this.markers) {
+            ctx.globalAlpha = m.alpha;
+            if (m.occ === null) {
+                this.freeMarker(ctx, m);
+            } else {
+                this.avatar(ctx, m, f);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    /** Radius (px) of an avatar marker at a projected point. */
+    private markerRadius(m: Marker, free = false): number {
+        const r = (free ? 0.2 : 0.34) * m.k;
+
+        return Math.max(free ? 6 : 9, Math.min(free ? 13 : 24, r)) * m.scale;
+    }
+
+    private avatar(ctx: CanvasRenderingContext2D, m: Marker, f: Camera3DFrame): void {
+        const occ = m.occ!, r = this.markerRadius(m);
+
+        if (r <= 0.5) {
+            return;
+        }
+
+        const sel = m.desk !== null && (m.desk === this.selected || m.desk === this.hoverDesk);
+        const ring = m.desk !== null && m.desk === this.selected ? this.look.select : occ.ring ?? '#ffffff';
+
+        void f;
+        // soft drop shadow
+        ctx.fillStyle = 'rgba(40,30,20,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y + r * 0.9, r * 0.8, r * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ring;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, r + (sel ? 3 : 2), 0, Math.PI * 2);
+        ctx.fill();
+        if (sel && m.desk === this.selected) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, r + 4.2, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        const img = occ.image ? this.images.get(occ.image) : null;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+        ctx.clip();
+        if (img) {
+            ctx.drawImage(img, m.x - r, m.y - r, r * 2, r * 2);
+        } else {
+            ctx.fillStyle = occ.color;
+            ctx.fillRect(m.x - r, m.y - r, r * 2, r * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `700 ${Math.round(r * 0.8)}px ${ChartSurface.FONT_FAMILY}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(occ.initials ?? OfficeFloor.initials(occ.name), m.x, m.y + r * 0.05);
+        }
+        ctx.restore();
+    }
+
+    private freeMarker(ctx: CanvasRenderingContext2D, m: Marker): void {
+        const r = this.markerRadius(m, true), c = this.look.free ?? '#4fb983';
+        const hover = m.desk !== null && (m.desk === this.hoverDesk || m.desk === this.selected);
+
+        ctx.fillStyle = hover ? c : 'rgba(255,255,255,0.92)';
+        ctx.strokeStyle = Color.withAlpha(c, 0.55);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, r + (hover ? 2 : 0), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = hover ? '#ffffff' : c;
+        ctx.lineWidth = Math.max(1.6, r * 0.22);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(m.x - r * 0.45, m.y);
+        ctx.lineTo(m.x + r * 0.45, m.y);
+        ctx.moveTo(m.x, m.y - r * 0.45);
+        ctx.lineTo(m.x, m.y + r * 0.45);
+        ctx.stroke();
     }
 
     private paintSeated(ctx: CanvasRenderingContext2D, f: Camera3DFrame, it: Item): void {
@@ -977,14 +1495,14 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
                 continue;
             }
 
-            const s = OfficeLayout.seat(d), p = f.project(s.x, s.y, 1.62);
+            const s = OfficeLayout.seat(d), p = f.project(s.x, s.y, this.opts.avatars ? 2.0 : 1.62);
 
             if (p.depth > 0) {
                 pills.push({x: p.x, y: p.y, occ, strong: desk === this.selected || desk === this.hoverDesk});
             }
         }
         for (const w of this.walkers.values()) {
-            const q = this.walkerPos(w), p = f.project(q.x, q.y, 1.95);
+            const q = this.walkerPos(w), p = f.project(q.x, q.y, this.opts.avatars ? 2.05 : 1.95);
 
             if (p.depth > 0) {
                 pills.push({x: p.x, y: p.y, occ: w.occ, strong: true});
@@ -1101,6 +1619,15 @@ export class OfficeFloor extends ChartSurface<OfficeFloorEvents> {
     public deskAtScreen(sx: number, sy: number): string | null {
         const f = this.lastFrame ?? this.camera.frame();
         let best: string | null = null, bestDepth = Infinity;
+
+        // floating markers are drawn last, so they win (nearest first)
+        for (let i = this.markers.length - 1; i >= 0; i--) {
+            const m = this.markers[i]!;
+
+            if (m.desk !== null && Math.hypot(sx - m.x, sy - m.y) <= this.markerRadius(m, m.occ === null) + 3) {
+                return m.desk;
+            }
+        }
 
         this.plan.desks.forEach((d, i) => {
             const boxes = this.deskParts[i]!.filter((p) => p.part === 'top' || p.part === 'seat' || p.part === 'back' || p.part === 'monitor').map((p) => p.box);

@@ -62,11 +62,46 @@ export interface OfficeRoom {
 /** Free-standing furniture: a plant, a sofa, a printer, a column. */
 export interface OfficeProp {
     id?: string;
-    kind: 'plant' | 'sofa' | 'printer' | 'column' | 'locker' | 'table';
+    /**
+     * plant (pot + leaves), sofa (seat, back, arms, cushions), lamp (floor lamp), shelf (bookcase),
+     * pouf / coffee (round), table (on legs), meeting (table with chairs round it), rug (flat),
+     * printer / column / locker (plain boxes).
+     */
+    kind: 'plant' | 'sofa' | 'printer' | 'column' | 'locker' | 'table' | 'lamp' | 'shelf' | 'pouf' | 'coffee' | 'meeting' | 'rug';
     x: number;
     y: number;
+    /** Footprint along x / y (metres; defaults per kind). */
     w?: number;
     h?: number;
+    /** Where a sofa / shelf / meeting chair faces (like a desk; default 0 = +y). */
+    facing?: OfficeFacing;
+    /** Main colour (sofa, pouf, table top, rug). */
+    color?: string;
+    /** Second colour: the chairs round a meeting table. */
+    accent?: string;
+    /** Plant size factor (default 1). */
+    size?: number;
+}
+
+/** Something hung on an outer wall: a window, a picture or a clock. */
+export interface OfficeWallItem {
+    kind: 'window' | 'art' | 'clock';
+    side: OfficeSide;
+    /** Offset of the left end along the wall (from the x / y minimum). */
+    at: number;
+    width: number;
+    /** Bottom and top above the floor (window default 0.8 … 2.3, art 1.3 … 2.0). */
+    bottom?: number;
+    top?: number;
+    /** Picture colours. */
+    colors?: string[];
+}
+
+/** Full-height walls round the floor; only the ones on the far side of the camera are drawn (a cut-away diorama). */
+export interface OfficeOuterWalls {
+    height?: number;
+    thickness?: number;
+    items?: OfficeWallItem[];
 }
 
 /** The floor plan. */
@@ -84,6 +119,8 @@ export interface OfficePlan {
     reader?: OfficePoint;
     /** Height of the cut-away walls (default 1.1 m). */
     wallHeight?: number;
+    /** Outer walls (drawn behind the floor for the current view). */
+    outerWalls?: OfficeOuterWalls;
 }
 
 /** An axis-aligned box in metres (z up). */

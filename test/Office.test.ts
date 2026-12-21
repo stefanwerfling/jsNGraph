@@ -177,3 +177,69 @@ describe('OfficeRoster', () => {
         expect(OfficeRoster.clock(8 * 60 + 5)).toBe('08:05');
     });
 });
+
+describe('OfficeLayout diorama parts', () => {
+    const room: OfficePlan = {
+        width: 10, depth: 6, entrance: {x: 9.5, y: 0.5}, desks: [],
+        outerWalls: {height: 2.7},
+        props: [{kind: 'rug', x: 5, y: 3, w: 4, h: 3}, {kind: 'sofa', x: 2, y: 5, facing: 180}]
+    };
+    const inside = (b: {x0: number; x1: number; y0: number; y1: number; z0: number; z1: number}, o: typeof b): boolean =>
+        b.x0 >= o.x0 - 1e-9 && b.x1 <= o.x1 + 1e-9 && b.y0 >= o.y0 - 1e-9 && b.y1 <= o.y1 + 1e-9 && b.z0 >= o.z0 - 1e-9 && b.z1 <= o.z1 + 1e-9;
+
+    it('keeps every prop part inside the prop box', () => {
+        for (const kind of ['plant', 'sofa', 'lamp', 'shelf', 'pouf', 'coffee', 'meeting', 'printer', 'table'] as const) {
+            const p = {kind, x: 3, y: 3};
+            const box = OfficeLayout.propBox(p);
+            const parts = OfficeLayout.propParts(p);
+
+            expect(parts.length).toBeGreaterThan(0);
+            for (const part of parts) {
+                // leaves spread past the pot's footprint on purpose (the footprint is what blocks walking)
+                const outer = part.shape === 'leaves' ? {...box, x0: -1e9, x1: 1e9, y0: -1e9, y1: 1e9} : box;
+
+                expect(inside(part.box, outer), `${kind} ${part.role}`).toBe(true);
+            }
+        }
+    });
+
+    it('gives plants leaves, sofas cushions and meeting tables chairs', () => {
+        expect(OfficeLayout.propParts({kind: 'plant', x: 1, y: 1}).some((p) => p.shape === 'leaves')).toBe(true);
+        expect(OfficeLayout.propParts({kind: 'sofa', x: 1, y: 1}).some((p) => p.role === 'cushion')).toBe(true);
+        expect(OfficeLayout.propParts({kind: 'meeting', x: 3, y: 3, w: 2.6, h: 1}).filter((p) => p.role === 'seat').length).toBeGreaterThan(2);
+        expect(OfficeLayout.propParts({kind: 'rug', x: 1, y: 1}).every((p) => p.shape === 'rug')).toBe(true);
+    });
+
+    it('sizes a meeting table with room for its chairs and turns a facing prop', () => {
+        const m = OfficeLayout.propBox({kind: 'meeting', x: 3, y: 3, w: 2.6, h: 1});
+
+        expect(m.x1 - m.x0).toBeGreaterThan(2.6);
+        expect(m.y1 - m.y0).toBeGreaterThan(1);
+        const a = OfficeLayout.propBox({kind: 'shelf', x: 0, y: 0});
+        const b = OfficeLayout.propBox({kind: 'shelf', x: 0, y: 0, facing: 90});
+
+        expect(a.x1 - a.x0).toBeCloseTo(b.y1 - b.y0);
+    });
+
+    it('places outer walls outside the floor and draws only the far ones', () => {
+        const n = OfficeLayout.outerWall(room, 'n'), w = OfficeLayout.outerWall(room, 'w');
+
+        expect(n.y0).toBeGreaterThanOrEqual(room.depth - 1e-9);
+        expect(w.x1).toBeLessThanOrEqual(1e-9);
+        expect(n.z1).toBeCloseTo(2.7);
+        const eye = {x: -20, y: -20};
+
+        expect(OfficeLayout.wallFacesEye(room, 'n', eye)).toBe(true);
+        expect(OfficeLayout.wallFacesEye(room, 'e', eye)).toBe(true);
+        expect(OfficeLayout.wallFacesEye(room, 's', eye)).toBe(false);
+        expect(OfficeLayout.wallFacesEye(room, 'w', eye)).toBe(false);
+    });
+
+    it('lets people walk over rugs but not through sofas', () => {
+        const g = OfficeLayout.grid(room);
+        const at = (x: number, y: number): number => g.blocked[Math.floor(y / g.cell) * g.cols + Math.floor(x / g.cell)] ?? -1;
+
+        expect(at(5, 3)).toBe(0);
+        expect(at(2, 5)).toBe(1);
+    });
+});

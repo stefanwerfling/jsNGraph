@@ -12,6 +12,16 @@ export interface OfficeWallPiece {
     box: OfficeBox;
 }
 
+/** One drawn piece of a prop: a box, an upright cylinder (inscribed in the box), a leaf tuft or a flat rug. */
+export interface OfficePropPart {
+    shape: 'box' | 'cylinder' | 'leaves' | 'rug';
+    box: OfficeBox;
+    /** Colour role: the renderer maps it to a theme colour or the prop's `color`. */
+    role: 'main' | 'cushion' | 'wood' | 'metal' | 'pot' | 'leaf' | 'shade' | 'book' | 'seat' | 'dark';
+    /** Index within the role (book colours, leaf seeds). */
+    n?: number;
+}
+
 /** Walking grid of a plan: blocked cells at `cell` metres. */
 export interface OfficeGrid {
     cell: number;
@@ -152,16 +162,161 @@ export class OfficeLayout {
         return out;
     }
 
-    /** Box of a free-standing prop. */
-    public static propBox(p: Readonly<OfficeProp>): OfficeBox {
+    /** Default footprint (w, d) and height of a prop kind. */
+    public static propSize(kind: OfficeProp['kind']): [number, number, number] {
         const size: Record<OfficeProp['kind'], [number, number, number]> = {
-            plant: [0.5, 0.5, 1.1], sofa: [2.0, 0.85, 0.75], printer: [0.6, 0.5, 1.0], column: [0.5, 0.5, 1.4],
-            locker: [1.6, 0.45, 1.6], table: [1.2, 0.8, 0.74]
+            plant: [0.5, 0.5, 1.1], sofa: [2.2, 0.9, 0.82], printer: [0.6, 0.5, 1.0], column: [0.5, 0.5, 1.4],
+            locker: [1.6, 0.45, 1.6], table: [1.2, 0.8, 0.74], lamp: [0.44, 0.44, 1.7], shelf: [1.6, 0.4, 1.05],
+            pouf: [0.6, 0.6, 0.4], coffee: [0.8, 0.8, 0.42], meeting: [3.2, 1.1, 0.74], rug: [3, 2, 0.01]
         };
-        const [w0, d0, h] = size[p.kind];
-        const w = p.w ?? w0, d = p.h ?? d0;
+
+        return size[kind];
+    }
+
+    /** Box of a free-standing prop (meeting: table and chairs). */
+    public static propBox(p: Readonly<OfficeProp>): OfficeBox {
+        const [w0, d0, h0] = OfficeLayout.propSize(p.kind);
+        const across = p.facing === 90 || p.facing === 270;
+        let w = p.w ?? (across ? d0 : w0), d = p.h ?? (across ? w0 : d0);
+        let h = h0 * (p.kind === 'plant' ? p.size ?? 1 : 1);
+
+        if (p.kind === 'meeting') {
+            w += 1.3;
+            d += 1.3;
+            h = 0.98;
+        }
 
         return {x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - d / 2, y1: p.y + d / 2, z0: 0, z1: h};
+    }
+
+    /**
+     * The pieces a prop is drawn from, in drawing order for a view from above
+     * (low first). Sofas and shelves turn with `facing` (the side people use).
+     */
+    public static propParts(p: Readonly<OfficeProp>): OfficePropPart[] {
+        const b = OfficeLayout.propBox(p);
+        const {x0, x1, y0, y1} = b;
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        const box = (bx0: number, bx1: number, by0: number, by1: number, z0: number, z1: number): OfficeBox => ({x0: bx0, x1: bx1, y0: by0, y1: by1, z0, z1});
+        const cyl = (r: number, z0: number, z1: number, x = cx, y = cy): OfficeBox => box(x - r, x + r, y - r, y + r, z0, z1);
+        // local frame for facing props: u along the width, v towards the front
+        const f = OfficeLayout.facingVector(p.facing);
+        const along = Math.abs(f.y) > 0 ? x1 - x0 : y1 - y0, depth = Math.abs(f.y) > 0 ? y1 - y0 : x1 - x0;
+        const local = (u0: number, u1: number, v0: number, v1: number, z0: number, z1: number): OfficeBox => {
+            const r = {x: f.y, y: -f.x};
+            const xs = [u0, u1].flatMap((u) => [v0, v1].map((v) => cx + r.x * u + f.x * v));
+            const ys = [u0, u1].flatMap((u) => [v0, v1].map((v) => cy + r.y * u + f.y * v));
+
+            return box(Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), z0, z1);
+        };
+
+        switch (p.kind) {
+            case 'plant': {
+                const s = p.size ?? 1, r = 0.17 * s;
+
+                return [{shape: 'cylinder', role: 'pot', box: cyl(r, 0, 0.34 * s)},
+                    {shape: 'leaves', role: 'leaf', box: box(cx - 0.45 * s, cx + 0.45 * s, cy - 0.45 * s, cy + 0.45 * s, 0.3 * s, 1.1 * s), n: Math.round(cx * 7 + cy * 13)}];
+            }
+            case 'sofa': {
+                const hw = along / 2, hd = depth / 2;
+
+                return [
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -hd, hd, 0.08, 0.42)},
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -hd, -hd + 0.24, 0.42, 0.82)},
+                    {shape: 'box', role: 'main', box: local(-hw, -hw + 0.2, -hd + 0.24, hd, 0.42, 0.6)},
+                    {shape: 'box', role: 'main', box: local(hw - 0.2, hw, -hd + 0.24, hd, 0.42, 0.6)},
+                    {shape: 'box', role: 'cushion', box: local(-hw + 0.3, -hw + 0.62, -hd + 0.26, -hd + 0.38, 0.5, 0.78), n: 0},
+                    {shape: 'box', role: 'cushion', box: local(hw - 0.62, hw - 0.3, -hd + 0.26, -hd + 0.38, 0.5, 0.78), n: 1}
+                ];
+            }
+            case 'lamp':
+                return [{shape: 'cylinder', role: 'dark', box: cyl(0.15, 0, 0.03)}, {shape: 'box', role: 'dark', box: cyl(0.02, 0.03, 1.38)},
+                    {shape: 'cylinder', role: 'shade', box: cyl(0.21, 1.34, 1.7)}];
+            case 'shelf': {
+                const hw = along / 2, hd = depth / 2, H = 1.05;
+                const out: OfficePropPart[] = [
+                    {shape: 'box', role: 'wood', box: local(-hw, hw, -hd, -hd + 0.03, 0, H)},
+                    {shape: 'box', role: 'wood', box: local(-hw, -hw + 0.04, -hd + 0.03, hd, 0, H)},
+                    {shape: 'box', role: 'wood', box: local(hw - 0.04, hw, -hd + 0.03, hd, 0, H)},
+                    {shape: 'box', role: 'wood', box: local(-hw + 0.04, hw - 0.04, -hd + 0.03, hd, 0, 0.06)},
+                    {shape: 'box', role: 'wood', box: local(-hw + 0.04, hw - 0.04, -hd + 0.03, hd, H / 2 - 0.02, H / 2 + 0.02)}
+                ];
+                let n = 0;
+
+                for (const [z0, z1] of [[0.06, H / 2 - 0.02], [H / 2 + 0.02, H - 0.04]] as const) {
+                    for (let u = -hw + 0.1; u < hw - 0.2; u += 0.2 + (n % 3) * 0.04) {
+                        const tall = (z1 - z0) * (0.62 + ((n * 37) % 30) / 100);
+
+                        out.push({shape: 'box', role: 'book', n: n++, box: local(u, u + 0.08 + (n % 2) * 0.03, -hd + 0.06, hd - 0.06, z0, z0 + tall)});
+                    }
+                }
+                out.push({shape: 'box', role: 'wood', box: local(-hw, hw, -hd, hd, H - 0.04, H)});
+
+                return out;
+            }
+            case 'pouf':
+                return [{shape: 'cylinder', role: 'main', box: cyl((x1 - x0) / 2, 0, 0.4)}];
+            case 'coffee':
+                return [{shape: 'cylinder', role: 'metal', box: cyl(0.05, 0, 0.38)}, {shape: 'cylinder', role: 'main', box: cyl((x1 - x0) / 2, 0.38, 0.42)}];
+            case 'table':
+                return [
+                    {shape: 'box', role: 'metal', box: box(x0 + 0.06, x0 + 0.12, y0 + 0.1, y1 - 0.1, 0, 0.7)},
+                    {shape: 'box', role: 'metal', box: box(x1 - 0.12, x1 - 0.06, y0 + 0.1, y1 - 0.1, 0, 0.7)},
+                    {shape: 'box', role: 'main', box: box(x0, x1, y0, y1, 0.7, 0.74)}
+                ];
+            case 'meeting': {
+                const [w0, d0] = OfficeLayout.propSize('meeting');
+                const across = p.facing === 90 || p.facing === 270;
+                const tw = p.w ?? (across ? d0 : w0), td = p.h ?? (across ? w0 : d0);
+                const out: OfficePropPart[] = [
+                    {shape: 'box', role: 'metal', box: box(cx - tw / 2 + 0.3, cx - tw / 2 + 0.4, cy - 0.05, cy + 0.05, 0, 0.7)},
+                    {shape: 'box', role: 'metal', box: box(cx + tw / 2 - 0.4, cx + tw / 2 - 0.3, cy - 0.05, cy + 0.05, 0, 0.7)},
+                    {shape: 'box', role: 'main', box: box(cx - tw / 2, cx + tw / 2, cy - td / 2, cy + td / 2, 0.7, 0.75)}
+                ];
+                const long = tw >= td, len = long ? tw : td, n = Math.max(1, Math.floor((len - 0.2) / 0.75));
+
+                for (let i = 0; i < n; i++) {
+                    const t = (i + 0.5) / n * (len - 0.4) - (len - 0.4) / 2;
+
+                    for (const s of [-1, 1]) {
+                        const sx = long ? cx + t : cx + s * (tw / 2 + 0.38), sy = long ? cy + s * (td / 2 + 0.38) : cy + t;
+                        const bx = long ? sx : sx + s * 0.24, by = long ? sy + s * 0.24 : sy;
+
+                        out.push({shape: 'box', role: 'seat', box: box(sx - 0.21, sx + 0.21, sy - 0.21, sy + 0.21, 0.4, 0.47)});
+                        out.push({shape: 'box', role: 'seat', box: long ? box(bx - 0.2, bx + 0.2, by - 0.03, by + 0.03, 0.47, 0.9)
+                            : box(bx - 0.03, bx + 0.03, by - 0.2, by + 0.2, 0.47, 0.9)});
+                    }
+                }
+
+                return out;
+            }
+            case 'rug':
+                return [{shape: 'rug', role: 'main', box: box(x0, x1, y0, y1, 0, 0.004)}];
+            default:
+                return [{shape: 'box', role: p.kind === 'printer' ? 'dark' : 'wood', box: b}];
+        }
+    }
+
+    /** Box of an outer wall on one side (outside the floor rectangle; n/s walls own the corners). */
+    public static outerWall(plan: Readonly<OfficePlan>, side: OfficeSide): OfficeBox {
+        const t = plan.outerWalls?.thickness ?? 0.18, H = plan.outerWalls?.height ?? 2.6, W = plan.width, D = plan.depth;
+
+        switch (side) {
+            case 'n': return {x0: -t, x1: W + t, y0: D, y1: D + t, z0: -0.25, z1: H};
+            case 's': return {x0: -t, x1: W + t, y0: -t, y1: 0, z0: -0.25, z1: H};
+            case 'w': return {x0: -t, x1: 0, y0: 0, y1: D, z0: -0.25, z1: H};
+            default: return {x0: W, x1: W + t, y0: 0, y1: D, z0: -0.25, z1: H};
+        }
+    }
+
+    /** True when the camera at `eye` (floor coords) looks at the inside of that outer wall, so it stays drawn. */
+    public static wallFacesEye(plan: Readonly<OfficePlan>, side: OfficeSide, eye: Readonly<OfficePoint>): boolean {
+        switch (side) {
+            case 'n': return eye.y < plan.depth;
+            case 's': return eye.y > 0;
+            case 'w': return eye.x > 0;
+            default: return eye.x < plan.width;
+        }
     }
 
     /**
@@ -260,6 +415,10 @@ export class OfficeLayout {
             }
         }
         for (const p of plan.props ?? []) {
+            if (p.kind === 'rug') {
+                continue;
+            }
+
             const b = OfficeLayout.propBox(p);
 
             mark(b.x0, b.y0, b.x1, b.y1);
