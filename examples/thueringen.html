@@ -1,0 +1,1862 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — Thüringen-Ausflugskarte</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { color-scheme: light; }
+    body {
+        --page: #f3efe6; --card: #fffdf8; --ink: #24231f; --sub: #6f6a5f; --faint: #a59f92; --line: #e4ddcf;
+        --chip: #efe9dc; --accent: #c8553d; --accent-ink: #fff; --tour: #c8553d; --ok: #3f8f4f; --warn: #c7932a;
+        --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 12px 34px rgba(70, 55, 30, .13);
+        background: var(--page); color: var(--ink);
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+    }
+    body[data-theme="dark"] {
+        color-scheme: dark;
+        --page: #12161b; --card: #1b2128; --ink: #e9e5dc; --sub: #a29d92; --faint: #6f6b63; --line: #2b333d;
+        --chip: #242b34; --accent: #e7795f; --tour: #f08a6c; --shadow: 0 12px 34px rgba(0, 0, 0, .35);
+    }
+    #nav { background: var(--card); border-bottom: 1px solid var(--line); }
+    #nav .brand { color: var(--ink); }
+    #nav a { color: var(--sub); }
+    #nav a.active { color: var(--accent); }
+
+    .shell { max-width: 1440px; margin: 0 auto; padding: 18px 16px 48px; }
+    header.hero { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 4px 4px 16px; }
+    header.hero h1 { margin: 0; font-size: 30px; letter-spacing: -.025em; font-weight: 750; }
+    header.hero h1 span { color: var(--accent); }
+    header.hero p { margin: 6px 0 0; color: var(--sub); max-width: 680px; line-height: 1.45; font-size: 14.5px; }
+    header.hero .grow { flex: 1; min-width: 260px; }
+    .btn { font: 600 13px/1 inherit; font-family: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+        border-radius: 99px; padding: 9px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .btn:hover { border-color: var(--faint); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn.small { padding: 6px 10px; font-size: 12px; }
+    .btn:disabled { opacity: .45; cursor: default; }
+
+    .app { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .side, .mapcard, .strip { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+    .side { position: sticky; top: 64px; max-height: calc(100vh - 80px); display: flex; flex-direction: column; overflow: hidden; }
+
+    .tabs { display: flex; gap: 4px; padding: 10px; border-bottom: 1px solid var(--line); }
+    .tabs button { flex: 1; font: 600 12.5px inherit; font-family: inherit; color: var(--sub); background: none; border: 0; padding: 8px 6px;
+        border-radius: 10px; cursor: pointer; display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+    .tabs button.on { background: var(--chip); color: var(--ink); }
+    .tabs .count { background: var(--accent); color: #fff; font-size: 10.5px; border-radius: 6px; padding: 0 5px; line-height: 16px; min-width: 16px; }
+    .tabs .count:empty { display: none; }
+    .pane { overflow: auto; padding: 12px 14px 16px; display: none; }
+    .pane.on { display: block; }
+    .pane h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 16px 2px 8px; font-weight: 700; }
+    .pane h3:first-child { margin-top: 4px; }
+
+    .search { position: relative; }
+    .search input { width: 100%; font: 14px inherit; font-family: inherit; color: var(--ink); background: var(--chip); border: 1px solid transparent;
+        border-radius: 12px; padding: 10px 12px 10px 36px; outline: none; }
+    .search input:focus { border-color: var(--accent); background: var(--card); }
+    .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--faint); }
+    .results { margin-top: 6px; display: none; }
+    .results.on { display: block; }
+
+    .cat { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; user-select: none; }
+    .cat:hover { background: var(--chip); }
+    .cat .ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; flex: none; }
+    .cat .ico svg { width: 16px; height: 16px; }
+    .cat .name { flex: 1; font-size: 13.5px; font-weight: 550; }
+    .cat .n { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+    .cat .tick { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--faint); display: grid; place-items: center; }
+    .cat.on .tick { background: var(--ink); border-color: var(--ink); }
+    .cat.on .tick::after { content: ''; width: 8px; height: 4px; border: 2px solid var(--card); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+    .cat:not(.on) .ico { filter: grayscale(1); opacity: .45; }
+    .cat:not(.on) .name { color: var(--sub); }
+    .catbar { display: flex; gap: 6px; margin: 2px 2px 6px; }
+    .linkbtn { font: 600 12px inherit; font-family: inherit; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font: 550 12px inherit; font-family: inherit; color: var(--ink); background: var(--chip); border: 1px solid transparent; border-radius: 99px;
+        padding: 6px 10px; cursor: pointer; }
+    .chip.on { background: var(--ink); color: var(--card); }
+    .regions .chip { display: inline-flex; align-items: center; gap: 6px; }
+
+    .row { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 10px; cursor: pointer; }
+    .row:hover { background: var(--chip); }
+    .row .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; flex: none; }
+    .row .dot svg { width: 13px; height: 13px; }
+    .row .t { flex: 1; min-width: 0; }
+    .row .t b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row .t small { color: var(--sub); font-size: 12px; }
+    .row .x { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .empty { color: var(--sub); font-size: 13px; line-height: 1.5; padding: 10px 4px; }
+
+    /* tour */
+    .field { display: flex; align-items: center; gap: 8px; margin: 4px 2px 10px; font-size: 13px; color: var(--sub); }
+    .field select { flex: 1; font: 13px inherit; font-family: inherit; color: var(--ink); background: var(--chip); border: 0; border-radius: 10px; padding: 8px 10px; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); margin: 0 2px 10px; cursor: pointer; }
+    .stops { list-style: none; margin: 0; padding: 0; counter-reset: stop; }
+    .stop { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 10px; }
+    .stop:hover { background: var(--chip); }
+    .stop .num { width: 24px; height: 24px; border-radius: 50%; background: var(--tour); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
+    .stop .t { flex: 1; min-width: 0; cursor: pointer; }
+    .stop .t b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stop .t small { color: var(--sub); font-size: 12px; }
+    .stop .ops { display: flex; gap: 2px; }
+    .stop .ops button { width: 24px; height: 24px; border-radius: 7px; border: 0; background: none; color: var(--sub); cursor: pointer; font-size: 13px; }
+    .stop .ops button:hover { background: var(--card); color: var(--ink); }
+    .leg { font-size: 11.5px; color: var(--faint); padding: 0 0 0 44px; margin: -2px 0; }
+    .sum { background: var(--chip); border-radius: 14px; padding: 12px; margin: 12px 0 10px; }
+    .sum .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .sum .kv b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+    .sum .kv small { color: var(--sub); font-size: 11.5px; }
+    .daybar { height: 8px; border-radius: 99px; background: var(--line); margin: 12px 0 6px; overflow: hidden; display: flex; }
+    .daybar i { display: block; height: 100%; }
+    .verdict { font-size: 12.5px; color: var(--sub); }
+    .verdict b { color: var(--ok); }
+    .verdict.long b { color: var(--warn); }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 12px;
+        padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+    .preset:hover { border-color: var(--faint); }
+    .preset b { font-size: 13.5px; display: block; }
+    .preset small { color: var(--sub); font-size: 12px; line-height: 1.4; display: block; margin-top: 2px; }
+
+    /* map */
+    .mapcard { position: relative; overflow: hidden; }
+    .maphead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .maphead b { font-size: 15px; }
+    .maphead small { color: var(--sub); font-size: 12.5px; }
+    .maphead .grow { flex: 1; }
+    #map { height: min(76vh, 820px); min-height: 460px; position: relative; }
+    .ctrl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+    .ctrl button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 17px;
+        cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); display: grid; place-items: center; }
+    .ctrl button svg { width: 17px; height: 17px; }
+    .hint { position: absolute; left: 12px; bottom: 10px; z-index: 5; font-size: 11.5px; color: var(--sub); background: color-mix(in srgb, var(--card) 85%, transparent);
+        border-radius: 8px; padding: 4px 8px; pointer-events: none; }
+    .attrib { position: absolute; right: 10px; bottom: 10px; z-index: 5; font-size: 10.5px; color: var(--faint); background: color-mix(in srgb, var(--card) 80%, transparent);
+        border-radius: 6px; padding: 2px 6px; }
+
+    /* detail card */
+    .detail { position: absolute; z-index: 8; left: 12px; top: 12px; width: 340px; max-height: calc(100% - 24px); overflow: auto; background: var(--card);
+        border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgba(40, 30, 10, .22); transform: translateX(-12px); opacity: 0;
+        pointer-events: none; transition: opacity .18s, transform .18s; }
+    .detail.on { opacity: 1; transform: none; pointer-events: auto; }
+    .detail .pic { position: relative; height: 150px; }
+    .detail .pic svg { display: block; width: 100%; height: 100%; }
+    .detail .close { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.38); color: #fff;
+        font-size: 16px; cursor: pointer; }
+    .detail .body { padding: 14px 16px 16px; }
+    .detail .kicker { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .tagc { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 7px; color: #fff; }
+    .tagc.unesco { background: #1f5fa8; }
+    .tagc.soft { background: var(--chip); color: var(--sub); }
+    .detail h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+    .detail .where { color: var(--sub); font-size: 13px; margin-top: 3px; }
+    .detail p { font-size: 14px; line-height: 1.5; margin: 10px 0 12px; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .facts div { background: var(--chip); border-radius: 10px; padding: 8px 10px; }
+    .facts small { display: block; color: var(--sub); font-size: 11px; }
+    .facts b { font-size: 13.5px; }
+    .worth { letter-spacing: 2px; color: var(--accent); }
+    .near h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 14px 0 4px; }
+
+    /* featured strip */
+    .strip { margin-top: 16px; padding: 14px 16px 16px; }
+    .strip .head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+    .strip .head b { font-size: 16px; }
+    .strip .head small { color: var(--sub); font-size: 12.5px; }
+    .cards { display: grid; grid-auto-flow: column; grid-auto-columns: 220px; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+    .fcard { scroll-snap-align: start; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; background: var(--card); text-align: left;
+        font: inherit; color: inherit; padding: 0; }
+    .fcard:hover { border-color: var(--faint); }
+    .fcard svg { display: block; width: 100%; height: 110px; }
+    .fcard div { padding: 9px 11px 11px; }
+    .fcard b { display: block; font-size: 13.5px; }
+    .fcard small { color: var(--sub); font-size: 12px; }
+
+    .crumb { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 8px;
+        background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 5px 6px 5px 14px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+        font-size: 13px; white-space: nowrap; }
+    .crumb.on { display: inline-flex; }
+    .crumb b { font-weight: 700; }
+    .crumb small { color: var(--sub); }
+    .layer { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 4px; cursor: pointer; color: var(--ink); }
+    .layer i { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
+    .sights { margin-top: 4px; }
+    .more { font: 600 12px inherit; font-family: inherit; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 6px 4px; }
+    .about { margin: 18px 4px 0; color: var(--sub); font-size: 12.5px; line-height: 1.55; max-width: 900px; }
+
+    @media (max-width: 900px) {
+        .app { grid-template-columns: 1fr; }
+        .side { position: static; max-height: none; order: 2; }
+        .mapcard { order: 1; }
+        #map { height: 64vh; min-height: 380px; }
+        .detail { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: 70%; }
+        header.hero h1 { font-size: 24px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">← Beispiele</a>
+    <a class="active" href="thueringen.html">Thüringen-Ausflugskarte</a>
+</nav>
+
+<div class="shell">
+    <header class="hero">
+        <div class="grow">
+            <h1>Thüringen <span>entdecken</span></h1>
+            <p>Über 6000 Ziele aus OpenStreetMap — Altstädte, Burgen, Ruinen, Kirchen, Wanderwege, Wasserfälle, Höhlen, Aussichtstürme,
+               Schlossparks, Museen — auf einer Karte bis hinunter zum Stadtplan. Eine Stadt anklicken öffnet ihren Plan mit Gassen,
+               Häusern, Stadtmauer und Sehenswürdigkeiten. Orte merken und daraus eine Tagestour bauen.</p>
+        </div>
+        <button class="btn" id="theme-btn" title="Hell / Dunkel">◐ Ansicht</button>
+    </header>
+
+    <div class="app">
+        <aside class="side">
+            <div class="tabs">
+                <button data-tab="explore" class="on">Entdecken</button>
+                <button data-tab="saved">Merkliste <span class="count" id="saved-count"></span></button>
+                <button data-tab="tour">Meine Tour <span class="count" id="tour-count"></span></button>
+            </div>
+
+            <div class="pane on" id="pane-explore">
+                <div class="search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    <input id="q" type="search" placeholder="Ort, Burg, Wanderweg suchen …" autocomplete="off">
+                </div>
+                <div class="results" id="results"></div>
+
+                <h3>Kategorien</h3>
+                <div class="catbar"><button class="linkbtn" id="cat-all">alle</button><button class="linkbtn" id="cat-none">keine</button></div>
+                <div id="cats"></div>
+
+                <h3>Gut für</h3>
+                <div class="chips" id="tags"></div>
+
+                <h3>Region</h3>
+                <div class="chips regions" id="regions"></div>
+
+                <h3>Kartenebenen</h3>
+                <div id="layers"></div>
+            </div>
+
+            <div class="pane" id="pane-saved">
+                <div id="saved"></div>
+            </div>
+
+            <div class="pane" id="pane-tour">
+                <label class="field">Start <select id="start"></select></label>
+                <label class="check"><input type="checkbox" id="roundtrip" checked> zurück zum Start</label>
+                <ol class="stops" id="stops"></ol>
+                <div id="tour-sum"></div>
+                <h3>Tour-Vorschläge</h3>
+                <div id="presets"></div>
+            </div>
+        </aside>
+
+        <section>
+            <div class="mapcard">
+                <div class="maphead">
+                    <b>Thüringen-Karte</b>
+                    <small id="map-count"></small>
+                    <span class="grow"></span>
+                    <button class="btn small" id="top-btn">Nur Top-Ziele</button>
+                </div>
+                <div id="map">
+                    <div class="ctrl">
+                        <button id="zin" title="Hineinzoomen">+</button>
+                        <button id="zout" title="Herauszoomen">−</button>
+                        <button id="zfit" title="Ganz Thüringen">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                        </button>
+                    </div>
+                    <div class="detail" id="detail"></div>
+                    <div class="crumb" id="crumb"></div>
+                    <div class="hint" id="hint">Mausrad zoomt · Ziehen verschiebt · Stadt anklicken öffnet den Stadtplan</div>
+                    <div class="attrib">Karte &amp; Ziele: © OpenStreetMap-Mitwirkende (ODbL)</div>
+                </div>
+            </div>
+
+            <div class="strip">
+                <div class="head"><b>Lohnt sich besonders</b><small>Auf der Karte öffnen</small></div>
+                <div class="cards" id="featured"></div>
+            </div>
+
+            <p class="about">
+                Erfundene Seite, echte Orte: Grenzen, Flüsse, Seen, Straßen, Bahn, Naturparks, Wanderwege, Stadtpläne und die meisten Ziele
+                stammen aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL), erzeugt mit <code>scripts/thueringen.mjs</code>. Rund 90
+                Highlights haben einen eigenen Text, Besuchsdauer und Wertung; alle anderen Angaben kommen aus den OSM-Tags. Fahrzeiten
+                schätzt die Seite aus der Luftlinie (× 1,35 für die Straße, 55 km/h) — vor der Fahrt bitte Öffnungszeiten und Route prüfen.
+                Gebaut auf <code>NGraph</code> mit <code>layoutMode: 'static'</code>: jedes Ziel ist ein Knoten an seiner projizierten Position,
+                die Tour sind gerichtete Kanten, Land, Straßen und Stadtpläne zeichnet ein <code>'under'</code>-Overlay; die Stadtpläne werden
+                erst geladen, wenn man eine Stadt öffnet oder hineinzoomt.
+            </p>
+        </section>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script src="thueringen-data.js"></script>
+<script>
+(() => {
+    'use strict';
+
+    // ---- categories + icons (one SVG path per icon, used in the DOM and on the canvas via Path2D) -----------------
+    const CATS = [
+        {id: 'altstadt', name: 'Städte & Altstädte', color: '#c8553d', icon: 'M3 20V11l4-3 4 3v9M11 20v-6l5-4 5 4v6M2 20h20M6 14h2M15 16h2'},
+        {id: 'burg', name: 'Burgen & Schlösser', color: '#7656b8', icon: 'M4 20V9h2V6h2v3h3V6h2v3h3V6h2v3h2v11M4 20h16M10 20v-4a2 2 0 0 1 4 0v4M4 12h16'},
+        {id: 'ruine', name: 'Ruinen & Klöster', color: '#8a6d52', icon: 'M4 20V9l2-1.5V10l2-1v11M16 20V11l2 1V9.5l2 1.5v9M8 20v-5a4 4 0 0 1 8 0v5M2 20h20'},
+        {id: 'kirche', name: 'Kirchen & Dome', color: '#a0527e', icon: 'M12 2v5M10 4h4M6 21V12l6-5 6 5v9M3 21h18M10 21v-4a2 2 0 0 1 4 0v4'},
+        {id: 'wandern', name: 'Wanderwege', color: '#3f8f4f', icon: 'M12 3v18M12 5h6l2.5 2.5L18 10h-6M12 12H6l-2.5 2.5L6 17h6M8 21h8'},
+        {id: 'wasser', name: 'Wasserfälle, Quellen & Höhlen', color: '#2a7fb8', icon: 'M5 4h14M8 4v8M12 4v10M16 4v8M3.5 17c2 0 2.2-1.5 4.2-1.5s2.2 1.5 4.3 1.5 2.2-1.5 4.3-1.5 2.2 1.5 4.2 1.5M3.5 20.5c2 0 2.2-1.5 4.2-1.5s2.2 1.5 4.3 1.5 2.2-1.5 4.3-1.5 2.2 1.5 4.2 1.5'},
+        {id: 'natur', name: 'Gipfel, Türme & Aussicht', color: '#6b9a2e', icon: 'M2 20l7-12 4 6 3-4 6 10zM7.4 10.8L9 12.3l1.4-1.5'},
+        {id: 'park', name: 'Schlossparks & Gärten', color: '#b9842a', icon: 'M12 21v-6M12 15c-4 0-6-2.5-6-5.5S8.5 3 12 3s6 3 6 6.5S16 15 12 15zM8.5 21h7'},
+        {id: 'museum', name: 'Museen & Denkmäler', color: '#4c6688', icon: 'M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18'},
+        {id: 'freizeit', name: 'Freizeit & Tierparks', color: '#2f9e8f', icon: 'M12 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 4v14M5 11h14M7 6l10 10M17 6L7 16M8 21l4-10 4 10'}
+    ];
+    const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));
+    const svgIcon = (cat, w = 2) =>
+        `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${CAT[cat].icon}"/></svg>`;
+    const paths = {};
+    const iconDrawer = (cat) => (ctx, size) => {
+        paths[cat] ??= new Path2D(CAT[cat].icon);
+        const k = size / 24 * 1.05;
+        ctx.save();
+        ctx.scale(k, k);
+        ctx.translate(-12, -12);
+        ctx.lineWidth = 2.1;
+        ctx.stroke(paths[cat]);
+        ctx.restore();
+    };
+    const drawers = Object.fromEntries(CATS.map((c) => [c.id, iconDrawer(c.id)]));
+
+    // ---- places -----------------------------------------------------------------------------------------------------
+    // star: 3 = lohnt einen eigenen Ausflug, 2 = sehr lohnend, 1 = gut für unterwegs. h = Besuchsdauer in Stunden.
+    const PLACES = [
+        // Altstädte
+        {id: 'erfurt', n: 'Erfurt', cat: 'altstadt', ort: 'Landeshauptstadt', lat: 50.9787, lon: 11.0328, star: 3, h: 5, unesco: true, tags: ['Regentag', 'Familie'],
+            t: 'Mittelalterliche Altstadt mit Krämerbrücke (die längste durchgehend mit Häusern bebaute Brücke Europas), Domplatz mit Dom und Severikirche und der Zitadelle Petersberg. Die Alte Synagoge gehört zum UNESCO-Welterbe des jüdisch-mittelalterlichen Erfurt.'},
+        {id: 'weimar', n: 'Weimar', cat: 'altstadt', ort: 'Weimar', lat: 50.9795, lon: 11.3235, star: 3, h: 5, unesco: true, tags: ['Regentag'],
+            t: 'Stadt der Klassik: Goethes Wohnhaus, Schillers Wohnhaus, die Herzogin Anna Amalia Bibliothek und der Theaterplatz. „Klassisches Weimar“ und die Bauhausstätten sind Welterbe.'},
+        {id: 'eisenach', n: 'Eisenach', cat: 'altstadt', ort: 'Wartburgkreis', lat: 50.9747, lon: 10.3194, star: 2, h: 3, tags: ['Regentag'],
+            t: 'Lutherhaus und Bachhaus liegen wenige Minuten vom Markt; Ausgangspunkt für Wartburg, Drachenschlucht und den Rennsteig.'},
+        {id: 'gotha', n: 'Gotha', cat: 'altstadt', ort: 'Landkreis Gotha', lat: 50.9489, lon: 10.7018, star: 2, h: 3,
+            t: 'Renaissance-Rathaus am Hauptmarkt, die Wasserkunst als Kaskade hinauf zum Schloss Friedenstein und ein Stadtbild aus der Residenzzeit.'},
+        {id: 'jena', n: 'Jena', cat: 'altstadt', ort: 'Jena', lat: 50.9272, lon: 11.5861, star: 2, h: 3, tags: ['Regentag'],
+            t: 'Universitätsstadt im Saaletal: JenTower, Botanischer Garten, die Zeiss-Geschichte und ringsum Muschelkalkhänge mit Burgruinen und Aussichten.'},
+        {id: 'muehlhausen', n: 'Mühlhausen', cat: 'altstadt', ort: 'Unstrut-Hainich-Kreis', lat: 51.2086, lon: 10.4528, star: 2, h: 3,
+            t: 'Ehemalige Reichsstadt mit begehbarer Stadtmauer, vielen Kirchtürmen und der Marienkirche — Schauplatz von Thomas Müntzer und dem Bauernkrieg.'},
+        {id: 'schmalkalden', n: 'Schmalkalden', cat: 'altstadt', ort: 'Schmalkalden-Meiningen', lat: 50.7225, lon: 10.4497, star: 2, h: 2.5,
+            t: 'Geschlossene Fachwerk-Altstadt am Südhang des Thüringer Waldes; hier wurde 1531 der Schmalkaldische Bund geschlossen.'},
+        {id: 'meiningen', n: 'Meiningen', cat: 'altstadt', ort: 'Schmalkalden-Meiningen', lat: 50.5680, lon: 10.4150, star: 2, h: 3, tags: ['Regentag'],
+            t: 'Theaterstadt an der Werra: das Staatstheater, das Museum für mehrspuriges Theater und der Englische Garten am Bahnhof.'},
+        {id: 'altenburg', n: 'Altenburg', cat: 'altstadt', ort: 'Altenburger Land', lat: 50.9853, lon: 12.4339, star: 2, h: 3, tags: ['Regentag'],
+            t: 'Die Skatstadt: Skatbrunnen, Markt und Brühl, das Lindenau-Museum mit früher italienischer Malerei und hoch über allem das Residenzschloss.'},
+        {id: 'arnstadt', n: 'Arnstadt', cat: 'altstadt', ort: 'Ilm-Kreis', lat: 50.8344, lon: 10.9465, star: 1, h: 2, tags: ['Regentag'],
+            t: 'Älteste urkundlich erwähnte Stadt Thüringens, Wirkungsort des jungen Johann Sebastian Bach; im Schlossmuseum die Puppenstadt „Mon plaisir“.'},
+        {id: 'saalfeld', n: 'Saalfeld', cat: 'altstadt', ort: 'Saalfeld-Rudolstadt', lat: 50.6487, lon: 11.3664, star: 1, h: 2,
+            t: 'Die „steinerne Chronik Thüringens“ mit Stadttoren, Johanniskirche und Hohem Schwarm — gut mit den Feengrotten zu verbinden.'},
+        {id: 'rudolstadt', n: 'Rudolstadt', cat: 'altstadt', ort: 'Saalfeld-Rudolstadt', lat: 50.7203, lon: 11.3393, star: 1, h: 2,
+            t: 'Residenzstädtchen an der Saale unter der Heidecksburg; im Sommer Treffpunkt des großen Rudolstadt-Festivals.'},
+        {id: 'greiz', n: 'Greiz', cat: 'altstadt', ort: 'Landkreis Greiz', lat: 50.6545, lon: 12.1990, star: 1, h: 2,
+            t: 'Die „Perle des Vogtlands“ mit zwei Schlössern übereinander, Oberem Schloss auf dem Fels und Unterem Schloss an der Weißen Elster.'},
+        {id: 'heiligenstadt', n: 'Heilbad Heiligenstadt', cat: 'altstadt', ort: 'Eichsfeld', lat: 51.3772, lon: 10.1380, star: 1, h: 2,
+            t: 'Kurstadt im katholischen Eichsfeld mit gotischen Kirchen, Theodor-Storm-Museum und Kreuzweg-Tradition.'},
+        {id: 'nordhausen', n: 'Nordhausen', cat: 'altstadt', ort: 'Landkreis Nordhausen', lat: 51.5050, lon: 10.7910, star: 1, h: 2, tags: ['Regentag'],
+            t: 'Tor zum Südharz: Dom zum Heiligen Kreuz, Roland am Rathaus, Kornbrennerei-Tradition und Endpunkt der Harzer Schmalspurbahnen.'},
+        {id: 'gera', n: 'Gera', cat: 'altstadt', ort: 'Gera', lat: 50.8806, lon: 12.0819, star: 1, h: 2.5, tags: ['Regentag'],
+            t: 'Otto-Dix-Geburtshaus, der Markt mit Simsonbrunnen und die Höhler — unterirdische Bierkeller, die man bei Führungen besichtigen kann.'},
+
+        // Burgen & Schlösser
+        {id: 'wartburg', n: 'Wartburg', cat: 'burg', ort: 'Eisenach', lat: 50.9664, lon: 10.3061, star: 3, h: 3, unesco: true, tags: ['Aussicht', 'Familie'],
+            t: 'Die bekannteste Burg Deutschlands: Hier übersetzte Luther das Neue Testament, hier soll der Sängerkrieg stattgefunden haben. Palas, Festsaal und Lutherstube; der Aufstieg vom Parkplatz ist steil.'},
+        {id: 'leuchtenburg', n: 'Leuchtenburg', cat: 'burg', ort: 'Seitenroda bei Kahla', lat: 50.8122, lon: 11.6095, star: 3, h: 3, tags: ['Familie', 'Aussicht', 'Regentag'],
+            t: 'Die „Königin des Saaletals“ mit den Porzellanwelten und dem Steg der Wünsche, der über den Burghang hinausragt. Weiter Blick über das Saaletal.'},
+        {id: 'friedenstein', n: 'Schloss Friedenstein', cat: 'burg', ort: 'Gotha', lat: 50.9455, lon: 10.7047, star: 2, h: 3, tags: ['Regentag'],
+            t: 'Frühbarocke Schlossanlage mit dem Ekhof-Theater (eines der ältesten erhaltenen Barocktheater), Kunstkammer und dem Englischen Garten am Schloss.'},
+        {id: 'heidecksburg', n: 'Heidecksburg', cat: 'burg', ort: 'Rudolstadt', lat: 50.7196, lon: 11.3371, star: 2, h: 2, tags: ['Regentag', 'Aussicht'],
+            t: 'Barockschloss der Schwarzburger Fürsten hoch über Rudolstadt — Rokokosäle, die Ausstellung „Rococo en miniature“ und Blick ins Saaletal.'},
+        {id: 'wachsenburg', n: 'Veste Wachsenburg', cat: 'burg', ort: 'Drei Gleichen', lat: 50.8640, lon: 10.8758, star: 2, h: 1.5, tags: ['Aussicht'],
+            t: 'Die einzige noch bewohnbare der Drei Gleichen, mit Hotel, Restaurant und Ausblick zum Thüringer Wald.'},
+        {id: 'heldburg', n: 'Veste Heldburg', cat: 'burg', ort: 'Bad Colberg-Heldburg', lat: 50.2830, lon: 10.7293, star: 2, h: 2, tags: ['Regentag', 'Aussicht'],
+            t: 'Die „Fränkische Leuchte“ ganz im Süden; heute Sitz des Deutschen Burgenmuseums.'},
+        {id: 'wilhelmsburg', n: 'Schloss Wilhelmsburg', cat: 'burg', ort: 'Schmalkalden', lat: 50.7232, lon: 10.4476, star: 2, h: 1.5, tags: ['Regentag'],
+            t: 'Kaum verändertes Renaissanceschloss mit Schlosskirche und einer der ältesten spielbaren Orgeln Deutschlands.'},
+        {id: 'altenburgschloss', n: 'Residenzschloss Altenburg', cat: 'burg', ort: 'Altenburg', lat: 50.9900, lon: 12.4330, star: 2, h: 2, tags: ['Regentag'],
+            t: 'Schloss über der Stadt mit Schlosskirche, Spielkartenmuseum und Teehaus im Schlosspark.'},
+        {id: 'molsdorf', n: 'Schloss Molsdorf', cat: 'burg', ort: 'Erfurt-Molsdorf', lat: 50.9055, lon: 10.9620, star: 1, h: 1.5,
+            t: 'Kleines Barockschloss mit üppigen Stuckräumen und Landschaftspark — ein ruhiger Abstecher vor den Toren Erfurts.'},
+        {id: 'ranis', n: 'Burg Ranis', cat: 'burg', ort: 'Ranis', lat: 50.6614, lon: 11.5668, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Burg auf einem Felssporn; darunter die Ilsenhöhle mit Funden aus der Altsteinzeit.'},
+        {id: 'osterburg', n: 'Osterburg', cat: 'burg', ort: 'Weida', lat: 50.7745, lon: 12.0600, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Stammsitz der Vögte von Weida, die dem Vogtland den Namen gaben; der Bergfried ist einer der höchsten Deutschlands.'},
+        {id: 'kapellendorf', n: 'Wasserburg Kapellendorf', cat: 'burg', ort: 'Weimarer Land', lat: 51.0377, lon: 11.4200, star: 1, h: 1, tags: ['Familie'],
+            t: 'Eine der größten Wasserburgen Mitteldeutschlands, mit Gräben und mittelalterlichen Festen im Sommer.'},
+        {id: 'creuzburg', n: 'Burg Creuzburg', cat: 'burg', ort: 'Amt Creuzburg', lat: 51.0522, lon: 10.2470, star: 1, h: 1, tags: ['Aussicht'],
+            t: 'Burg über der Werra mit der ältesten noch genutzten Steinbrücke über den Fluss zu Füßen der Stadt.'},
+        {id: 'normannstein', n: 'Burg Normannstein', cat: 'burg', ort: 'Treffurt', lat: 51.1350, lon: 10.2370, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Burg über dem Fachwerkstädtchen Treffurt im Werratal — schöne Wanderung hinauf zum Heldrastein mit Blick nach Hessen.'},
+        {id: 'scharfenstein', n: 'Burg Scharfenstein', cat: 'burg', ort: 'Leinefelde-Worbis', lat: 51.3640, lon: 10.2930, star: 1, h: 1, tags: ['Aussicht'],
+            t: 'Eichsfelder Höhenburg mit Gastronomie und Rundblick über das Obereichsfeld.'},
+        {id: 'lohra', n: 'Burg Lohra', cat: 'burg', ort: 'Großlohra', lat: 51.4450, lon: 10.5980, star: 1, h: 1,
+            t: 'Burganlage auf der Hainleite mit einer romanischen Doppelkapelle — selten in Mitteldeutschland.'},
+        {id: 'burgk', n: 'Schloss Burgk', cat: 'burg', ort: 'Saale-Orla-Kreis', lat: 50.5532, lon: 11.7158, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Schloss auf einem Fels über der Saaleschleife, mit Silbermann-Orgel und Blick auf den Stausee Burgkhammer.'},
+        {id: 'schwarzburg', n: 'Schloss Schwarzburg', cat: 'burg', ort: 'Schwarzburg', lat: 50.6407, lon: 11.1930, star: 1, h: 1, tags: ['Regentag'],
+            t: 'Stammsitz der Schwarzburger im Schwarzatal; das Zeughaus zeigt eine der ältesten fürstlichen Rüstkammern.'},
+        {id: 'sondershausen', n: 'Schloss Sondershausen', cat: 'burg', ort: 'Sondershausen', lat: 51.3688, lon: 10.8700, star: 1, h: 1.5, tags: ['Regentag'],
+            t: 'Residenz mit Sälen aus Renaissance bis Klassizismus und der Goldenen Kutsche; dazu ein weitläufiger Schlosspark.'},
+        {id: 'tenneberg', n: 'Schloss Tenneberg', cat: 'burg', ort: 'Waltershausen', lat: 50.8935, lon: 10.5550, star: 1, h: 1, tags: ['Familie', 'Regentag'],
+            t: 'Schloss über der Puppenstadt Waltershausen — das Museum erzählt von der Puppenherstellung, die hier zuhause war.'},
+
+        // Ruinen & Klöster
+        {id: 'kyffhaeuser', n: 'Kyffhäuser-Denkmal', cat: 'ruine', ort: 'Kyffhäuserland', lat: 51.4127, lon: 11.1083, star: 3, h: 2.5, tags: ['Aussicht', 'Familie'],
+            t: 'Riesiges Kaiserdenkmal mit Barbarossa im Fels, gebaut in die Ruinen der Reichsburg Kyffhausen; ein tiefer Burgbrunnen und weiter Blick über die Goldene Aue.'},
+        {id: 'gleichen', n: 'Burgruine Gleichen', cat: 'ruine', ort: 'Wandersleben', lat: 50.8800, lon: 10.8395, star: 2, h: 1.5, tags: ['Aussicht'],
+            t: 'Eine der Drei Gleichen, verbunden mit der Sage vom Grafen mit den zwei Frauen.'},
+        {id: 'muehlburg', n: 'Mühlburg', cat: 'ruine', ort: 'Mühlberg', lat: 50.8705, lon: 10.8245, star: 1, h: 1, tags: ['Aussicht'],
+            t: 'Älteste der Drei Gleichen, mit begehbarem Turm. Der Drei-Gleichen-Wanderweg verbindet alle drei.'},
+        {id: 'paulinzella', n: 'Klosterruine Paulinzella', cat: 'ruine', ort: 'Rottenbach', lat: 50.7230, lon: 11.1060, star: 2, h: 1.5,
+            t: 'Romanische Basilika ohne Dach in einem stillen Waldtal — eine der schönsten Klosterruinen Deutschlands, Goethe und Schiller waren hier.'},
+        {id: 'hanstein', n: 'Burgruine Hanstein', cat: 'ruine', ort: 'Bornhagen', lat: 51.3440, 'lon': 9.9240, star: 2, h: 1.5, tags: ['Aussicht'],
+            t: 'Eine der größten Burgruinen Mitteldeutschlands, hoch über dem Werratal an der Grenze zu Hessen.'},
+        {id: 'fuchsturm', n: 'Fuchsturm', cat: 'ruine', ort: 'Jena', lat: 50.9310, lon: 11.6240, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Rest der Hausbergburgen über Jena; vom Turm sieht man die ganze Stadt im Saaletal. Liegt an der Saale-Horizontale.'},
+        {id: 'lobdeburg', n: 'Lobdeburg', cat: 'ruine', ort: 'Jena-Lobeda', lat: 50.9055, lon: 11.6280, star: 1, h: 1,
+            t: 'Romanische Burgruine mit Palas-Fenstern hoch über Lobeda.'},
+        {id: 'brandenburg', n: 'Ruine Brandenburg', cat: 'ruine', ort: 'Lauchröden', lat: 51.0010, lon: 10.1620, star: 1, h: 1, tags: ['Aussicht'],
+            t: 'Doppelburg auf einem Bergsporn über der Werraschleife.'},
+        {id: 'henneberg', n: 'Burgruine Henneberg', cat: 'ruine', ort: 'Henneberg', lat: 50.4965, lon: 10.3650, star: 1, h: 1,
+            t: 'Stammburg der Grafen von Henneberg, die einst weite Teile Südthüringens beherrschten.'},
+        {id: 'hohnstein', n: 'Burgruine Hohnstein', cat: 'ruine', ort: 'Neustadt/Harz', lat: 51.5735, lon: 10.8390, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Große Burgruine am Südharzrand mit Blick über die Harzvorberge.'},
+        {id: 'greifenstein', n: 'Burgruine Greifenstein', cat: 'ruine', ort: 'Bad Blankenburg', lat: 50.6822, lon: 11.2650, star: 1, h: 1, tags: ['Aussicht', 'Familie'],
+            t: 'Eine der größten Burgruinen Deutschlands am Eingang zum Schwarzatal, mit Falknerei.'},
+        {id: 'liebenstein', n: 'Burgruine Liebenstein', cat: 'ruine', ort: 'Bad Liebenstein', lat: 50.8170, lon: 10.3575, star: 1, h: 1, tags: ['Aussicht'],
+            t: 'Ruine über dem Kurort Bad Liebenstein — gut mit Schloss und Park Altenstein zu verbinden.'},
+        {id: 'goellingen', n: 'Klosterruine Göllingen', cat: 'ruine', ort: 'Kyffhäuserland', lat: 51.3335, lon: 11.0170, star: 1, h: 0.5,
+            t: 'Turm mit byzantinisch beeinflusster Krypta, Rest eines Benediktinerklosters an der Wipper.'},
+        {id: 'vessra', n: 'Kloster Veßra', cat: 'ruine', ort: 'Hildburghausen', lat: 50.5060, lon: 10.6400, star: 1, h: 1.5, tags: ['Regentag', 'Familie'],
+            t: 'Klosteranlage mit dem Hennebergischen Museum — Klosterkirche, Bauernhäuser und Werkstätten im Freigelände.'},
+
+        // Wanderwege (der Punkt sitzt am Start bzw. Zentrum, der Verlauf ist im Overlay gezeichnet)
+        {id: 'rennsteig', n: 'Rennsteig', cat: 'wandern', ort: 'Hörschel → Blankenstein', lat: 50.9960, lon: 10.2130, star: 3, h: 7, km: 169, tags: ['Aussicht'],
+            t: 'Der berühmteste Höhenwanderweg Deutschlands: rund 170 km über den Kamm von Thüringer Wald und Schiefergebirge, meist in sechs Tagesetappen. Für einen Tag: Inselsberg–Ebertswiese oder Oberhof–Schmücke.'},
+        {id: 'saalehorizontale', n: 'Saale-Horizontale', cat: 'wandern', ort: 'Rund um Jena', lat: 50.9620, lon: 11.6360, star: 2, h: 6, km: 72, tags: ['Aussicht'],
+            t: 'Rundweg auf den Muschelkalkhängen um Jena: Kunitzburg, Fuchsturm, Lobdeburg, Orchideenwiesen im Leutratal. Gut in Etappen von 15–20 km.'},
+        {id: 'goetheweg', n: 'Auf Goethes Spuren', cat: 'wandern', ort: 'Ilmenau → Stützerbach', lat: 50.6863, lon: 10.9142, star: 2, h: 6, km: 18, tags: ['Aussicht'],
+            t: 'Goethewanderweg über den Kickelhahn mit dem Goethehäuschen („Über allen Gipfeln ist Ruh“) nach Stützerbach.'},
+        {id: 'drachenschlucht', n: 'Drachenschlucht', cat: 'wandern', ort: 'Eisenach', lat: 50.9457, lon: 10.3081, star: 2, h: 2.5, km: 2.7, tags: ['Familie'],
+            t: 'Klamm mit bemoosten Wänden, an der engsten Stelle kaum einen Meter breit; über Gitterroste hinauf zur Hohen Sonne.'},
+        {id: 'kyffhaeuserweg', n: 'Kyffhäuserweg', cat: 'wandern', ort: 'Bad Frankenhausen', lat: 51.3557, lon: 11.0989, star: 1, h: 5, km: 37, tags: ['Aussicht'],
+            t: 'Runde über das kleinste Mittelgebirge Deutschlands: Kyffhäuserdenkmal, Rothenburg, Barbarossahöhle und Steppenrasen am Südhang.'},
+        {id: 'schwarzatal', n: 'Schwarzatal', cat: 'wandern', ort: 'Bad Blankenburg → Sitzendorf', lat: 50.6830, lon: 11.2700, star: 2, h: 4, km: 14, tags: ['Familie', 'Aussicht'],
+            t: 'Wildes Waldtal mit Felsen und Aussichtspunkten wie dem Trippstein, vorbei an Schloss Schwarzburg; zurück mit der Schwarzatalbahn.'},
+
+        // Wasserfälle & Höhlen
+        {id: 'feengrotten', n: 'Saalfelder Feengrotten', cat: 'wasser', ort: 'Saalfeld', lat: 50.6355, lon: 11.3505, star: 3, h: 2, tags: ['Familie', 'Regentag'],
+            t: 'Ehemaliges Alaunschiefer-Bergwerk mit Tropfsteinen in Braun-, Ocker- und Grüntönen — als „farbenreichste Schaugrotten der Welt“ im Guinness-Buch.'},
+        {id: 'trusetal', n: 'Trusetaler Wasserfall', cat: 'wasser', ort: 'Brotterode-Trusetal', lat: 50.7870, lon: 10.4130, star: 2, h: 1, tags: ['Familie'],
+            t: 'Künstlicher Wasserfall, der über mehrere Stufen rund 58 m hinabstürzt; Treppen führen an ihm entlang nach oben.'},
+        {id: 'spitter', n: 'Spittergrund-Wasserfall', cat: 'wasser', ort: 'Tambach-Dietharz', lat: 50.7920, lon: 10.6125, star: 2, h: 1.5, tags: ['Familie'],
+            t: 'Größter natürlicher Wasserfall Thüringens, gut 19 m über Porphyrfels. Am schönsten nach Regen oder zur Schneeschmelze.'},
+        {id: 'barbarossahoehle', n: 'Barbarossahöhle', cat: 'wasser', ort: 'Rottleben', lat: 51.3952, lon: 11.0540, star: 2, h: 1.5, tags: ['Familie', 'Regentag'],
+            t: 'Anhydrithöhle mit Seen und von der Decke hängenden „Gipslappen“; der Sage nach schläft hier Kaiser Barbarossa.'},
+        {id: 'marienglashoehle', n: 'Marienglashöhle', cat: 'wasser', ort: 'Friedrichroda', lat: 50.8580, lon: 10.5590, star: 2, h: 1, tags: ['Familie', 'Regentag'],
+            t: 'Schauhöhle mit einer der größten Kristallgrotten Europas aus Gipskristallen („Marienglas“).'},
+        {id: 'merkers', n: 'Erlebnis Bergwerk Merkers', cat: 'wasser', ort: 'Krayenberggemeinde', lat: 50.8240, lon: 10.1210, star: 2, h: 4, tags: ['Regentag'],
+            t: 'Mit dem Förderkorb 500 m tief ins Kalibergwerk, auf Lkw-Ladeflächen durchs Grubenrevier, zur Kristallgrotte und dem Ort, an dem 1945 der Reichsbankschatz lag.'},
+        {id: 'altensteinerhoehle', n: 'Altensteiner Höhle', cat: 'wasser', ort: 'Bad Liebenstein-Schweina', lat: 50.8255, lon: 10.3450, star: 1, h: 1, tags: ['Regentag', 'Familie'],
+            t: 'Höhle mit unterirdischem Bachlauf unter dem Altensteiner Park, wo Bonifatius gepredigt haben soll.'},
+        {id: 'bleiloch', n: 'Bleilochtalsperre', cat: 'wasser', ort: 'Saalburg-Ebersdorf', lat: 50.5050, lon: 11.7300, star: 2, h: 3, tags: ['Familie', 'Aussicht'],
+            t: 'Das „Thüringer Meer“: größter Stausee Deutschlands nach Wasservolumen, mit Schifffahrt, Badestellen und dem Städtchen Saalburg am Ufer.'},
+        {id: 'hohenwarte', n: 'Hohenwarte-Stausee', cat: 'wasser', ort: 'Hohenwarte', lat: 50.5960, lon: 11.4850, star: 1, h: 2, tags: ['Familie'],
+            t: 'Verzweigter Stausee der Saalekaskade, mit Fahrgastschiff und Pumpspeicherwerk.'},
+
+        // Natur & Aussicht
+        {id: 'hainich', n: 'Baumkronenpfad Hainich', cat: 'natur', ort: 'Nationalpark Hainich', lat: 51.0773, lon: 10.4583, star: 3, h: 3, unesco: true, tags: ['Familie', 'Aussicht'],
+            t: 'Pfad in den Kronen alter Buchen im Nationalpark Hainich — die Buchenwälder sind Weltnaturerbe. Dazu der Wildkatzenpfad und Rundwege ab der Thiemsburg.'},
+        {id: 'inselsberg', n: 'Großer Inselsberg', cat: 'natur', ort: 'Brotterode / Tabarz', lat: 50.8523, lon: 10.4682, star: 2, h: 2, tags: ['Aussicht'],
+            t: 'Mit 916 m einer der bekanntesten Gipfel des Thüringer Waldes, am Rennsteig; bei klarer Sicht bis zum Brocken.'},
+        {id: 'schneekopf', n: 'Schneekopf', cat: 'natur', ort: 'Gehlberg', lat: 50.6760, lon: 10.7790, star: 1, h: 2, tags: ['Aussicht'],
+            t: 'Zweithöchster Berg Thüringens mit Aussichtsturm; daneben der Große Beerberg als höchster Gipfel und das Hochmoor.'},
+        {id: 'kickelhahn', n: 'Kickelhahn', cat: 'natur', ort: 'Ilmenau', lat: 50.6690, lon: 10.9130, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Hausberg von Ilmenau mit Aussichtsturm; in der Nähe Goethes Jagdhäuschen, an dessen Wand er „Wandrers Nachtlied“ schrieb.'},
+        {id: 'hohegeba', n: 'Hohe Geba', cat: 'natur', ort: 'Rhön', lat: 50.5560, lon: 10.2440, star: 1, h: 1.5, tags: ['Aussicht'],
+            t: 'Kahler Basaltberg der thüringischen Rhön mit Rundblick über das Werratal und die Hohe Rhön.'},
+        {id: 'leutratal', n: 'Leutratal', cat: 'natur', ort: 'Jena', lat: 50.8770, lon: 11.5620, star: 1, h: 2,
+            t: 'Orchideenwiesen auf Muschelkalk — im Mai und Juni blühen hier über zwanzig Orchideenarten.'},
+        {id: 'plothen', n: 'Plothener Teiche', cat: 'natur', ort: 'Saale-Orla-Kreis', lat: 50.6280, lon: 11.7950, star: 1, h: 2, tags: ['Familie'],
+            t: 'Das „Land der tausend Teiche“: Wanderwege zwischen Hunderten Fischteichen, Kraniche und Seeadler.'},
+
+        // Schlossparks & Gärten
+        {id: 'ilmpark', n: 'Park an der Ilm', cat: 'park', ort: 'Weimar', lat: 50.9760, lon: 11.3340, star: 3, h: 2, unesco: true, tags: ['Familie'],
+            t: 'Landschaftspark entlang der Ilm mit Goethes Gartenhaus und dem Römischen Haus — mitten in der Stadt und Teil des Welterbes.'},
+        {id: 'belvedere', n: 'Schloss & Park Belvedere', cat: 'park', ort: 'Weimar', lat: 50.9562, lon: 11.3476, star: 2, h: 2, unesco: true,
+            t: 'Rokoko-Sommerschloss mit Orangerie, Heckentheater und Landschaftsgarten auf der Anhöhe südlich von Weimar.'},
+        {id: 'tiefurt', n: 'Schloss & Park Tiefurt', cat: 'park', ort: 'Weimar', lat: 50.9966, lon: 11.3600, star: 1, h: 1.5, unesco: true,
+            t: 'Anna Amalias Sommersitz in einer Ilmschleife — ein kleiner, sehr früher Landschaftsgarten.'},
+        {id: 'ettersburg', n: 'Schloss & Park Ettersburg', cat: 'park', ort: 'Ettersburg', lat: 51.0356, lon: 11.2735, star: 1, h: 1.5, unesco: true,
+            t: 'Jagd- und Sommerschloss mit Park, den Fürst Pückler mitgestaltete — sein „Pücklerschlag“ öffnet die Sicht ins Land.'},
+        {id: 'altenstein', n: 'Schloss & Park Altenstein', cat: 'park', ort: 'Bad Liebenstein', lat: 50.8320, lon: 10.3560, star: 2, h: 2, tags: ['Aussicht'],
+            t: 'Landschaftspark mit Felsen, Ritterkapelle und Teufelsbrücke rund um das Sommerschloss der Meininger Herzöge, unter Mitwirkung von Pückler und Lenné.'},
+        {id: 'greizpark', n: 'Fürstlich Greizer Park', cat: 'park', ort: 'Greiz', lat: 50.6610, lon: 12.1955, star: 2, h: 2, tags: ['Familie'],
+            t: 'Weitläufiger Landschaftspark in der Elsteraue mit Parksee und dem Sommerpalais, das das Satiricum zeigt.'},
+        {id: 'dornburg', n: 'Dornburger Schlösser', cat: 'park', ort: 'Dornburg-Camburg', lat: 51.0070, lon: 11.6465, star: 2, h: 2, tags: ['Aussicht'],
+            t: 'Drei Schlösser aus Mittelalter, Renaissance und Rokoko an der Kante über dem Saaletal, verbunden durch Terrassengärten und Rosenlauben. Goethe wohnte hier 1828.'},
+        {id: 'egapark', n: 'egapark Erfurt', cat: 'park', ort: 'Erfurt', lat: 50.9720, lon: 10.9890, star: 2, h: 3, tags: ['Familie'],
+            t: 'Großer Garten- und Freizeitpark mit Danakil-Wüsten- und Urwaldhaus, Spielplatz und großem Blumenbeet.'},
+        {id: 'langensalza', n: 'Rosen- & Japangarten', cat: 'park', ort: 'Bad Langensalza', lat: 51.1040, lon: 10.6440, star: 1, h: 2, tags: ['Familie'],
+            t: 'Die Kurstadt der Gärten: Rosengarten, Japanischer Garten, Arboretum und eine gut erhaltene Altstadt.'},
+        {id: 'rennsteiggarten', n: 'Rennsteiggarten Oberhof', cat: 'park', ort: 'Oberhof', lat: 50.7070, lon: 10.7300, star: 1, h: 1.5, tags: ['Familie'],
+            t: 'Botanischer Garten für Gebirgspflanzen aus aller Welt, nahe der Wintersportanlagen von Oberhof.'},
+        {id: 'ebersdorf', n: 'Schlosspark Ebersdorf', cat: 'park', ort: 'Saalburg-Ebersdorf', lat: 50.4760, lon: 11.6700, star: 1, h: 1,
+            t: 'Landschaftspark mit Orangerie und Schloss der Reußen, verbunden mit der Herrnhuter Brüdergemeine im Ort.'},
+
+        // Museen & Gedenkstätten
+        {id: 'bauhaus', n: 'Bauhaus-Museum Weimar', cat: 'museum', ort: 'Weimar', lat: 50.9830, lon: 11.3250, star: 2, h: 2, tags: ['Regentag'],
+            t: 'Die Sammlung zur Gründungszeit des Bauhauses von 1919 in einem schlichten Würfel am Weimarhallenpark.'},
+        {id: 'buchenwald', n: 'Gedenkstätte Buchenwald', cat: 'museum', ort: 'Ettersberg bei Weimar', lat: 51.0220, lon: 11.2480, star: 2, h: 3,
+            t: 'Das ehemalige Konzentrationslager auf dem Ettersberg; Ausstellungen, Lagergelände und das Mahnmal am Südhang. Ein stiller Ort, kein Ausflugsziel im üblichen Sinn — aber einer, den man gesehen haben sollte.'},
+        {id: 'panorama', n: 'Panorama Museum', cat: 'museum', ort: 'Bad Frankenhausen', lat: 51.3610, lon: 11.0930, star: 2, h: 2, tags: ['Regentag'],
+            t: 'Werner Tübkes Monumentalgemälde zum Bauernkrieg, rund 14 × 123 m im Rund. Unten in der Stadt steht ein Kirchturm, der schiefer ist als der in Pisa.'},
+        {id: 'zeiss', n: 'Zeiss-Planetarium Jena', cat: 'museum', ort: 'Jena', lat: 50.9290, lon: 11.5845, star: 1, h: 1.5, tags: ['Regentag', 'Familie'],
+            t: 'Das dienstälteste Planetarium der Welt (1926) mit Sternen- und Musikshows; nebenan das Optische Museum.'},
+        {id: 'pointalpha', n: 'Gedenkstätte Point Alpha', cat: 'museum', ort: 'Geisa', lat: 50.7178, lon: 9.9792, star: 1, h: 2,
+            t: 'Ehemaliger US-Beobachtungsposten an der innerdeutschen Grenze mit Grenzanlagen und dem „Haus auf der Grenze“.'},
+        {id: 'moedlareuth', n: 'Deutsch-Deutsches Museum', cat: 'museum', ort: 'Mödlareuth', lat: 50.4255, lon: 11.8870, star: 1, h: 2,
+            t: '„Little Berlin“: Ein Dorf, das jahrzehntelang von einer Mauer geteilt war; ein Stück davon steht noch.'},
+        {id: 'spielzeug', n: 'Deutsches Spielzeugmuseum', cat: 'museum', ort: 'Sonneberg', lat: 50.3570, lon: 11.1710, star: 1, h: 1.5, tags: ['Familie', 'Regentag'],
+            t: 'Spielzeug aus der einstigen „Weltspielwarenstadt“, darunter die große Figurengruppe der Thüringer Kirmes.'},
+        {id: 'lauscha', n: 'Museum für Glaskunst', cat: 'museum', ort: 'Lauscha', lat: 50.4766, lon: 11.1598, star: 1, h: 1.5, tags: ['Regentag', 'Familie'],
+            t: 'Lauscha ist die Heimat des gläsernen Christbaumschmucks; im Ort kann man Glasbläsern über die Schulter schauen.'}
+    ];
+
+    // Trails without their own OSM hiking relation, taken from OSM ways (© OSM contributors, ODbL).
+    const HAND_TRAILS = {
+        // Drachenschlucht: the ways named "Drachenschlucht" (highway=path) from the north entrance, then the
+        // natural=gorge line on to Hohe Sonne.
+        drachenschlucht: [
+            [50.95303, 10.308], [50.95287, 10.308], [50.95277, 10.30809], [50.95272, 10.30811], [50.95266, 10.30811], [50.95259, 10.30811], [50.95251, 10.30814], [50.95245, 10.30817],
+            [50.95238, 10.30822], [50.95232, 10.3083], [50.95225, 10.3084], [50.95206, 10.30854], [50.95201, 10.30867], [50.95197, 10.30876], [50.95189, 10.30879], [50.95178, 10.30881],
+            [50.95157, 10.3088], [50.95148, 10.30876], [50.95144, 10.30874], [50.95135, 10.30873], [50.9512, 10.30872], [50.95098, 10.30877], [50.95078, 10.30875], [50.95058, 10.30878],
+            [50.9504, 10.30882], [50.95031, 10.30879], [50.95016, 10.30877], [50.95007, 10.30878], [50.94993, 10.30875], [50.94983, 10.30873], [50.94962, 10.30866], [50.94957, 10.30864],
+            [50.94946, 10.30857], [50.94929, 10.3084], [50.94923, 10.30829], [50.94919, 10.30814], [50.94911, 10.30804], [50.94902, 10.30787], [50.9489, 10.30774], [50.9487, 10.30741],
+            [50.94861, 10.30733], [50.94835, 10.30711], [50.9482, 10.30701], [50.94809, 10.30691], [50.94803, 10.30691], [50.94796, 10.30693], [50.94776, 10.30694], [50.94763, 10.307],
+            [50.94756, 10.30703], [50.94748, 10.30704], [50.94739, 10.30709], [50.94729, 10.30715], [50.94723, 10.30715], [50.94715, 10.30719], [50.94705, 10.30731], [50.94694, 10.30733],
+            [50.94688, 10.30739], [50.94679, 10.3074], [50.94671, 10.30741], [50.94667, 10.30743], [50.94662, 10.30744], [50.94655, 10.30748], [50.94649, 10.30753], [50.94642, 10.30753],
+            [50.94636, 10.30752], [50.94626, 10.30756], [50.94615, 10.30767], [50.94603, 10.30783], [50.94593, 10.30788], [50.94581, 10.30796], [50.94569, 10.30806], [50.94563, 10.3082],
+            [50.94553, 10.30837], [50.94545, 10.30845], [50.94541, 10.30851], [50.94522, 10.30922], [50.94518, 10.30939], [50.94517, 10.30961], [50.94506, 10.31001], [50.94497, 10.31022],
+            [50.9449, 10.3104], [50.94477, 10.3107], [50.94465, 10.31107], [50.94453, 10.31132], [50.94442, 10.31152], [50.94424, 10.31169], [50.94413, 10.31178], [50.94407, 10.31188],
+            [50.94403, 10.31194], [50.94399, 10.31197], [50.94393, 10.312], [50.94378, 10.31202], [50.94371, 10.31203], [50.94364, 10.31204], [50.94357, 10.31204], [50.94316, 10.31212],
+            [50.94308, 10.31215], [50.94298, 10.31216], [50.9427, 10.31221], [50.94245, 10.31231], [50.94241, 10.31234], [50.94228, 10.31238], [50.94218, 10.31247], [50.94207, 10.31258],
+            [50.94199, 10.31264], [50.94185, 10.3127], [50.94178, 10.31273], [50.94163, 10.31278], [50.9415, 10.31284], [50.94135, 10.31288], [50.94132, 10.31288], [50.94129, 10.31291],
+            [50.94126, 10.3129], [50.94117, 10.31293], [50.94112, 10.31297], [50.94103, 10.31299], [50.94091, 10.31299], [50.94087, 10.31302], [50.94082, 10.31311], [50.94074, 10.31325],
+            [50.9405, 10.31528], [50.94045, 10.31543], [50.94038, 10.31579], [50.94032, 10.31588], [50.94025, 10.31591], [50.94014, 10.31585], [50.93981, 10.31578], [50.9394, 10.31594],
+            [50.93895, 10.31684], [50.93876, 10.31693], [50.93868, 10.31713], [50.93835, 10.31715], [50.93781, 10.31752], [50.93744, 10.31738], [50.93617, 10.31722], [50.9343, 10.31709],
+            [50.93393, 10.31704], [50.93372, 10.31706], [50.93337, 10.3171], [50.93318, 10.31708]
+        ]
+    };
+    // Curated trail → name of its OSM hiking relation.
+    const TRAIL_NAMES = {rennsteig: 'Rennsteig', saalehorizontale: 'SaaleHorizontale', goetheweg: 'Goethewanderweg',
+        kyffhaeuserweg: 'Kyffhäuserweg', schwarzatal: 'Panoramaweg Schwarzatal'};
+
+    // ---- projection + distances -------------------------------------------------------------------------------------
+    const LAT0 = 50.9, LON0 = 11.0, K = 800, COS = Math.cos(LAT0 * Math.PI / 180);
+    const M = K / 110540; // world px per metre (north-south)
+    const project = (lat, lon) => ({x: (lon - LON0) * COS * K, y: -(lat - LAT0) * K});
+    const km = (a, b) => {
+        const R = 6371, r = Math.PI / 180;
+        const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(h));
+    };
+    const ROAD = 1.35, SPEED = 55, LEG_EXTRA = 8;
+    const roadKm = (a, b) => km(a, b) * ROAD;
+    const driveMin = (a, b) => roadKm(a, b) / SPEED * 60 + LEG_EXTRA;
+    const fmtKm = (v) => v < 10 ? v.toFixed(1).replace('.', ',') + ' km' : Math.round(v) + ' km';
+    const fmtMin = (m) => m < 60 ? Math.round(m) + ' min' : `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}`;
+    const fmtH = (h) => h < 1 ? Math.round(h * 60) + ' min' : (h % 1 === 0 ? h + ' h' : String(h).replace('.', ',') + ' h');
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+    const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+
+    // Polyline strings (see scripts/thueringen.mjs) → flat world coordinates.
+    function decode(str, unit) {
+        const out = [];
+        let i = 0, x = 0, y = 0;
+        const read = () => {
+            let result = 0, shift = 0, b;
+            do {
+                b = str.charCodeAt(i++) - 63;
+                result |= (b & 0x1f) << shift;
+                shift += 5;
+            } while (b >= 0x20);
+            return (result & 1) ? ~(result >> 1) : (result >> 1);
+        };
+        while (i < str.length) {
+            x += read();
+            y += read();
+            out.push((x / unit - LON0) * COS * K, -(y / unit - LAT0) * K);
+        }
+        return out;
+    }
+    function toPath(strs, unit, close = false, path = new Path2D()) {
+        for (const s of strs) {
+            const p = decode(s, unit);
+            if (p.length < 4) continue;
+            path.moveTo(p[0], p[1]);
+            for (let i = 2; i < p.length; i += 2) path.lineTo(p[i], p[i + 1]);
+            if (close) path.closePath();
+        }
+        return path;
+    }
+
+    // ---- places: curated highlights + OSM --------------------------------------------------------------------------
+    const D = window.THUERINGEN_DATA;
+    const BY_ID = new Map();
+    for (const p of PLACES) {
+        p.curated = true;
+        p.kind = {altstadt: 'Altstadt', burg: 'Burg / Schloss', ruine: 'Ruine', wandern: 'Wanderweg', wasser: 'Wasser & Höhle',
+            natur: 'Natur', park: 'Park', museum: 'Museum'}[p.cat];
+        BY_ID.set(p.id, p);
+    }
+    const STOP = new Set(['burg', 'burgruine', 'ruine', 'schloss', 'park', 'kloster', 'museum', 'der', 'die', 'das', 'und', 'von', 'zum', 'zur',
+        'am', 'an', 'im', 'in', 'bad', 'grosser', 'kleiner', 'deutsches', 'garten', 'see', 'schlosspark', 'stadt', 'wasserfall', 'hoehle', 'hohle']);
+    const words = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length >= 4 && !STOP.has(w));
+    const curatedWords = PLACES.map((p) => ({p, w: new Set([...words(p.n), ...words(p.ort)])}));
+    const DEFAULT_H = {Großstadt: 4, Stadt: 2, Burg: 1.5, Schloss: 1.5, Festung: 1.5, Burgruine: 1, Ruine: 0.5, Kloster: 1, Kirche: 0.5, Dom: 1,
+        Museum: 1.5, Galerie: 1, Gipfel: 1.5, Aussichtsturm: 1, Aussichtspunkt: 0.5, Höhle: 1, Wasserfall: 0.5, Quelle: 0.3, Park: 1, Garten: 1,
+        'Zoo / Tierpark': 3, Wildpark: 2.5, Freizeitpark: 4, Freizeit: 2};
+    const towns = [];
+    for (const [id, n, cat, kind, lat, lon, star, extra] of D.places) {
+        const p = {id, n, cat, kind, lat, lon, star, osm: extra, h: DEFAULT_H[kind] ?? 1, tier: star === 2 ? 2 : 3};
+        if (cat === 'altstadt') {
+            p.town = extra.town;
+            p.tier = (extra.pop ?? 0) > 20000 ? 1 : 2;
+            const base = (x) => norm(x.split(/[/(]/)[0].trim());
+            const same = PLACES.find((c) => c.cat === 'altstadt' && base(c.n) === base(n));
+            towns.push(same ?? p);
+            if (same) {
+                same.town = extra.town;
+                same.osm = extra;
+                continue;
+            }
+        } else {
+            // Skip an OSM entry that is one of the highlights (close by and sharing a significant word).
+            const w = words(n);
+            const twin = curatedWords.find(({p: c}) => c.cat !== 'altstadt' && km(c, p) < 0.9)
+                ?? null;
+            if (twin && (w.some((x) => twin.w.has(x)) || km(twin.p, p) < 0.15)) {
+                twin.p.osm = {...extra, ...(twin.p.osm ?? {})};
+                continue;
+            }
+        }
+        BY_ID.set(id, p);
+    }
+    for (const p of PLACES) if (p.cat === 'altstadt' && !p.town) towns.push(p);
+    // Trails from OSM hiking relations.
+    const TRAIL_PATHS = {};
+    for (const t of D.trails) {
+        TRAIL_PATHS[t.id] = toPath(t.lines, 1e4);
+        const curated = Object.entries(TRAIL_NAMES).find(([, name]) => name === t.n);
+        if (curated) {
+            BY_ID.get(curated[0]).trail = t.id;
+            continue;
+        }
+        const net = t.net === 'nwn' || t.net === 'iwn' ? 'Fernwanderweg' : 'Regionaler Wanderweg';
+        BY_ID.set(t.id, {id: t.id, n: t.n, cat: 'wandern', kind: net, lat: t.lat, lon: t.lon, star: t.net === 'rwn' ? 1 : 2, tier: t.net === 'rwn' ? 3 : 2,
+            h: Math.min(8, Math.max(2, t.km / 4)), km: t.km, trail: t.id, osm: {web: t.web || undefined, wiki: t.wiki || undefined, from: t.from, to: t.to}});
+    }
+    for (const [id, pts] of Object.entries(HAND_TRAILS)) {
+        const path = new Path2D();
+        pts.forEach(([lat, lon], i) => { const q = project(lat, lon); i ? path.lineTo(q.x, q.y) : path.moveTo(q.x, q.y); });
+        TRAIL_PATHS[id] = path;
+        BY_ID.get(id).trail = id;
+    }
+    // Curated highlights: tier 0 (always with icon) for the best, 1 for the rest.
+    for (const p of PLACES) p.tier = p.star === 3 ? 0 : 1;
+
+    // Nearest town for the "where" line of OSM places.
+    const townOf = (p) => {
+        let best = null, bd = Infinity;
+        for (const t of towns) {
+            const d = km(t, p);
+            if (d < bd) { bd = d; best = t; }
+        }
+        return {t: best, d: bd};
+    };
+    const whereOf = (p) => {
+        if (p.ort) return p.ort;
+        if (p.cat === 'altstadt') return 'Stadt in Thüringen';
+        const {t, d} = townOf(p);
+        p.ort = d < 1.5 ? t.n : `bei ${t.n} (${fmtKm(d)})`;
+        return p.ort;
+    };
+    const tagsOf = (p) => {
+        if (p.tags) return p.tags;
+        const out = [];
+        if (p.cat === 'freizeit' || /Höhle|Wasserfall|Zoo|Wildpark/.test(p.kind)) out.push('Familie');
+        if (p.cat === 'museum' || p.cat === 'kirche' || p.kind === 'Höhle' || p.kind === 'Schloss') out.push('Regentag');
+        if (/Aussicht|Gipfel|Burg/.test(p.kind)) out.push('Aussicht');
+        p.tags = out;
+        return out;
+    };
+    const total = () => BY_ID.size;
+    // ---- tiers: what shows at which zoom (minimum = as a dot, icon = full marker with label) -----------------------
+    // 0 best highlights · 1 other highlights · 2 OSM with Wikipedia · 3 other OSM · 4/5 town-plan sights with / without Wikipedia
+    const TIER_MIN = [0, 0, 0.9, 1.8, 7, 16];
+    const TIER_ICON = [0, 0.75, 1.7, 4.5, 22, 45];
+    const TIER_R = [13, 11, 10, 9, 9, 8];
+    const BANDS = [...new Set([...TIER_MIN, ...TIER_ICON])].sort((a, b) => a - b);
+
+    const TOURS = [
+        {id: 'wartburg', name: 'Wartburg & Eisenach', text: 'Burg, Lutherstadt und die Klamm hinauf zur Hohen Sonne.', stops: ['wartburg', 'eisenach', 'drachenschlucht'], start: 'eisenach'},
+        {id: 'gleichen', name: 'Drei Gleichen & Arnstadt', text: 'Drei Burgen auf drei Hügeln, danach Bachs Arnstadt.', stops: ['gleichen', 'muehlburg', 'wachsenburg', 'arnstadt'], start: 'erfurt'},
+        {id: 'klassik', name: 'Klassisches Weimar', text: 'Altstadt, Bauhaus, Ilmpark und zwei Schlossparks — alles Welterbe-nah.', stops: ['weimar', 'bauhaus', 'ilmpark', 'belvedere', 'tiefurt'], start: 'weimar'},
+        {id: 'saale', name: 'Saale: Burg & Grotten', text: 'Leuchtenburg, Heidecksburg und die farbigen Feengrotten.', stops: ['leuchtenburg', 'heidecksburg', 'feengrotten'], start: 'jena'},
+        {id: 'kyffhaeuser', name: 'Kyffhäuser', text: 'Tübkes Panorama, die Gipshöhle und Barbarossas Denkmal.', stops: ['panorama', 'barbarossahoehle', 'kyffhaeuser'], start: 'erfurt'},
+        {id: 'wald', name: 'Wasserfälle im Thüringer Wald', text: 'Zwei Wasserfälle, eine Kristallhöhle und der Inselsberg.', stops: ['trusetal', 'inselsberg', 'marienglashoehle', 'spitter'], start: 'gotha'},
+        {id: 'hainich', name: 'Hainich & Mühlhausen', text: 'Durch die Baumkronen, dann Stadtmauer und Rosengarten.', stops: ['hainich', 'muehlhausen', 'langensalza'], start: 'erfurt'},
+        {id: 'ost', name: 'Ostthüringer Residenzen', text: 'Osterburg, Greizer Park und Altenburger Schloss.', stops: ['osterburg', 'greizpark', 'altenburgschloss'], start: 'gera'}
+    ];
+
+    const STARTS = [
+        ['', 'kein Startpunkt'], ['erfurt', 'Erfurt'], ['weimar', 'Weimar'], ['jena', 'Jena'], ['gotha', 'Gotha'], ['eisenach', 'Eisenach'],
+        ['gera', 'Gera'], ['muehlhausen', 'Mühlhausen'], ['nordhausen', 'Nordhausen'], ['meiningen', 'Meiningen'], ['saalfeld', 'Saalfeld']
+    ];
+
+    const REGIONS = [
+        {id: 'nord', name: 'Nordthüringen & Harz', test: (p) => p.lat >= 51.2},
+        {id: 'mitte', name: 'Mittelthüringen & Hainich', test: (p) => p.lat < 51.2 && p.lon >= 10.45 && p.lon < 11.5 && p.lat >= 50.86},
+        {id: 'ost', name: 'Saaleland & Ostthüringen', test: (p) => p.lat < 51.2 && p.lon >= 11.5},
+        {id: 'sued', name: 'Thüringer Wald, Rhön & Schiefergebirge', test: (p) => p.lat < 51.2 && p.lon < 11.5 && (p.lat < 50.86 || p.lon < 10.45)}
+    ];
+    const regionOf = (p) => REGIONS.find((r) => r.test(p));
+
+    const TAGS = ['Familie', 'Regentag', 'Aussicht', 'Welterbe'];
+
+    // ---- state ------------------------------------------------------------------------------------------------------
+    const store = {
+        get(key, fallback) {
+            try {
+                const v = JSON.parse(localStorage.getItem('jsng-thueringen-' + key) ?? 'null');
+                return v ?? fallback;
+            } catch {
+                return fallback;
+            }
+        },
+        set(key, value) {
+            try {
+                localStorage.setItem('jsng-thueringen-' + key, JSON.stringify(value));
+            } catch { /* private mode etc. */ }
+        }
+    };
+    const params = new URLSearchParams(location.search);
+    const valid = (ids) => ids.filter((id) => BY_ID.has(id));
+    const LAYERS = [
+        {id: 'roads', name: 'Straßen', color: '#e0a640'},
+        {id: 'rail', name: 'Bahnstrecken', color: '#8d877d'},
+        {id: 'trails', name: 'Wanderwege', color: '#3f8f4f'},
+        {id: 'parks', name: 'Naturparks', color: '#9cc48a'},
+        {id: 'kreise', name: 'Kreisgrenzen', color: '#c4b89c'}
+    ];
+    const state = {
+        cats: new Set(params.get('cat') ? params.get('cat').split(',').filter((c) => CAT[c]) : CATS.map((c) => c.id)),
+        tags: new Set(),
+        top: false,
+        selected: null,
+        hovered: null,
+        region: null,
+        layers: {roads: true, rail: true, trails: true, parks: true, kreise: true, ...store.get('layers', {})},
+        saved: new Set(valid(store.get('saved', []))),
+        tour: params.get('tour') ? valid(params.get('tour').split(',')) : valid(store.get('tour', [])),
+        start: params.get('start') ?? store.get('start', 'erfurt'),
+        round: store.get('round', true),
+        scale: 1,
+        band: -1
+    };
+    if (!BY_ID.has(state.start)) state.start = '';
+
+    const visible = (p) => {
+        if (!state.cats.has(p.cat)) return false;
+        if (state.top && !(p.curated || p.star >= 2)) return false;
+        for (const t of state.tags) {
+            if (t === 'Welterbe' ? !p.unesco : !tagsOf(p).includes(t)) return false;
+        }
+        return true;
+    };
+    const bandOf = (s) => BANDS.filter((b) => s >= b).length;
+
+    // ---- graph ------------------------------------------------------------------------------------------------------
+    const mapEl = document.getElementById('map');
+    const THEMES = {
+        light: {land: '#e6e1d4', landLine: '#cbc2ae', th: '#f8f5ec', thLine: '#a8936a', river: '#8fb8d8', lake: '#a9cde6', riverLabel: '#5c8db5',
+            park: 'rgba(118, 170, 92, 0.13)', parkLine: 'rgba(90, 140, 70, 0.35)', kreis: '#d8cdb5', motorway: '#e9a23b', motorwayCase: '#b97a1e',
+            primary: '#f1c879', primaryCase: '#cfa252', rail: '#9a948a', rangeLabel: '#86916c', stateLabel: '#a89f8b', trail: '#3f8f4f',
+            label: '#3a362e', halo: 'rgba(248, 245, 236, 0.92)', markerRing: '#ffffff', town: '#8f8778',
+            cBuilding: '#d8cec0', cBuildingLine: '#c2b6a5', cMinor: '#ffffff', cCase: '#d9d0bf', cMajor: '#f7d796', cMajorCase: '#d6b061', cPed: '#efe6d7',
+            cPath: '#b5a993', cGreen: '#d9e8c6', cForest: '#c3dbb0', cCemetery: '#cfdcc3', cPitch: '#cfe3b8', cWater: '#a9cde6', cWall: '#9b7b5b',
+            cTram: '#a07a9a', cRail: '#8a847a', cText: '#5d574c'},
+        dark: {land: '#171c21', landLine: '#2b333c', th: '#1f262d', thLine: '#6a6148', river: '#2f5e80', lake: '#24506f', riverLabel: '#5f8fb5',
+            park: 'rgba(110, 160, 90, 0.10)', parkLine: 'rgba(110, 160, 90, 0.30)', kreis: '#323b44', motorway: '#b8822f', motorwayCase: '#6f4c17',
+            primary: '#8f7442', primaryCase: '#4f4028', rail: '#5f5a52', rangeLabel: '#7d8c6a', stateLabel: '#56606b', trail: '#5cbf6c',
+            label: '#e9e5dc', halo: 'rgba(23, 28, 33, 0.9)', markerRing: '#1f262d', town: '#7c7669',
+            cBuilding: '#363e47', cBuildingLine: '#434c56', cMinor: '#4a525c', cCase: '#2a3138', cMajor: '#9a7d45', cMajorCase: '#5b4a2a', cPed: '#3c434b',
+            cPath: '#6b675e', cGreen: '#233226', cForest: '#1f3022', cCemetery: '#25302a', cPitch: '#2a3a2b', cWater: '#24506f', cWall: '#a88763',
+            cTram: '#8a6a86', cRail: '#77716a', cText: '#b6b0a4'}
+    };
+    let dark = (params.get('theme') ?? store.get('theme', null)) === 'dark'
+        || (params.get('theme') === null && store.get('theme', null) === null && matchMedia('(prefers-color-scheme: dark)').matches);
+    const look = () => dark ? THEMES.dark : THEMES.light;
+    const graphTheme = () => ({
+        ...(dark ? JSNGraph.Theme.dark : JSNGraph.Theme.light),
+        background: look().land, gridDot: look().land, nodeLabel: look().label, nodeHoverStroke: dark ? '#ffffff' : '#24231f',
+        nodeSelectedStroke: dark ? '#ffffff' : '#24231f', highlightStroke: dark ? '#ffffff' : '#24231f', dimOpacity: 0.22,
+        edgeLabel: dark ? '#f2c3b5' : '#8a3a28'
+    });
+
+    // Markers keep about the same screen size: world size = screen size / scale (growing a little when zoomed in).
+    const grow = () => Math.min(1.3, Math.max(0.85, Math.pow(state.scale, 0.12)));
+    const px = (v) => v * grow() / state.scale;
+    const tourIndex = () => new Map(state.tour.map((id, i) => [id, i + 1]));
+    let tourIdx = tourIndex();
+    const TOUR = () => dark ? '#f08a6c' : '#c8553d';
+
+    function styleNode(node) {
+        if (node.id === '__start') {
+            return {shape: 'circle', radius: px(8), fill: dark ? '#e9e5dc' : '#24231f', color: look().markerRing, iconColor: dark ? '#24231f' : '#fff',
+                icon: (ctx, s) => { ctx.beginPath(); ctx.arc(0, 0, s * 0.18, 0, Math.PI * 2); ctx.fill(); },
+                label: 'Start: ' + (BY_ID.get(state.start)?.n ?? ''), labelSize: px(11.5), labelColor: look().label, labelBackground: look().halo, labelPosition: 'above',
+                detailScale: px(1)};
+        }
+        const p = BY_ID.get(node.id);
+        const c = CAT[p.cat];
+        const inTour = tourIdx.get(p.id);
+        const sel = state.selected === p.id, hot = state.hovered === p.id;
+        const full = sel || hot || inTour !== undefined || state.scale >= TIER_ICON[p.tier];
+        if (!full) {
+            return {shape: 'circle', radius: px(3.6), fill: c.color, color: look().markerRing, icon: null, label: '', ring: null, glow: 0, badges: null, detailScale: px(0.7)};
+        }
+        const badges = [];
+        if (inTour !== undefined) badges.push({text: inTour, color: TOUR(), position: 'top-right', size: px(13)});
+        if (p.unesco && state.scale > 0.9) badges.push({text: '★', color: '#1f5fa8', position: 'top-left', size: px(11)});
+        const showLabel = sel || hot || inTour !== undefined || p.tier === 0 || state.scale >= TIER_ICON[p.tier] * 1.35;
+        return {
+            shape: 'circle',
+            radius: px(TIER_R[p.tier]),
+            fill: c.color,
+            color: sel ? (dark ? '#ffffff' : '#24231f') : look().markerRing,
+            iconColor: '#ffffff',
+            icon: drawers[p.cat],
+            label: showLabel ? p.n : '',
+            labelSize: px(p.tier === 0 ? 12.5 : 11.5),
+            labelColor: look().label,
+            labelBackground: look().halo,
+            ring: sel ? {color: c.color, width: px(3), gap: px(3)} : inTour !== undefined ? {color: TOUR(), width: px(2), gap: px(2)} : null,
+            glow: sel ? px(14) : 0,
+            badges: badges.length ? badges : null,
+            detailScale: px(1)
+        };
+    }
+
+    const legPx = (edge) => Math.hypot(edge.target.x - edge.source.x, edge.target.y - edge.source.y) * state.scale;
+    function styleEdge(edge) {
+        return {color: TOUR(), width: px(3), directed: true, dash: edge.id === 'leg-back' ? [px(8), px(6)] : null,
+            label: legPx(edge) > 110 ? edgeLabels.get(edge.id) ?? null : null, opacity: 0.95,
+            detailScale: px(1.1)};
+    }
+
+    const graph = new JSNGraph.NGraph(mapEl, {
+        layoutMode: 'static',
+        theme: graphTheme(),
+        grid: false,
+        panZoom: true,
+        minZoom: 0.35,
+        maxZoom: 160,
+        draggable: false,
+        detailPanel: false,
+        lasso: false,
+        labelStyle: 'pill',
+        labelMinZoom: 0,
+        labelCollision: true,
+        tooltip: (node) => {
+            if (node.id === '__start') return null;
+            const p = BY_ID.get(node.id);
+            return `${p.n} · ${p.kind}`;
+        },
+        edgeTooltip: (edge) => edgeLabels.get(edge.id) ?? null,
+        styleNode,
+        styleEdge
+    });
+
+    const nodeData = (p) => ({id: p.id, label: p.n, ...project(p.lat, p.lon), fixed: true});
+    const edgeLabels = new Map();
+    let edgeIds = [];
+
+    function syncTourGraph() {
+        for (const id of edgeIds) graph.removeEdge(id);
+        edgeIds = [];
+        edgeLabels.clear();
+        if (graph.hasNode('__start')) graph.removeNode('__start');
+        const start = BY_ID.get(state.start);
+        if (start !== undefined && state.tour.length > 0) {
+            const pt = project(start.lat, start.lon);
+            graph.addNode({id: '__start', label: 'Start', x: pt.x + 0.001, y: pt.y + 0.001, fixed: true});
+        }
+        const chain = tourChain();
+        for (let i = 0; i + 1 < chain.length; i++) {
+            const a = chain[i], b = chain[i + 1];
+            const id = (i + 2 === chain.length && state.round && start !== undefined) ? 'leg-back' : `leg-${i}`;
+            graph.addEdge({id, source: a.node, target: b.node, animated: false});
+            edgeIds.push(id);
+            edgeLabels.set(id, `${fmtKm(roadKm(a.p, b.p))} · ${fmtMin(driveMin(a.p, b.p))}`);
+        }
+        applyFilter();
+    }
+
+    function tourChain() {
+        const start = BY_ID.get(state.start);
+        const chain = state.tour.map((id) => ({node: id, p: BY_ID.get(id)}));
+        if (start !== undefined && chain.length > 0) {
+            chain.unshift({node: '__start', p: start});
+            if (state.round) chain.push({node: '__start', p: start});
+        }
+        return chain;
+    }
+
+    function applyFilter() {
+        const s = state.scale;
+        graph.filter((node) => {
+            if (node.id === '__start' || tourIdx.has(node.id) || state.selected === node.id) return true;
+            const p = BY_ID.get(node.id);
+            return s >= TIER_MIN[p.tier] && visible(p);
+        });
+        let n = 0;
+        for (const p of BY_ID.values()) if (visible(p)) n++;
+        document.getElementById('map-count').textContent = `${n.toLocaleString('de-DE')} von ${total().toLocaleString('de-DE')} Zielen`;
+        graph.repaint();
+    }
+
+    graph.on('viewportChange', (v) => {
+        state.scale = v.scale;
+        const band = bandOf(v.scale);
+        if (band !== state.band) {
+            state.band = band;
+            applyFilter();
+        }
+        cityWatch();
+    });
+    graph.on('nodeHover', (node) => { state.hovered = node?.id ?? null; graph.repaint(); });
+    graph.on('nodeClick', (node) => {
+        if (node === null) {
+            closeDetail();
+            return;
+        }
+        if (node.id === '__start') return;
+        openPlace(node.id, false);
+    });
+
+    // ---- state map layers ---------------------------------------------------------------------------------------------
+    const G = {
+        outline: toPath(D.outline, 1e4, true),
+        states: toPath(D.states, 1e4),
+        kreise: toPath(D.kreise, 1e4),
+        motorway: toPath(D.roads.motorway, 1e4),
+        trunk: toPath(D.roads.trunk, 1e4),
+        primary: toPath([...D.roads.primary, ...(D.roads.secondary ?? [])], 1e4),
+        rail: toPath(D.rail, 1e4),
+        lakes: toPath(D.lakes.flatMap((l) => l.rings), 1e4, true),
+        parks: toPath(D.parks.flatMap((p) => p.rings), 1e4, true)
+    };
+    const BIG_RIVERS = new Set(['Saale', 'Werra', 'Unstrut', 'Weiße Elster', 'Ilm', 'Gera', 'Schwarza', 'Helme', 'Wipper', 'Pleiße', 'Hörsel',
+        'Orla', 'Wilde Gera', 'Zahme Gera', 'Felda', 'Ulster', 'Itz', 'Steinach', 'Loquitz', 'Sormitz', 'Zorge', 'Leine', 'Wipfra', 'Apfelstädt',
+        'Nesse', 'Schleuse', 'Hasel', 'Lauter', 'Roda', 'Sprotte', 'Weida', 'Göltzsch', 'Main', 'Fulda']);
+    const RIVERS = {big: new Path2D(), small: new Path2D()};
+    for (const [n, lines] of Object.entries(D.rivers)) toPath(lines, 1e4, false, BIG_RIVERS.has(n) ? RIVERS.big : RIVERS.small);
+    const MAP_LABELS = [
+        {t: 'THÜRINGER WALD', lat: 50.79, lon: 10.555, rot: -0.62, kind: 'range'},
+        {t: 'THÜRINGER SCHIEFERGEBIRGE', lat: 50.555, lon: 11.38, rot: 0.08, kind: 'range'},
+        {t: 'HARZ', lat: 51.63, lon: 10.80, kind: 'range'},
+        {t: 'RHÖN', lat: 50.60, lon: 10.06, kind: 'range'},
+        {t: 'KYFFHÄUSER', lat: 51.435, lon: 11.10, kind: 'range'},
+        {t: 'HAINICH', lat: 51.14, lon: 10.36, kind: 'range'},
+        {t: 'THÜRINGER BECKEN', lat: 51.13, lon: 10.92, kind: 'range'},
+        {t: 'EICHSFELD', lat: 51.40, lon: 10.22, kind: 'range'},
+        {t: 'VOGTLAND', lat: 50.58, lon: 12.02, kind: 'range'},
+        {t: 'Saale', lat: 50.78, lon: 11.555, rot: -1.25, kind: 'river'},
+        {t: 'Werra', lat: 50.70, lon: 10.29, rot: -1.05, kind: 'river'},
+        {t: 'Unstrut', lat: 51.215, lon: 10.69, rot: 0.25, kind: 'river'},
+        {t: 'Weiße Elster', lat: 50.80, lon: 12.13, rot: -1.1, kind: 'river'},
+        {t: 'Hessen', lat: 50.95, lon: 9.75, kind: 'state'},
+        {t: 'Niedersachsen', lat: 51.62, lon: 10.15, kind: 'state'},
+        {t: 'Sachsen-Anhalt', lat: 51.55, lon: 11.55, kind: 'state'},
+        {t: 'Sachsen', lat: 50.80, lon: 12.62, kind: 'state'},
+        {t: 'Bayern', lat: 50.22, lon: 11.25, kind: 'state'}
+    ].map((l) => ({...l, ...project(l.lat, l.lon)}));
+    const LAKE_LABELS = D.lakes.filter((l) => l.a > 40).map((l) => ({t: l.n, a: l.a, ...project(l.lat, l.lon)}));
+
+    function text(ctx, s, x, y, size, color, opts = {}) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (opts.rot) ctx.rotate(opts.rot);
+        ctx.font = `${opts.italic ? 'italic ' : ''}${opts.weight ?? 600} ${size}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = opts.align ?? 'center';
+        ctx.textBaseline = 'middle';
+        if (opts.spacing) ctx.letterSpacing = opts.spacing + 'px';
+        if (opts.halo) {
+            ctx.lineWidth = size * 0.35;
+            ctx.strokeStyle = opts.halo;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(s, 0, 0);
+        }
+        ctx.fillStyle = color;
+        ctx.fillText(s, 0, 0);
+        ctx.restore();
+    }
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+    graph.addOverlay({layer: 'under', draw(ctx, info) {
+        const L = look(), s = info.scale, u = 1 / s;
+        const cityA = cityAlpha(s);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.fillStyle = L.th;
+        ctx.fill(G.outline);
+        if (state.layers.parks && s < 9) {
+            ctx.fillStyle = L.park;
+            ctx.fill(G.parks);
+            ctx.strokeStyle = L.parkLine;
+            ctx.lineWidth = u;
+            ctx.setLineDash([3 * u, 3 * u]);
+            ctx.stroke(G.parks);
+            ctx.setLineDash([]);
+        }
+        if (state.layers.kreise) {
+            ctx.strokeStyle = L.kreis;
+            ctx.lineWidth = 1.1 * u;
+            ctx.setLineDash([6 * u, 3 * u, 1.5 * u, 3 * u]);
+            ctx.stroke(G.kreise);
+            ctx.setLineDash([]);
+        }
+        ctx.strokeStyle = L.landLine;
+        ctx.lineWidth = 1.2 * u;
+        ctx.setLineDash([5 * u, 4 * u]);
+        ctx.stroke(G.states);
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = L.lake;
+        ctx.fill(G.lakes);
+        ctx.strokeStyle = L.river;
+        // Rivers grow a little with zoom but stay thin on screen (≤ 2.5 / 4 px); the town plan brings its own water.
+        if (s > 1.3 && cityA < 1) {
+            ctx.lineWidth = Math.min(2.5 * u, Math.max(0.7 * u, 1.2 * Math.pow(u, 0.7)));
+            ctx.stroke(RIVERS.small);
+        }
+        ctx.lineWidth = Math.min(4 * u, Math.max(1.4 * u, 2.4 * Math.pow(u, 0.6)));
+        ctx.stroke(RIVERS.big);
+
+        if (state.layers.rail && s > 1.1 && cityA < 1) {
+            ctx.save();
+            ctx.clip(G.outline);
+            ctx.globalAlpha = 1 - cityA;
+            ctx.strokeStyle = L.rail;
+            ctx.lineWidth = 1.6 * u;
+            ctx.stroke(G.rail);
+            ctx.strokeStyle = L.th;
+            ctx.lineWidth = 0.8 * u;
+            ctx.setLineDash([4 * u, 4 * u]);
+            ctx.stroke(G.rail);
+            ctx.setLineDash([]);
+            ctx.restore();
+        }
+        if (state.layers.roads && cityA < 1) {
+            // Roads inside Thuringia only, so the neighbours stay quiet; thin at the overview, fuller when zoomed in.
+            ctx.save();
+            ctx.clip(G.outline);
+            ctx.globalAlpha = 1 - cityA * 0.85;
+            const k = Math.min(1.4, Math.max(0.6, s));
+            if (s > 1.25) {
+                ctx.globalAlpha *= clamp01((s - 1.25) / 0.5);
+                ctx.strokeStyle = L.primaryCase;
+                ctx.lineWidth = 2.4 * k * u;
+                ctx.stroke(G.primary);
+                ctx.strokeStyle = L.primary;
+                ctx.lineWidth = 1.4 * k * u;
+                ctx.stroke(G.primary);
+                ctx.globalAlpha = 1 - cityA * 0.85;
+            }
+            ctx.strokeStyle = L.motorwayCase;
+            ctx.lineWidth = 3.2 * k * u;
+            ctx.stroke(G.motorway);
+            if (s > 0.9) ctx.stroke(G.trunk);
+            ctx.strokeStyle = L.motorway;
+            ctx.lineWidth = 2 * k * u;
+            ctx.stroke(G.motorway);
+            if (s > 0.9) ctx.stroke(G.trunk);
+            ctx.restore();
+        }
+
+        ctx.strokeStyle = L.thLine;
+        ctx.lineWidth = 2.2 * u;
+        ctx.stroke(G.outline);
+
+        drawCities(ctx, s, L);
+
+        // Trails over the town plans (forest fills would hide them): every route thin once zoomed in, the selected /
+        // hovered one bold at any zoom. Widths stay in screen px.
+        const hotTrail = BY_ID.get(state.selected)?.trail ?? BY_ID.get(state.hovered)?.trail ?? null;
+        if (state.layers.trails && state.cats.has('wandern') && s > 1.1) {
+            ctx.strokeStyle = L.trail;
+            ctx.globalAlpha = 0.55 + 0.3 * cityA;
+            ctx.lineWidth = (1.3 + 0.7 * cityA) * u;
+            ctx.setLineDash([4 * u, 3 * u]);
+            for (const path of Object.values(TRAIL_PATHS)) ctx.stroke(path);
+            ctx.globalAlpha = 1;
+            ctx.setLineDash([]);
+        }
+        if (hotTrail && TRAIL_PATHS[hotTrail]) {
+            ctx.strokeStyle = L.trail + '44';
+            ctx.lineWidth = 11 * u;
+            ctx.stroke(TRAIL_PATHS[hotTrail]);
+            ctx.strokeStyle = L.trail;
+            ctx.lineWidth = 3.2 * u;
+            ctx.setLineDash([7 * u, 4 * u]);
+            ctx.stroke(TRAIL_PATHS[hotTrail]);
+            ctx.setLineDash([]);
+        }
+
+
+        if (cityA < 1) {
+            ctx.globalAlpha = 1 - cityA;
+            for (const l of MAP_LABELS) {
+                if (l.kind === 'state') text(ctx, l.t, l.x, l.y, 13 * u, L.stateLabel, {weight: 500, italic: true});
+                else if (l.kind === 'river') { if (s >= 0.6) text(ctx, l.t, l.x, l.y, 11 * u, L.riverLabel, {weight: 500, italic: true, rot: l.rot, halo: L.th}); }
+                else if (s < 3) text(ctx, l.t, l.x, l.y, (l.t.length > 12 ? 10 : 11) * u, L.rangeLabel, {weight: 700, spacing: 2.2 * u, rot: l.rot});
+            }
+            for (const l of LAKE_LABELS) {
+                if (s * Math.sqrt(l.a) > 18) text(ctx, l.t, l.x, l.y + 12 * u, 10 * u, L.riverLabel, {weight: 500, italic: true, halo: L.th});
+            }
+            ctx.globalAlpha = 1;
+        }
+    }});
+
+    // ---- town plans ----------------------------------------------------------------------------------------------------
+    // Loaded on demand from thueringen/<town>.js (one script per town, works from file:// too).
+    const CITY_FROM = 5.5, CITY_FULL = 9;
+    const cityAlpha = (s) => clamp01((s - CITY_FROM) / (CITY_FULL - CITY_FROM));
+    const cities = new Map(); // slug → {status, data, paths, labels, bbox, pois}
+    const plans = new Set(D.plans);
+    const TOWN_BY_SLUG = new Map(towns.filter((t) => t.town).map((t) => [t.town, t]));
+    const POI_CAT = {Kirche: 'kirche', Museum: 'museum', Denkmal: 'museum', Stadttor: 'museum', 'Historisches Gebäude': 'museum', Historisch: 'museum',
+        Kunstwerk: 'freizeit', Park: 'park', 'Burg / Schloss': 'burg', Theater: 'altstadt', Rathaus: 'altstadt', Bibliothek: 'museum', Markt: 'altstadt',
+        Kino: 'freizeit', Kulturzentrum: 'freizeit', Brunnen: 'wasser', Aussicht: 'natur', Zoo: 'freizeit', Bahnhof: 'altstadt', Sehenswürdigkeit: 'freizeit'};
+    window.THUERINGEN_CITY = (c) => onCity(c);
+
+    function loadCity(slug) {
+        let c = cities.get(slug);
+        if (c) return c.promise;
+        c = {status: 'loading'};
+        cities.set(slug, c);
+        c.promise = new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = `thueringen/${slug}.js`;
+            s.onload = () => resolve(cities.get(slug));
+            s.onerror = () => { c.status = 'missing'; resolve(c); updateCrumb(); };
+            document.head.appendChild(s);
+        });
+        return c.promise;
+    }
+
+    function onCity(data) {
+        const c = cities.get(data.id) ?? {};
+        const L = data.layers, U = 1e5;
+        const ring = (k) => toPath(L[k], U, true), line = (k) => toPath(L[k], U, false);
+        c.paths = {
+            building: ring('building'), green: ring('green'), forest: ring('forest'), cemetery: ring('cemetery'), pitch: ring('pitch'), water: ring('water'),
+            major: line('major'), minor: line('minor'), pedestrian: line('pedestrian'), path: line('path'), rail: line('rail'), tram: line('tram'), wall: line('wall'),
+            river: toPath(L.waterway.filter((w) => w.big).map((w) => w.p), U), stream: toPath(L.waterway.filter((w) => !w.big).map((w) => w.p), U)
+        };
+        // One label per street on its longest straight segment.
+        c.labels = data.streets.map(([n, major, str]) => {
+            const p = decode(str, U);
+            let best = null, bl = 0;
+            for (let i = 0; i + 3 < p.length; i += 2) {
+                const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+                if (l > bl) { bl = l; best = i; }
+            }
+            if (best === null) return null;
+            let a = Math.atan2(p[best + 3] - p[best + 1], p[best + 2] - p[best]);
+            if (a > Math.PI / 2) a -= Math.PI;
+            if (a < -Math.PI / 2) a += Math.PI;
+            return {n, major, x: (p[best] + p[best + 2]) / 2, y: (p[best + 1] + p[best + 3]) / 2, a, len: bl};
+        }).filter(Boolean);
+        const ctr = project(data.lat, data.lon), r = data.r * M;
+        c.bbox = [ctr.x - r * 1.1, ctr.y - r * 1.1, ctr.x + r * 1.1, ctr.y + r * 1.1];
+        c.data = data;
+        c.status = 'ready';
+        // Sights of the town plan as markers (tier 4), unless the state map already has them.
+        c.pois = [];
+        data.pois.forEach(([n, kind, lat, lon, wiki, wikiTitle, web], i) => {
+            const pos = {lat, lon};
+            for (const q of BY_ID.values()) {
+                if (Math.abs(q.lat - lat) < 0.002 && Math.abs(q.lon - lon) < 0.003 && km(q, pos) < 0.12 && (norm(q.n) === norm(n) || words(q.n).some((w) => words(n).includes(w)))) return;
+            }
+            const id = `c-${data.id}-${i}`;
+            const p = {id, n, cat: POI_CAT[kind] ?? 'freizeit', kind, lat, lon, star: wiki ? 2 : 1, tier: wiki ? 4 : 5, h: kind === 'Museum' ? 1.5 : 0.5, city: data.id,
+                ort: data.n, osm: {wiki: wikiTitle || undefined, web: web || undefined}};
+            BY_ID.set(id, p);
+            c.pois.push(p);
+            graph.addNode(nodeData(p));
+        });
+        cities.set(data.id, c);
+        applyFilter();
+        updateCrumb();
+        if (state.selected && BY_ID.get(state.selected)?.town === data.id) openPlace(state.selected, false);
+    }
+
+    function drawCities(ctx, s, L) {
+        const a = cityAlpha(s);
+        if (a <= 0) return;
+        const v0 = graph.screenToWorld(0, 0), v1 = graph.screenToWorld(mapEl.clientWidth, mapEl.clientHeight);
+        const u = 1 / s;
+        const w = (metres, minPx) => Math.max(metres * M, minPx * u);
+        for (const c of cities.values()) {
+            if (c.status !== 'ready') continue;
+            const b = c.bbox;
+            if (b[2] < v0.x || b[0] > v1.x || b[3] < v0.y || b[1] > v1.y) continue;
+            const P = c.paths;
+            ctx.save();
+            ctx.globalAlpha = a;
+            ctx.fillStyle = L.cForest; ctx.fill(P.forest);
+            ctx.fillStyle = L.cGreen; ctx.fill(P.green);
+            ctx.fillStyle = L.cCemetery; ctx.fill(P.cemetery);
+            ctx.fillStyle = L.cPitch; ctx.fill(P.pitch);
+            ctx.fillStyle = L.cWater; ctx.fill(P.water);
+            ctx.strokeStyle = L.cWater;
+            ctx.lineWidth = w(12, 1.6); ctx.stroke(P.river);
+            ctx.lineWidth = w(3, 0.8); ctx.stroke(P.stream);
+            if (s > 22) {
+                ctx.strokeStyle = L.cPath;
+                ctx.lineWidth = w(1.2, 0.6);
+                ctx.setLineDash([w(3, 1.5), w(2.5, 1.2)]);
+                ctx.stroke(P.path);
+                ctx.setLineDash([]);
+            }
+            // casings, then fills
+            ctx.strokeStyle = L.cCase;
+            ctx.lineWidth = w(9.5, 1.8); ctx.stroke(P.minor);
+            ctx.lineWidth = w(8.5, 1.6); ctx.stroke(P.pedestrian);
+            ctx.strokeStyle = L.cMajorCase;
+            ctx.lineWidth = w(15, 2.6); ctx.stroke(P.major);
+            ctx.strokeStyle = L.cMinor;
+            ctx.lineWidth = w(7.5, 1.1); ctx.stroke(P.minor);
+            ctx.strokeStyle = L.cPed;
+            ctx.lineWidth = w(6.5, 1); ctx.stroke(P.pedestrian);
+            ctx.strokeStyle = L.cMajor;
+            ctx.lineWidth = w(12, 1.8); ctx.stroke(P.major);
+            ctx.strokeStyle = L.cTram;
+            ctx.lineWidth = w(1.2, 0.8); ctx.stroke(P.tram);
+            ctx.strokeStyle = L.cRail;
+            ctx.lineWidth = w(3, 1.4); ctx.stroke(P.rail);
+            ctx.strokeStyle = L.th;
+            ctx.lineWidth = w(1.6, 0.6);
+            ctx.setLineDash([w(8, 3), w(8, 3)]);
+            ctx.stroke(P.rail);
+            ctx.setLineDash([]);
+            // buildings fade in a bit later
+            const ba = clamp01((s - 11) / 6);
+            if (ba > 0) {
+                ctx.globalAlpha = a * ba;
+                ctx.fillStyle = L.cBuilding;
+                ctx.fill(P.building);
+                if (s > 30) {
+                    ctx.strokeStyle = L.cBuildingLine;
+                    ctx.lineWidth = 0.7 * u;
+                    ctx.stroke(P.building);
+                }
+                ctx.globalAlpha = a;
+            }
+            ctx.strokeStyle = L.cWall;
+            ctx.lineWidth = w(3.5, 2);
+            ctx.stroke(P.wall);
+            // street names
+            if (s > 24) {
+                const size = 10.5 * u;
+                ctx.font = `500 ${size}px Inter, system-ui, sans-serif`;
+                for (const l of c.labels) {
+                    if (!l.major && s < 40) continue;
+                    if (l.x < v0.x || l.x > v1.x || l.y < v0.y || l.y > v1.y) continue;
+                    const tw = ctx.measureText(l.n).width;
+                    if (l.len < tw * 1.15) continue;
+                    text(ctx, l.n, l.x, l.y, size, L.cText, {weight: 500, rot: l.a, halo: dark ? '#1f262d' : '#ffffff'});
+                }
+            }
+            ctx.restore();
+        }
+    }
+
+    // Which town is the camera looking at? Loads its plan once zoomed in.
+    function townInView() {
+        if (state.scale < CITY_FROM - 1) return null;
+        const w = mapEl.clientWidth, h = mapEl.clientHeight;
+        const c = graph.screenToWorld(w / 2, h / 2);
+        let best = null, bd = Infinity;
+        for (const t of TOWN_BY_SLUG.values()) {
+            const q = project(t.lat, t.lon);
+            const d = Math.hypot(q.x - c.x, q.y - c.y);
+            if (d < bd) { bd = d; best = t; }
+        }
+        // within the view (in world px)
+        return best && bd * state.scale < Math.max(w, h) * 0.7 ? best : null;
+    }
+    let crumbTown = null;
+    function cityWatch() {
+        const t = townInView();
+        if (t && !cities.has(t.town)) loadCity(t.town);
+        if (t !== crumbTown) {
+            crumbTown = t;
+            updateCrumb();
+        } else if (t === null) {
+            updateCrumb();
+        }
+    }
+    const crumb = document.getElementById('crumb');
+    function updateCrumb() {
+        const t = crumbTown;
+        if (!t || state.scale < CITY_FROM - 1) {
+            crumb.classList.remove('on');
+            return;
+        }
+        const c = cities.get(t.town);
+        const info = !c || c.status === 'loading' ? 'Stadtplan lädt …'
+            : c.status === 'missing' ? 'kein Stadtplan hinterlegt' : `${c.data.pois.length} Orte im Stadtplan`;
+        crumb.innerHTML = `<span>Stadtplan <b>${esc(t.n)}</b> · <small>${info}</small></span><button class="btn small" id="crumb-back">← Thüringen</button>`;
+        crumb.classList.add('on');
+        crumb.querySelector('#crumb-back').onclick = () => { closeDetail(); fitAll(true); };
+    }
+
+    // ---- postcards (generated SVG instead of photos) ---------------------------------------------------------------
+    const hash = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+    function postcard(p) {
+        const r = hash(p.id), c = CAT[p.cat].color;
+        const skies = [['#f6d9b8', '#a9cbe8'], ['#f3c7a6', '#c6b7e0'], ['#cde3f2', '#8db7dd'], ['#f8e1c4', '#e6a98a']];
+        const [s0, s1] = skies[Math.floor(r * skies.length)];
+        const hill = (y, col, amp, ph) => {
+            let d = `M0 ${y}`;
+            for (let x = 0; x <= 320; x += 20) d += ` L${x} ${(y + Math.sin(x / 60 + ph) * amp + Math.sin(x / 23 + ph * 2) * amp * 0.35).toFixed(1)}`;
+            return `<path d="${d} L320 160 L0 160Z" fill="${col}"/>`;
+        };
+        const sun = `<circle cx="${60 + r * 200}" cy="${34 + r * 16}" r="16" fill="#fff6dc" opacity=".85"/>`;
+        const ink = '#3a2f2a';
+        const x0 = 110 + r * 70;
+        let fg = '';
+        switch (p.cat) {
+            case 'burg':
+                fg = `<g fill="${ink}" opacity=".88"><rect x="${x0}" y="70" width="70" height="40"/><rect x="${x0 - 10}" y="52" width="18" height="58"/><rect x="${x0 + 58}" y="44" width="20" height="66"/>
+                    <path d="M${x0 - 12} 52 l11 -14 l11 14z M${x0 + 56} 44 l12 -16 l12 16z"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="${x0 + 6 + i * 13}" y="64" width="7" height="7"/>`).join('')}</g>
+                    <rect x="${x0 + 30}" y="90" width="10" height="20" rx="5" fill="#ffd98a" opacity=".8"/>`;
+                break;
+            case 'altstadt':
+                fg = `<g fill="${ink}" opacity=".86">${[0, 1, 2, 3, 4, 5].map((i) => {
+                    const x = 40 + i * 40, h = 30 + ((i * 7 + r * 10) % 14);
+                    return `<path d="M${x} 118 v-${h} l17 -16 l17 16 v${h}z"/>`;
+                }).join('')}<rect x="${x0}" y="40" width="16" height="78"/><path d="M${x0 - 2} 40 l10 -30 l10 30z"/></g>
+                    ${[0, 1, 2, 3, 4].map((i) => `<rect x="${50 + i * 40}" y="98" width="6" height="8" fill="#ffd98a" opacity=".75"/>`).join('')}`;
+                break;
+            case 'ruine':
+                fg = `<g fill="${ink}" opacity=".85"><path d="M${x0} 112 v-52 l8 -6 v10 l7 -4 v52z"/><path d="M${x0 + 26} 112 v-30 a14 14 0 0 1 28 0 v30 h-8 v-28 a6 6 0 0 0 -12 0 v28z"/>
+                    <path d="M${x0 + 62} 112 v-40 l7 4 v-8 l8 6 v38z"/></g>`;
+                break;
+            case 'wandern':
+                fg = `<path d="M-10 150 C 80 120, 120 125, 170 108 S 260 86, 330 80" stroke="#fff3d6" stroke-width="4" stroke-dasharray="9 7" fill="none" opacity=".9"/>
+                    <g fill="${ink}" opacity=".85"><rect x="${x0 + 40}" y="70" width="3" height="40"/><path d="M${x0 + 43} 72 h22 l5 5 l-5 5 h-22z"/></g>`;
+                break;
+            case 'wasser':
+                fg = `<path d="M${x0} 30 h60 v100 h-60z" fill="${ink}" opacity=".75"/><g stroke="#e8f4ff" stroke-width="3" opacity=".9" stroke-linecap="round">
+                    ${[0, 1, 2, 3].map((i) => `<path d="M${x0 + 14 + i * 10} 34 v${74 + (i % 2) * 10}"/>`).join('')}</g>
+                    <ellipse cx="${x0 + 30}" cy="128" rx="60" ry="9" fill="#d8ecfa" opacity=".9"/>`;
+                break;
+            case 'natur':
+                fg = `<path d="M${x0 - 70} 130 L${x0} 46 L${x0 + 40} 92 L${x0 + 70} 64 L${x0 + 140} 130z" fill="${ink}" opacity=".7"/>
+                    <path d="M${x0 - 10} 58 L${x0} 46 L${x0 + 10} 58 L${x0 + 4} 55 L${x0} 60z" fill="#fff" opacity=".85"/>`;
+                break;
+            case 'park':
+                fg = `<g fill="${ink}" opacity=".85"><rect x="${x0 + 20}" y="84" width="60" height="26"/><path d="M${x0 + 14} 84 l36 -16 l36 16z"/></g>
+                    ${[0, 1, 2, 3, 4, 5].map((i) => {
+                        const x = 20 + i * 54 + (i > 2 ? 30 : 0);
+                        return `<circle cx="${x}" cy="${92 - (i % 2) * 8}" r="${20 - (i % 3) * 3}" fill="#3d5a2a" opacity=".85"/><rect x="${x - 2}" y="${100 - (i % 2) * 8}" width="4" height="18" fill="#3d5a2a"/>`;
+                    }).join('')}`;
+                break;
+            case 'museum':
+                fg = `<g fill="${ink}" opacity=".86"><path d="M${x0 - 10} 62 l55 -24 l55 24z"/><rect x="${x0 - 6}" y="62" width="102" height="6"/>
+                    ${[0, 1, 2, 3, 4].map((i) => `<rect x="${x0 + i * 21}" y="70" width="9" height="38"/>`).join('')}<rect x="${x0 - 10}" y="108" width="110" height="6"/></g>`;
+                break;
+            case 'kirche':
+                fg = `<g fill="${ink}" opacity=".86"><rect x="${x0}" y="70" width="80" height="42"/><path d="M${x0 - 4} 72 l44 -22 l44 22z"/>
+                    <rect x="${x0 + 58}" y="34" width="18" height="78"/><path d="M${x0 + 55} 36 l12 -30 l12 30z"/></g>
+                    <path d="M${x0 + 30} 112 v-16 a8 8 0 0 1 16 0 v16z" fill="#ffd98a" opacity=".8"/>`;
+                break;
+            case 'freizeit':
+                fg = `<g stroke="${ink}" stroke-width="3" fill="none" opacity=".85"><circle cx="${x0 + 40}" cy="66" r="40"/>
+                    ${[0, 1, 2, 3, 4, 5].map((i) => `<path d="M${x0 + 40} 66 l${(40 * Math.cos(i * Math.PI / 3)).toFixed(1)} ${(40 * Math.sin(i * Math.PI / 3)).toFixed(1)}"/>`).join('')}
+                    <path d="M${x0 + 22} 128 L${x0 + 40} 66 L${x0 + 58} 128"/></g>`;
+                break;
+        }
+        return `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs><linearGradient id="sky-${p.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s0}"/></linearGradient></defs>
+            <rect width="320" height="150" fill="url(#sky-${p.id})"/>${sun}
+            ${hill(92, c + '55', 8, r * 6)}${hill(112, c + '99', 6, r * 9)}${fg}${hill(128, c, 4, r * 3)}
+        </svg>`;
+    }
+
+    // ---- detail card ------------------------------------------------------------------------------------------------
+    const detail = document.getElementById('detail');
+    const wikiUrl = (w) => {
+        const m = /^([a-z-]+):(.+)$/.exec(w ?? '');
+        return m ? `https://${m[1]}.wikipedia.org/wiki/${encodeURIComponent(m[2].replace(/ /g, '_'))}` : null;
+    };
+    const safeUrl = (u) => /^https?:\/\//i.test(u ?? '') ? u : (u && /^[\w.-]+\.[a-z]{2,}/i.test(u) ? 'https://' + u : null);
+    const textOf = (p) => {
+        if (p.t) return esc(p.t);
+        const o = p.osm ?? {};
+        if (o.desc) return esc(o.desc);
+        if (p.cat === 'wandern') {
+            return `${esc(p.kind)}, rund ${fmtKm(p.km)} lang${o.from && o.to ? ` von ${esc(o.from)} nach ${esc(o.to)}` : ''}. Der Verlauf ist auf der Karte grün gestrichelt.`;
+        }
+        if (p.cat === 'altstadt') {
+            return `${p.kind} in Thüringen${o.pop ? ` mit rund ${Number(o.pop).toLocaleString('de-DE')} Einwohnern` : ''}. Beim Öffnen fliegt die Karte in den Stadtplan.`;
+        }
+        return `${esc(p.kind)} ${p.city ? 'in' : ''} ${esc(whereOf(p))}${o.ele ? `, ${Math.round(o.ele)} m hoch` : ''}.`;
+    };
+
+    async function openPlace(id, fly = true) {
+        const p = BY_ID.get(id);
+        if (p === undefined) return;
+        state.selected = id;
+        if (!graph.hasNode(id)) graph.addNode(nodeData(p));
+        const c = CAT[p.cat];
+        const o = p.osm ?? {};
+        const start = BY_ID.get(state.start);
+        const near = [];
+        for (const q of BY_ID.values()) {
+            if (q.id === id || q.tier > 2 || Math.abs(q.lat - p.lat) > 0.2) continue;
+            const d = km(p, q);
+            if (d < 15) near.push({q, d});
+        }
+        near.sort((a, b) => (a.q.tier - b.q.tier) || (a.d - b.d));
+        const city = p.town ? cities.get(p.town) : null;
+        const sights = city?.status === 'ready'
+            ? [...city.pois, ...[...BY_ID.values()].filter((q) => !q.city && q.id !== id && km(q, p) < city.data.r / 1000 && q.cat !== 'altstadt')]
+                .sort((a, b) => (b.star - a.star) || a.n.localeCompare(b.n))
+            : [];
+        const inTour = state.tour.includes(id), saved = state.saved.has(id);
+        const links = [[wikiUrl(o.wiki), 'Wikipedia ↗'], [safeUrl(o.web), 'Website ↗']].filter(([u]) => u);
+        detail.innerHTML = `
+            <div class="pic">${postcard(p)}<button class="close" title="Schließen">×</button></div>
+            <div class="body">
+                <div class="kicker">
+                    <span class="tagc" style="background:${c.color}">${esc(p.kind)}</span>
+                    ${p.unesco ? '<span class="tagc unesco">★ UNESCO-Welterbe</span>' : ''}
+                    ${tagsOf(p).map((t) => `<span class="tagc soft">${t}</span>`).join('')}
+                </div>
+                <h2>${esc(p.n)}</h2>
+                <div class="where">${esc(whereOf(p))} · ${regionOf(p)?.name ?? ''}</div>
+                <p>${textOf(p)}</p>
+                <div class="facts">
+                    <div><small>Lohnt sich</small><b class="worth">${'●'.repeat(p.curated ? p.star : Math.min(2, p.star))}${'○'.repeat(3 - (p.curated ? p.star : Math.min(2, p.star)))}</b></div>
+                    <div><small>${p.km ? 'Länge' : 'Zeit vor Ort'}</small><b>${p.km ? fmtKm(p.km) : 'ca. ' + fmtH(p.h)}</b></div>
+                    ${start && start.id !== p.id ? `<div><small>Ab ${esc(start.n)}</small><b>${fmtKm(roadKm(start, p))} · ${fmtMin(driveMin(start, p))}</b></div>` : ''}
+                    ${o.ele ? `<div><small>Höhe</small><b>${Math.round(o.ele)} m</b></div>` : `<div><small>Koordinaten</small><b>${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}</b></div>`}
+                    ${o.open ? `<div style="grid-column: 1 / -1"><small>Öffnungszeiten (OSM)</small><b>${esc(o.open)}</b></div>` : ''}
+                </div>
+                <div class="actions">
+                    <button class="btn ${inTour ? '' : 'primary'}" data-act="tour">${inTour ? '✓ In der Tour' : '＋ Zur Tour'}</button>
+                    <button class="btn" data-act="save">${saved ? '★ Gemerkt' : '☆ Merken'}</button>
+                    ${p.town ? '<button class="btn" data-act="plan">Stadtplan</button>' : ''}
+                    ${links.map(([u, t]) => `<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">${t}</a>`).join('')}
+                    <a class="btn" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=16/${p.lat}/${p.lon}">OSM ↗</a>
+                </div>
+                ${p.town ? `<div class="near"><h4>Im Stadtplan${sights.length ? ` · ${sights.length}` : ''}</h4>
+                    ${city?.status === 'ready' ? `<div class="sights">${sights.slice(0, 10).map((q) => rowHtml(q, fmtKm(km(p, q)))).join('')}</div>
+                        ${sights.length > 10 ? `<button class="more" data-act="all">Alle ${sights.length} zeigen</button>` : ''}`
+                    : city?.status === 'missing' ? '<div class="empty">Für diese Stadt ist noch kein Stadtplan hinterlegt.</div>'
+                    : '<div class="empty">Stadtplan lädt …</div>'}</div>` : ''}
+                ${near.length ? `<div class="near"><h4>In der Nähe</h4>${near.slice(0, 6).map(({q, d}) => rowHtml(q, fmtKm(d))).join('')}</div>` : ''}
+            </div>`;
+        detail.classList.add('on');
+        detail.querySelector('.close').onclick = closeDetail;
+        detail.querySelector('[data-act="tour"]').onclick = () => { toggleTour(id); openPlace(id, false); };
+        detail.querySelector('[data-act="save"]').onclick = () => { toggleSaved(id); openPlace(id, false); };
+        const planBtn = detail.querySelector('[data-act="plan"]');
+        if (planBtn) planBtn.onclick = () => flyToTown(p);
+        const all = detail.querySelector('[data-act="all"]');
+        if (all) all.onclick = () => {
+            all.previousElementSibling.innerHTML = sights.map((q) => rowHtml(q, fmtKm(km(p, q)))).join('');
+            all.remove();
+            bindRows(detail);
+        };
+        bindRows(detail);
+        applyFilter();
+        if (fly) {
+            if (p.town) flyToTown(p);
+            else flyTo(p, Math.max(state.scale, p.city ? 30 : TIER_ICON[p.tier] + 0.4, 2.2));
+        }
+        setUrl();
+    }
+
+    // Centre a place in the part of the map the card leaves free.
+    function flyTo(p, scale) {
+        const pt = project(p.lat, p.lon);
+        const w = mapEl.clientWidth, h = mapEl.clientHeight, phone = w < 600;
+        const cx = phone ? w / 2 : 352 + (w - 352) / 2, cy = phone ? h * 0.28 : h / 2;
+        graph.setViewport({scale, offsetX: cx - pt.x * scale, offsetY: cy - pt.y * scale}, 700);
+    }
+    // A town opens its plan: load it and fly so the plan's radius fills the free part of the map.
+    function flyToTown(p) {
+        if (p.town) loadCity(p.town);
+        const r = p.town && cities.get(p.town)?.data ? cities.get(p.town).data.r : (p.osm?.pop ?? 0) > 40000 || p.tier === 0 ? 2600 : 1300;
+        const w = mapEl.clientWidth, h = mapEl.clientHeight, phone = w < 600;
+        const free = Math.min(phone ? w : w - 352, phone ? h * 0.55 : h);
+        // Frame the old town (about half the plan's radius); the rest of the plan is a pan away.
+        flyTo(p, Math.max(CITY_FULL + 4, free / (r * M) * 1.05));
+    }
+
+    function closeDetail() {
+        state.selected = null;
+        detail.classList.remove('on');
+        applyFilter();
+        setUrl();
+    }
+
+    const rowHtml = (p, extra = '') => `<div class="row" data-id="${p.id}"><span class="dot" style="background:${CAT[p.cat].color}">${svgIcon(p.cat, 2.4)}</span>
+        <span class="t"><b>${esc(p.n)}</b><small>${esc(p.kind)} · ${esc(whereOf(p))}</small></span><span class="x">${extra}</span></div>`;
+    const bindRows = (root) => root.querySelectorAll('.row[data-id]').forEach((el) => {
+        el.onclick = () => openPlace(el.dataset.id);
+        el.onmouseenter = () => { state.hovered = el.dataset.id; graph.repaint(); };
+        el.onmouseleave = () => { state.hovered = null; graph.repaint(); };
+    });
+
+    // ---- sidebar: search, categories, tags, regions, layers ------------------------------------------------------
+    const qEl = document.getElementById('q'), resultsEl = document.getElementById('results');
+    qEl.addEventListener('input', () => {
+        const q = norm(qEl.value.trim());
+        if (q.length < 2) {
+            resultsEl.classList.remove('on');
+            graph.clearHighlight();
+            return;
+        }
+        const hits = [];
+        for (const p of BY_ID.values()) {
+            const name = norm(p.n);
+            const score = name.startsWith(q) ? 3 : name.includes(q) ? 2 : norm(`${p.kind} ${p.ort ?? ''}`).includes(q) ? 1 : 0;
+            if (score) hits.push({p, score});
+        }
+        hits.sort((a, b) => (b.score - a.score) || (a.p.tier - b.p.tier) || a.p.n.localeCompare(b.p.n));
+        resultsEl.innerHTML = hits.length
+            ? hits.slice(0, 12).map(({p}) => rowHtml(p)).join('') + (hits.length > 12 ? `<div class="empty">… und ${hits.length - 12} weitere</div>` : '')
+            : '<div class="empty">Nichts gefunden.</div>';
+        resultsEl.classList.add('on');
+        bindRows(resultsEl);
+        hits.length ? graph.highlight(hits.slice(0, 300).map(({p}) => p.id)) : graph.clearHighlight();
+    });
+    qEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') resultsEl.querySelector('.row')?.click();
+        if (e.key === 'Escape') { qEl.value = ''; qEl.dispatchEvent(new Event('input')); }
+    });
+
+    const catsEl = document.getElementById('cats');
+    const catCount = {};
+    for (const p of BY_ID.values()) catCount[p.cat] = (catCount[p.cat] ?? 0) + 1;
+    function renderCats() {
+        catsEl.innerHTML = CATS.map((c) => `<div class="cat ${state.cats.has(c.id) ? 'on' : ''}" data-cat="${c.id}"><span class="ico" style="background:${c.color}">${svgIcon(c.id)}</span>
+                <span class="name">${c.name}</span><span class="n">${(catCount[c.id] ?? 0).toLocaleString('de-DE')}</span><span class="tick"></span></div>`).join('');
+        catsEl.querySelectorAll('.cat').forEach((el) => el.onclick = () => {
+            const id = el.dataset.cat;
+            state.cats.has(id) ? state.cats.delete(id) : state.cats.add(id);
+            renderCats();
+            applyFilter();
+            setUrl();
+        });
+    }
+    document.getElementById('cat-all').onclick = () => { CATS.forEach((c) => state.cats.add(c.id)); renderCats(); applyFilter(); setUrl(); };
+    document.getElementById('cat-none').onclick = () => { state.cats.clear(); renderCats(); applyFilter(); setUrl(); };
+
+    const tagsEl = document.getElementById('tags');
+    tagsEl.innerHTML = TAGS.map((t) => `<button class="chip" data-tag="${t}">${t === 'Welterbe' ? '★ ' : ''}${t}</button>`).join('');
+    tagsEl.querySelectorAll('.chip').forEach((el) => el.onclick = () => {
+        const t = el.dataset.tag;
+        state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
+        el.classList.toggle('on', state.tags.has(t));
+        applyFilter();
+    });
+
+    const regionsEl = document.getElementById('regions');
+    regionsEl.innerHTML = REGIONS.map((r) => `<button class="chip" data-region="${r.id}">${r.name}</button>`).join('');
+    regionsEl.querySelectorAll('.chip').forEach((el) => el.onclick = () => {
+        const r = REGIONS.find((x) => x.id === el.dataset.region);
+        state.region = state.region === r.id ? null : r.id;
+        regionsEl.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.region === state.region));
+        if (state.region === null) {
+            fitAll(true);
+            return;
+        }
+        const ids = PLACES.filter((p) => r.test(p)).map((p) => p.id);
+        graph.fit({ids, padding: 50, animate: 700, maxScale: 3});
+    });
+
+    const layersEl = document.getElementById('layers');
+    layersEl.innerHTML = LAYERS.map((l) => `<label class="layer"><input type="checkbox" data-layer="${l.id}" ${state.layers[l.id] ? 'checked' : ''}>
+        <i style="background:${l.color}"></i>${l.name}</label>`).join('');
+    layersEl.querySelectorAll('input').forEach((el) => el.onchange = () => {
+        state.layers[el.dataset.layer] = el.checked;
+        store.set('layers', state.layers);
+        graph.repaint();
+    });
+
+    const topBtn = document.getElementById('top-btn');
+    topBtn.onclick = () => {
+        state.top = !state.top;
+        topBtn.classList.toggle('primary', state.top);
+        applyFilter();
+    };
+
+    // ---- tabs, saved, tour ------------------------------------------------------------------------------------------
+    document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+    function showTab(tab) {
+        document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+        document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + tab));
+    }
+
+    function toggleSaved(id) {
+        state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
+        store.set('saved', [...state.saved].filter((x) => !x.startsWith('c-')));
+        renderSaved();
+    }
+    function renderSaved() {
+        const el = document.getElementById('saved');
+        document.getElementById('saved-count').textContent = state.saved.size || '';
+        if (state.saved.size === 0) {
+            el.innerHTML = '<div class="empty">Noch nichts gemerkt. Öffne einen Ort auf der Karte und tippe auf „☆ Merken“.</div>';
+            return;
+        }
+        el.innerHTML = [...state.saved].filter((id) => BY_ID.has(id)).map((id) => rowHtml(BY_ID.get(id))).join('')
+            + `<div class="actions" style="margin-top:12px"><button class="btn small primary" id="saved-to-tour">Alle zur Tour</button>
+               <button class="btn small" id="saved-clear">Leeren</button></div>`;
+        bindRows(el);
+        el.querySelector('#saved-to-tour').onclick = () => {
+            for (const id of state.saved) if (!state.tour.includes(id) && BY_ID.has(id)) state.tour.push(id);
+            tourChanged();
+            showTab('tour');
+        };
+        el.querySelector('#saved-clear').onclick = () => { state.saved.clear(); store.set('saved', []); renderSaved(); };
+    }
+
+    function toggleTour(id) {
+        const i = state.tour.indexOf(id);
+        i >= 0 ? state.tour.splice(i, 1) : state.tour.push(id);
+        tourChanged();
+    }
+    function tourChanged() {
+        tourIdx = tourIndex();
+        store.set('tour', state.tour.filter((x) => !x.startsWith('c-')));
+        store.set('start', state.start);
+        store.set('round', state.round);
+        for (const id of state.tour) if (!graph.hasNode(id)) graph.addNode(nodeData(BY_ID.get(id)));
+        syncTourGraph();
+        renderTour();
+        setUrl();
+    }
+
+    // Order: nearest neighbour from the start, then 2-opt on the open or closed path.
+    function optimise() {
+        const start = BY_ID.get(state.start);
+        const rest = state.tour.map((id) => BY_ID.get(id));
+        if (rest.length < 2) return;
+        const order = [];
+        let cur = start ?? rest.shift();
+        if (start === undefined) order.push(cur);
+        while (rest.length) {
+            rest.sort((a, b) => km(cur, a) - km(cur, b));
+            cur = rest.shift();
+            order.push(cur);
+        }
+        const pts = start ? [start, ...order, ...(state.round ? [start] : [])] : order;
+        const len = (arr) => arr.reduce((s, p, i) => i ? s + km(arr[i - 1], p) : 0, 0);
+        const fixedEnd = start !== undefined && state.round;
+        let improved = true;
+        while (improved) {
+            improved = false;
+            for (let i = start ? 1 : 0; i < pts.length - 2; i++) {
+                for (let j = i + 1; j < pts.length - (fixedEnd ? 1 : 0); j++) {
+                    const next = [...pts.slice(0, i), ...pts.slice(i, j + 1).reverse(), ...pts.slice(j + 1)];
+                    if (len(next) + 1e-9 < len(pts)) {
+                        pts.splice(0, pts.length, ...next);
+                        improved = true;
+                    }
+                }
+            }
+        }
+        state.tour = pts.filter((p) => p !== start).map((p) => p.id);
+        tourChanged();
+    }
+
+    const startEl = document.getElementById('start');
+    startEl.innerHTML = STARTS.map(([id, n]) => `<option value="${id}">${n}</option>`).join('');
+    startEl.value = state.start;
+    startEl.onchange = () => { state.start = startEl.value; tourChanged(); };
+    const roundEl = document.getElementById('roundtrip');
+    roundEl.checked = state.round;
+    roundEl.onchange = () => { state.round = roundEl.checked; tourChanged(); };
+
+    function renderTour() {
+        const stopsEl = document.getElementById('stops'), sumEl = document.getElementById('tour-sum');
+        document.getElementById('tour-count').textContent = state.tour.length || '';
+        if (state.tour.length === 0) {
+            stopsEl.innerHTML = '';
+            sumEl.innerHTML = '<div class="empty">Die Tour ist leer. Füge Orte über „＋ Zur Tour“ hinzu oder nimm einen Vorschlag unten.</div>';
+            return;
+        }
+        const start = BY_ID.get(state.start);
+        let html = '';
+        let prev = start;
+        state.tour.forEach((id, i) => {
+            const p = BY_ID.get(id);
+            if (prev !== undefined) html += `<li class="leg">↓ ${fmtKm(roadKm(prev, p))} · ${fmtMin(driveMin(prev, p))}</li>`;
+            html += `<li class="stop"><span class="num">${i + 1}</span><span class="t" data-id="${id}"><b>${esc(p.n)}</b><small>${esc(p.kind)} · ${fmtH(p.h)}</small></span>
+                <span class="ops"><button data-op="up" data-i="${i}" title="Nach oben">↑</button><button data-op="down" data-i="${i}" title="Nach unten">↓</button>
+                <button data-op="del" data-i="${i}" title="Entfernen">✕</button></span></li>`;
+            prev = p;
+        });
+        if (start !== undefined && state.round) {
+            html += `<li class="leg">↓ ${fmtKm(roadKm(prev, start))} · ${fmtMin(driveMin(prev, start))} zurück nach ${esc(start.n)}</li>`;
+        }
+        stopsEl.innerHTML = html;
+        stopsEl.querySelectorAll('.t[data-id]').forEach((el) => el.onclick = () => openPlace(el.dataset.id));
+        stopsEl.querySelectorAll('button[data-op]').forEach((b) => b.onclick = () => {
+            const i = Number(b.dataset.i), t = state.tour;
+            if (b.dataset.op === 'del') t.splice(i, 1);
+            if (b.dataset.op === 'up' && i > 0) [t[i - 1], t[i]] = [t[i], t[i - 1]];
+            if (b.dataset.op === 'down' && i + 1 < t.length) [t[i + 1], t[i]] = [t[i], t[i + 1]];
+            tourChanged();
+        });
+
+        const chain = tourChain();
+        let dist = 0, drive = 0;
+        for (let i = 0; i + 1 < chain.length; i++) {
+            dist += roadKm(chain[i].p, chain[i + 1].p);
+            drive += driveMin(chain[i].p, chain[i + 1].p);
+        }
+        const visit = state.tour.reduce((s, id) => s + BY_ID.get(id).h * 60, 0);
+        const all = drive + visit, DAY = 10 * 60;
+        const days = Math.ceil(all / DAY);
+        const pct = (m) => Math.min(100, m / Math.max(DAY, all) * 100);
+        sumEl.innerHTML = `<div class="sum">
+                <div class="kv"><div><b>${fmtKm(dist)}</b><small>Strecke</small></div><div><b>${fmtMin(drive)}</b><small>Fahrzeit</small></div>
+                <div><b>${fmtMin(visit)}</b><small>vor Ort</small></div></div>
+                <div class="daybar"><i style="width:${pct(drive)}%;background:var(--tour)"></i><i style="width:${pct(visit)}%;background:var(--ok)"></i></div>
+                <div class="verdict ${days > 1 ? 'long' : ''}">${days <= 1
+                    ? `<b>Passt in einen Tag</b> — ${fmtMin(all)} von 10 Stunden.`
+                    : `<b>Eher ${days} Tage</b> — ${fmtMin(all)} insgesamt. Übernachten oder Stopps streichen.`}</div>
+            </div>
+            <div class="actions">
+                <button class="btn small primary" id="t-opt" ${state.tour.length < 2 ? 'disabled' : ''}>Route optimieren</button>
+                <button class="btn small" id="t-fit">Auf Karte zeigen</button>
+                <button class="btn small" id="t-share">Link kopieren</button>
+                <button class="btn small" id="t-clear">Leeren</button>
+            </div>`;
+        sumEl.querySelector('#t-opt').onclick = optimise;
+        sumEl.querySelector('#t-fit').onclick = fitTour;
+        sumEl.querySelector('#t-clear').onclick = () => { state.tour = []; tourChanged(); };
+        sumEl.querySelector('#t-share').onclick = (e) => {
+            const url = new URL(location.href);
+            url.searchParams.set('tour', state.tour.join(','));
+            url.searchParams.set('start', state.start);
+            navigator.clipboard?.writeText(url.toString()).then(() => { e.target.textContent = 'Kopiert ✓'; }, () => { e.target.textContent = 'Nicht möglich'; });
+        };
+    }
+    function fitTour() {
+        const ids = [...state.tour];
+        if (BY_ID.has(state.start) && ids.length) ids.push('__start');
+        if (ids.length) graph.fit({ids, padding: 70, animate: 700, maxScale: 3.2});
+    }
+
+    document.getElementById('presets').innerHTML = TOURS.map((t) => `<button class="preset" data-tour="${t.id}"><b>${t.name}</b>
+        <small>${t.text}<br>${t.stops.length} Stopps · ab ${BY_ID.get(t.start).n}</small></button>`).join('');
+    document.querySelectorAll('.preset').forEach((b) => b.onclick = () => {
+        const t = TOURS.find((x) => x.id === b.dataset.tour);
+        state.tour = [...t.stops];
+        state.start = t.start;
+        startEl.value = t.start;
+        tourChanged();
+        closeDetail();
+        fitTour();
+    });
+
+    // ---- featured strip ---------------------------------------------------------------------------------------------
+    const featured = PLACES.filter((p) => p.star === 3).concat(PLACES.filter((p) => ['paulinzella', 'dornburg', 'spitter', 'schwarzatal', 'heldburg', 'altenstein'].includes(p.id)));
+    document.getElementById('featured').innerHTML = featured.map((p) => `<button class="fcard" data-id="${p.id}">${postcard(p)}
+        <div><b>${esc(p.n)}</b><small>${esc(p.kind)} · ${esc(p.ort)}</small></div></button>`).join('');
+    document.querySelectorAll('.fcard').forEach((el) => el.onclick = () => {
+        mapEl.scrollIntoView({behavior: 'smooth', block: 'center'});
+        openPlace(el.dataset.id);
+    });
+
+    // ---- view controls ----------------------------------------------------------------------------------------------
+    function fitAll(animate = false) {
+        const w = mapEl.clientWidth, h = mapEl.clientHeight;
+        const a = project(51.66, 9.86), b = project(50.19, 12.66);
+        const scale = Math.min((w - 40) / (b.x - a.x), (h - 40) / (b.y - a.y));
+        graph.setViewport({scale, offsetX: w / 2 - (a.x + b.x) / 2 * scale, offsetY: h / 2 - (a.y + b.y) / 2 * scale}, animate ? 700 : false);
+        state.region = null;
+        regionsEl.querySelectorAll('.chip').forEach((c) => c.classList.remove('on'));
+    }
+    const zoomBy = (f) => graph.zoomTo(state.scale * f, 250);
+    document.getElementById('zin').onclick = () => zoomBy(1.6);
+    document.getElementById('zout').onclick = () => zoomBy(1 / 1.6);
+    document.getElementById('zfit').onclick = () => { graph.clearHighlight(); fitAll(true); };
+
+    const themeBtn = document.getElementById('theme-btn');
+    function applyTheme() {
+        document.body.dataset.theme = dark ? 'dark' : 'light';
+        graph.setTheme(graphTheme());
+    }
+    themeBtn.onclick = () => { dark = !dark; store.set('theme', dark ? 'dark' : 'light'); applyTheme(); };
+
+    function setUrl() {
+        const url = new URL(location.href);
+        state.selected && !state.selected.startsWith('c-') ? url.searchParams.set('place', state.selected) : url.searchParams.delete('place');
+        state.cats.size === CATS.length ? url.searchParams.delete('cat') : url.searchParams.set('cat', [...state.cats].join(','));
+        url.searchParams.delete('tour');
+        url.searchParams.delete('start');
+        history.replaceState(null, '', url);
+    }
+
+    // ---- boot -------------------------------------------------------------------------------------------------------
+    const initial = new Set([...BY_ID.keys()]);
+    graph.setData([...initial].map((id) => nodeData(BY_ID.get(id))), []);
+    applyTheme();
+    renderCats();
+    renderSaved();
+    tourIdx = tourIndex();
+    syncTourGraph();
+    renderTour();
+    requestAnimationFrame(() => {
+        fitAll();
+        if (params.get('tour')) {
+            showTab('tour');
+            fitTour();
+            tourChanged();
+        }
+        const place = params.get('place');
+        if (place && BY_ID.has(place)) openPlace(place);
+        if (params.get('tab')) showTab(params.get('tab'));
+    });
+    window.trip = {graph, state, places: BY_ID, cities, openPlace, optimise, loadCity};
+})();
+</script>
+</body>
+</html>

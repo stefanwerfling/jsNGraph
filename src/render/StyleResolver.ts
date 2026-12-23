@@ -28,6 +28,8 @@ export interface ResolvedNodeStyle {
     /** Halo width in world px (0 = none). */
     glow: number;
     labelPosition: LabelPosition;
+    /** Factor on the fixed world-px details of dot/circle nodes (outlines, hover rings, label gap and pill). */
+    detailScale: number;
 }
 
 /** 'plain' text labels (default) or 'pill': a rounded backdrop behind each label. */
@@ -43,6 +45,8 @@ export interface ResolvedEdgeStyle {
     animated: boolean;
     /** Halo width in world px (0 = none). */
     glow: number;
+    /** Factor on the fixed world-px details: arrowhead base size, gap before the target, label font and box, hover widening. */
+    detailScale: number;
 }
 
 /** Edge colour source: 'load' (traffic colours, default) or the accent of the source / target node. */
@@ -175,7 +179,8 @@ export class StyleResolver {
                 opacity: 1,
                 ring: null,
                 glow: this.defaults.nodeGlow,
-                labelPosition: this.defaults.labelPosition
+                labelPosition: this.defaults.labelPosition,
+                detailScale: 1
             }
             : {
                 shape: node.shape,
@@ -195,7 +200,8 @@ export class StyleResolver {
                 opacity: 1,
                 ring: null,
                 glow: this.defaults.nodeGlow,
-                labelPosition: this.defaults.labelPosition
+                labelPosition: this.defaults.labelPosition,
+                detailScale: 1
             };
         const override = this.nodeStyler?.(node);
 
@@ -231,7 +237,8 @@ export class StyleResolver {
                     gap: override.ring.gap ?? 1
                 },
             glow: Math.max(0, override.glow ?? base.glow),
-            labelPosition: override.labelPosition ?? base.labelPosition
+            labelPosition: override.labelPosition ?? base.labelPosition,
+            detailScale: override.detailScale !== undefined && override.detailScale > 0 ? override.detailScale : base.detailScale
         };
     }
 
@@ -253,7 +260,8 @@ export class StyleResolver {
             label: edge.label,
             opacity: 0.85,
             animated: edge.animatedExplicit ? edge.animated : kind.animated ?? edge.animated,
-            glow: this.defaults.edgeGlow
+            glow: this.defaults.edgeGlow,
+            detailScale: 1
         };
         const override = this.edgeStyler?.(edge);
 
@@ -269,7 +277,8 @@ export class StyleResolver {
             label: override.label !== undefined ? override.label : base.label,
             opacity: StyleResolver.unit(override.opacity ?? base.opacity),
             animated: base.animated,
-            glow: Math.max(0, override.glow ?? base.glow)
+            glow: Math.max(0, override.glow ?? base.glow),
+            detailScale: override.detailScale !== undefined && override.detailScale > 0 ? override.detailScale : 1
         };
     }
 

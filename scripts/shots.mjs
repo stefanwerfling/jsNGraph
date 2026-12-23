@@ -27,7 +27,7 @@ const query = {gomera: '?t=95', releases: '?select=lumen@3.0.0', storyboard: '#c
     warehouse: '?intro=0&fault=1',
     repodiagram: '?select=engine',
     office: '?live=0&t=10:15&select=A3',
-    officemap: '?select=A4'};
+    officemap: '?select=A4', thueringen: '?place=leuchtenburg'};
 const waits = {harnessrl: 4000, atlas: 6000, vault: 5000, livingmap: 6000, knowledge: 4000, monitoring: 4000, netview: 4000, 'seabird-radar': 6200, gomera: 6000, moonphase: 2500, smartcity: 2500, encounters: 4000, socialsky: 2500, sightingcloud: 3000};
 
 const which = (...names) => {

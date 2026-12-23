@@ -1050,6 +1050,31 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   ≥ 3 shared events without a relation, secret leak in a public note, unconnected). `?at=<day>&player=1&tab=chron|sug&
   select=&mode=degree|between|rank|groups&from=&to=&path=1`; `window.world` for poking.
 
+## Thüringen trip map
+
+- `examples/thueringen.html` (German UI) on OpenStreetMap data (© OSM contributors, ODbL) from `scripts/thueringen.mjs`:
+  `fetch <cacheDir> [town …]` downloads Overpass extracts (mirrors in turn; maps.mail.ru was the one that answered, the
+  main server was at capacity; `area` queries time out behind the 60 s proxies, so big layers go by bbox tiles), `build
+  <cacheDir>` writes `examples/thueringen-data.js` (`window.THUERINGEN_DATA`: state outline, admin 4/6 borders, rivers, lakes,
+  motorway/trunk/primary, rail, nature parks, 220 hiking relations, ~6000 places as `[id, name, cat, kind, lat, lon, star,
+  tags]`, `plans`) and one `examples/thueringen/<town>.js` per town (`window.THUERINGEN_CITY({layers, streets, pois})`, loaded
+  by script tag on demand, so it works from file://). Lines are polyline strings (zig-zag deltas, 1e-4° state / 1e-5° towns).
+  Places: tags → 10 categories in `Builder.classify`; long tails thinned (peaks < 550 m without Wikipedia, memorials without
+  Wikipedia). ~90 hand-written highlights (texts, duration, rating) stay in the page and absorb their OSM twin (≤ 0.9 km and
+  a shared significant name word); towns link to their plan by slug.
+- Page: `layoutMode: 'static'` NGraph, world = equirectangular (K = 800 px/°), zoom 0.35 … 160. Markers keep ~constant
+  screen size (radius = px ÷ scale) and pass `NodeStyle.detailScale` (added for this: scales the fixed world-px outline /
+  hover-ring / label-gap / pill / badge-outline details of dot and circle nodes — without it a 1.5 px outline became a 40 px
+  blob at zoom 20; `EdgeStyle.detailScale` does the same for arrowheads, the target gap, edge labels and the hover widening).
+  Trails draw over the town plans (forest fills hid them); the Drachenschlucht has no hiking relation, so its line is the
+  OSM `Drachenschlucht` path ways + the gorge line, inlined in the page as `HAND_TRAILS`.
+  Tiers decide when a place shows as a dot and when as an icon (`TIER_MIN`/`TIER_ICON`, filter re-run per zoom band). One
+  'under' overlay draws the state layers (cached `Path2D`, roads/rail clipped to the outline) and, from zoom 5.5, the town
+  plans (landuse, water, casings + roads, rail/tram, buildings from 11, city walls, street names on the longest segment from
+  24). Opening a town loads its plan and flies to the old town; zooming into any town loads it too (`cityWatch`, crumb
+  "Stadtplan X · ← Thüringen"). Plan sights become tier 4/5 nodes. Tour planner, saved list, layer toggles as before;
+  `?place=&cat=&tour=&start=&theme=dark`, `window.trip`.
+
 ## Gate atlas (fan map on real astronomy)
 
 - `atlas/GalaxyScene` (`jsngraph/atlas`, ChartSurface + `Camera3D` up 'z' + `Camera3DControls`, wheel about the centre, pan

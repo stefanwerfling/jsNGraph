@@ -246,8 +246,8 @@ export class CanvasRenderer {
             // Plain straight edges are stroked in batches (one path per look).
             if (scene.edgeStyle === 'line' && edge.lane === 0 && style.dash === null && !style.animated
                 && (style.label === null || style.label.length === 0 || !zoomedIn)) {
-                const {start, end} = CanvasRenderer.lineEnds(edge, style.directed);
-                const arrow = 5 + style.width * 1.6;
+                const {start, end} = CanvasRenderer.lineEnds(edge, style.directed, style.detailScale);
+                const arrow = 5 * style.detailScale + style.width * 1.6;
 
                 const segment = {
                     from: start,
@@ -285,7 +285,7 @@ export class CanvasRenderer {
 
         // The hovered edge last, over its neighbours, wider and fully opaque.
         if (hovered !== null) {
-            const style = {...hovered.style, width: hovered.style.width + 2, opacity: Math.max(hovered.style.opacity, 0.95)};
+            const style = {...hovered.style, width: hovered.style.width + 2 * hovered.style.detailScale, opacity: Math.max(hovered.style.opacity, 0.95)};
 
             if (this.drawEdge(hovered.edge, style, 1, scene, zoomedIn)) {
                 animating = true;
@@ -595,7 +595,7 @@ export class CanvasRenderer {
         showLabel: boolean): boolean {
         const {ctx} = this;
         const curve = CanvasRenderer.edgeCurve(edge, scene.edgeStyle, style.directed);
-        const {start, end} = CanvasRenderer.lineEnds(edge, style.directed);
+        const {start, end} = CanvasRenderer.lineEnds(edge, style.directed, style.detailScale);
 
         ctx.save();
         ctx.globalAlpha = style.opacity * alpha;
@@ -635,7 +635,7 @@ export class CanvasRenderer {
             const tip = curve !== null ? curve[3] : end;
             const from = curve !== null ? curve[2] : start;
 
-            CanvasRenderer.arrowHead(ctx, from, tip, 5 + style.width * 1.6, style.color);
+            CanvasRenderer.arrowHead(ctx, from, tip, 5 * style.detailScale + style.width * 1.6, style.color);
         }
 
         if (showLabel && style.label !== null && style.label.length > 0) {
@@ -643,7 +643,7 @@ export class CanvasRenderer {
                 ? CanvasRenderer.cubicPoint(curve, 0.5)
                 : {x: (edge.source.x + edge.target.x) / 2, y: (edge.source.y + edge.target.y) / 2};
 
-            this.drawEdgeLabel(style.label, mid);
+            this.drawEdgeLabel(style.label, mid, style.detailScale);
         }
 
         ctx.restore();
@@ -660,7 +660,7 @@ export class CanvasRenderer {
      * Straight-edge endpoints. A directed edge stops at the target's rim so
      * the arrowhead is visible instead of hidden under the node.
      */
-    private static lineEnds(edge: GraphEdge, directed: boolean): {start: Point; end: Point} {
+    private static lineEnds(edge: GraphEdge, directed: boolean, detail = 1): {start: Point; end: Point} {
         const {source, target} = edge;
         const start = {x: source.x, y: source.y};
 
@@ -671,7 +671,7 @@ export class CanvasRenderer {
         const dx = target.x - source.x;
         const dy = target.y - source.y;
         const dist = Math.hypot(dx, dy);
-        const rim = target.shape === 'card' ? CanvasRenderer.cardSize(target).h / 2 : target.radius + 2;
+        const rim = target.shape === 'card' ? CanvasRenderer.cardSize(target).h / 2 : target.radius + 2 * detail;
 
         if (dist <= rim) {
             return {start: start, end: {x: target.x, y: target.y}};
@@ -692,23 +692,23 @@ export class CanvasRenderer {
         ctx.fill();
     }
 
-    private drawEdgeLabel(text: string, at: Point): void {
+    private drawEdgeLabel(text: string, at: Point, d = 1): void {
         const {ctx, theme} = this;
 
         const lines = text.split('\n');
-        const lineH = 11;
+        const lineH = 11 * d;
 
-        ctx.font = '9.5px system-ui, sans-serif';
+        ctx.font = `${9.5 * d}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         let w = 0;
 
         for (const line of lines) {
-            w = Math.max(w, ctx.measureText(line).width + 8);
+            w = Math.max(w, ctx.measureText(line).width + 8 * d);
         }
 
-        const h = lines.length * lineH + 3;
+        const h = lines.length * lineH + 3 * d;
         const top = at.y - h / 2;
 
         ctx.fillStyle = Color.withAlpha(theme.background, 0.85);
@@ -716,7 +716,7 @@ export class CanvasRenderer {
         ctx.fillStyle = theme.edgeLabel ?? theme.nodeLabel;
 
         for (let i = 0; i < lines.length; i++) {
-            ctx.fillText(lines[i] as string, at.x, top + 1.5 + lineH * (i + 0.5));
+            ctx.fillText(lines[i] as string, at.x, top + 1.5 * d + lineH * (i + 0.5));
         }
 
         ctx.textBaseline = 'alphabetic';
@@ -797,13 +797,13 @@ export class CanvasRenderer {
 
         if (state.highlighted || state.selected || state.hovered) {
             ctx.beginPath();
-            ctx.arc(node.x, node.y, r + 3.5, 0, Math.PI * 2);
+            ctx.arc(node.x, node.y, r + 3.5 * style.detailScale, 0, Math.PI * 2);
             ctx.strokeStyle = state.selected
                 ? theme.nodeSelectedStroke
                 : state.highlighted
                     ? theme.highlightStroke ?? theme.statusWarning
                     : theme.nodeHoverStroke;
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 2 * style.detailScale;
             ctx.stroke();
         }
 
@@ -811,7 +811,7 @@ export class CanvasRenderer {
         ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
         ctx.fillStyle = style.fill;
         ctx.fill();
-        ctx.lineWidth = 1;
+        ctx.lineWidth = style.detailScale;
         ctx.strokeStyle = style.stroke;
         ctx.stroke();
 
@@ -819,7 +819,7 @@ export class CanvasRenderer {
 
         // Dense graphs: labels of hovered/selected dots stay readable even when the rest are off.
         if (state.showLabel || state.hovered || state.selected) {
-            this.labelOrQueue(node, style, r + 12, state);
+            this.labelOrQueue(node, style, r + 12 * style.detailScale, state);
         }
     }
 
@@ -947,7 +947,7 @@ export class CanvasRenderer {
             }
 
             const k = item.style.labelSize / 11;
-            const pad = item.style.labelBackground !== null ? CanvasRenderer.PILL_PAD_X : 0;
+            const pad = item.style.labelBackground !== null ? CanvasRenderer.PILL_PAD_X * item.style.detailScale : 0;
 
             w *= k;
             const lines = (item.node.sublabel !== null ? 13 : 0) + 13 * k;
@@ -991,20 +991,22 @@ export class CanvasRenderer {
             ctx.globalAlpha = base;
         }
 
+        const d = style.detailScale;
+
         if (state.highlighted) {
             ctx.beginPath();
-            ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+            ctx.arc(0, 0, r + 9 * d, 0, Math.PI * 2);
             ctx.strokeStyle = theme.highlightStroke ?? theme.statusWarning;
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.5 * d;
             ctx.stroke();
         }
 
         // Status ring
         if (node.status !== 'ok') {
             ctx.beginPath();
-            ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+            ctx.arc(0, 0, r + 5 * d, 0, Math.PI * 2);
             ctx.strokeStyle = CanvasRenderer.statusColor(node.status, theme);
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.5 * d;
             ctx.stroke();
         }
 
@@ -1025,7 +1027,7 @@ export class CanvasRenderer {
             ctx.arc(0, 0, r, 0, Math.PI * 2);
         }
 
-        ctx.lineWidth = state.selected ? 3 : state.hovered ? 2.5 : 1.5;
+        ctx.lineWidth = (state.selected ? 3 : state.hovered ? 2.5 : 1.5) * d;
         ctx.strokeStyle = state.selected
             ? theme.nodeSelectedStroke
             : state.hovered
@@ -1049,7 +1051,7 @@ export class CanvasRenderer {
         if (state.showLabel) {
             const ringExtra = style.ring !== null ? style.ring.gap + style.ring.width : 0;
 
-            this.labelOrQueue(node, style, r + ringExtra + style.labelSize + 3, state);
+            this.labelOrQueue(node, style, r + ringExtra + style.labelSize + 3 * style.detailScale, state);
         }
     }
 
@@ -1062,8 +1064,9 @@ export class CanvasRenderer {
         const pill = style.labelBackground !== null;
         const size = style.labelSize;
         // Distance from the centre to the node's outer edge (rings included).
-        const rim = Math.max(style.radius, offsetY - size - 3);
-        const sideGap = rim + (pill ? CanvasRenderer.PILL_PAD_X + 5 : 6);
+        const d = style.detailScale;
+        const rim = Math.max(style.radius, offsetY - size - 3 * d);
+        const sideGap = rim + (pill ? CanvasRenderer.PILL_PAD_X + 5 : 6) * d;
         const midY = node.y + size * 0.36 - (node.sublabel !== null ? 6 : 0);
 
         switch (style.labelPosition) {
@@ -1072,10 +1075,10 @@ export class CanvasRenderer {
             case 'left':
                 return {x: node.x - sideGap, y: midY, align: 'right'};
             case 'above':
-                return {x: node.x, y: node.y - rim - 6 - (node.sublabel !== null ? 12 : 0) - (pill ? 4 : 0), align: 'center'};
+                return {x: node.x, y: node.y - rim - 6 * d - (node.sublabel !== null ? 12 : 0) - (pill ? 4 * d : 0), align: 'center'};
             default:
                 // A pill sits a little lower, clear of status/highlight rings.
-                return {x: node.x, y: node.y + offsetY + (pill ? 4 : 0), align: 'center'};
+                return {x: node.x, y: node.y + offsetY + (pill ? 4 * d : 0), align: 'center'};
         }
     }
 
@@ -1100,12 +1103,14 @@ export class CanvasRenderer {
         if (style.labelBackground !== null) {
             ctx.font = `${weight}${size}px system-ui, sans-serif`;
 
-            const w = ctx.measureText(style.label).width + 2 * CanvasRenderer.PILL_PAD_X;
-            const h = (node.sublabel !== null ? 12 : 0) + size + 5;
+            const d = style.detailScale;
+            const pad = CanvasRenderer.PILL_PAD_X * d;
+            const w = ctx.measureText(style.label).width + 2 * pad;
+            const h = (node.sublabel !== null ? 12 : 0) + size + 5 * d;
             const left = anchor.align === 'center' ? x - w / 2
-                : anchor.align === 'left' ? x - CanvasRenderer.PILL_PAD_X : x - w + CanvasRenderer.PILL_PAD_X;
+                : anchor.align === 'left' ? x - pad : x - w + pad;
 
-            CanvasRenderer.roundRectPath(ctx, left, y - size - 1, w, h, Math.min(8, h / 2));
+            CanvasRenderer.roundRectPath(ctx, left, y - size - d, w, h, Math.min(8 * d, h / 2));
             ctx.fillStyle = strong ? style.labelColor : style.labelBackground;
             ctx.fill();
             ctx.fillStyle = strong ? theme.background : style.labelColor;
@@ -1218,28 +1223,29 @@ export class CanvasRenderer {
      */
     private drawBadges(cx: number, cy: number, ox: number, oy: number, r: number, style: ResolvedNodeStyle): void {
         if (style.badge !== null) {
-            this.drawTextBadge(cx + ox, cy - oy, style.badge, style.badgeColor, '#ffffff', 15);
+            this.drawTextBadge(cx + ox, cy - oy, style.badge, style.badgeColor, '#ffffff', 15 * style.detailScale, style.detailScale);
         }
 
         for (const badge of style.badges) {
             const pos = badge.position ?? 'top-right';
             const x = cx + (pos.endsWith('right') ? ox : -ox);
             const y = cy + (pos.startsWith('top') ? -oy : oy);
-            const size = badge.size ?? Math.max(12, r * 0.42);
+            const size = badge.size ?? Math.max(12 * style.detailScale, r * 0.42);
+            const d = style.detailScale;
             const image = badge.image !== undefined ? this.images.get(badge.image) : null;
 
             if (image !== null) {
-                this.drawImageBadge(x, y, image, badge.shape ?? 'rect', size);
+                this.drawImageBadge(x, y, image, badge.shape ?? 'rect', size, d);
             } else if (badge.icon !== undefined) {
-                this.drawIconBadge(x, y, badge.icon, badge.color ?? style.stroke, badge.iconColor ?? '#ffffff', size);
+                this.drawIconBadge(x, y, badge.icon, badge.color ?? style.stroke, badge.iconColor ?? '#ffffff', size, d);
             } else if (badge.text !== undefined && badge.text !== '') {
-                this.drawTextBadge(x, y, String(badge.text), badge.color ?? style.badgeColor, badge.iconColor ?? '#ffffff', size);
+                this.drawTextBadge(x, y, String(badge.text), badge.color ?? style.badgeColor, badge.iconColor ?? '#ffffff', size, d);
             }
         }
     }
 
     /** Count bubble centred at (x, y): a pill that grows with the text, ringed in the background colour. */
-    private drawTextBadge(x: number, y: number, text: string, color: string, textColor: string, h: number): void {
+    private drawTextBadge(x: number, y: number, text: string, color: string, textColor: string, h: number, d = 1): void {
         const {ctx, theme} = this;
 
         ctx.save();
@@ -1250,17 +1256,17 @@ export class CanvasRenderer {
         CanvasRenderer.roundRectPath(ctx, x - w / 2, y - h / 2, w, h, h / 2);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2 * d;
         ctx.strokeStyle = theme.background;
         ctx.stroke();
         ctx.fillStyle = textColor;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, x, y + 0.5);
+        ctx.fillText(text, x, y + 0.5 * d);
         ctx.restore();
     }
 
-    private drawIconBadge(x: number, y: number, icon: NodeKind | NodeIconDrawer, color: string, iconColor: string, size: number): void {
+    private drawIconBadge(x: number, y: number, icon: NodeKind | NodeIconDrawer, color: string, iconColor: string, size: number, d = 1): void {
         const {ctx, theme} = this;
 
         ctx.save();
@@ -1268,7 +1274,7 @@ export class CanvasRenderer {
         ctx.arc(x, y, size / 2, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.5 * d;
         ctx.strokeStyle = theme.background;
         ctx.stroke();
         ctx.translate(x, y);
@@ -1277,7 +1283,7 @@ export class CanvasRenderer {
     }
 
     /** A picture badge: 4:3 rectangle (flags) or a disc, with a thin background-coloured frame. */
-    private drawImageBadge(x: number, y: number, image: HTMLImageElement, shape: 'rect' | 'circle', size: number): void {
+    private drawImageBadge(x: number, y: number, image: HTMLImageElement, shape: 'rect' | 'circle', size: number, d = 1): void {
         const {ctx, theme} = this;
         const h = size * 0.85;
         const w = shape === 'rect' ? h * 4 / 3 : h;
@@ -1285,13 +1291,13 @@ export class CanvasRenderer {
         ctx.save();
 
         if (shape === 'rect') {
-            CanvasRenderer.roundRectPath(ctx, x - w / 2, y - h / 2, w, h, 2);
+            CanvasRenderer.roundRectPath(ctx, x - w / 2, y - h / 2, w, h, 2 * d);
         } else {
             ctx.beginPath();
             ctx.arc(x, y, h / 2, 0, Math.PI * 2);
         }
 
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3 * d;
         ctx.strokeStyle = theme.background;
         ctx.stroke();
         ctx.save();

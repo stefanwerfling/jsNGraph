@@ -180,6 +180,13 @@ export interface NodeStyle {
     glow?: number;
     /** Label placement (see LabelPosition). */
     labelPosition?: LabelPosition;
+    /**
+     * Factor on the fixed world-px details of 'dot' and 'circle' nodes: outline and hover/selection ring widths and
+     * offsets, the gap between node and label, the label pill's padding and badge outlines. Default 1. A host that keeps markers at a
+     * constant screen size (radius ÷ camera scale, e.g. a map zoomed to street level) passes 1 / scale too, otherwise
+     * a 1.5 px outline turns into a blob at zoom 20.
+     */
+    detailScale?: number;
 }
 
 /** Outer ring drawn around a dot or circle node. */
@@ -204,6 +211,9 @@ export interface EdgeStyle {
     opacity?: number;
     /** Soft halo along the edge in its colour, world px; 0 = none. */
     glow?: number;
+    /** Factor on the fixed world-px details: arrowhead base size, gap before the target node, label font and box.
+     *  Default 1; pair it with NodeStyle.detailScale when sizes follow the camera (1 / scale). */
+    detailScale?: number;
 }
 
 /**

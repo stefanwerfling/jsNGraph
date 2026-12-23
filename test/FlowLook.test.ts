@@ -119,4 +119,18 @@ describe('Flow look styles', () => {
         expect(CanvasRenderer.labelAnchor(n, {...style, labelPosition: 'left'}, offset)).toMatchObject({x: 84, align: 'right'});
         expect(CanvasRenderer.labelAnchor(n, {...style, labelPosition: 'above'}, offset).y).toBeLessThan(40);
     });
+
+    it('scales the fixed label gaps with detailScale (constant-screen-size markers)', () => {
+        const n = node('n');
+        n.x = 0;
+        n.y = 0;
+        const styles = new StyleResolver(Theme.dark, {}, () => ({detailScale: 0.05, radius: 0.5, labelSize: 0.6}));
+        const style = styles.node(n);
+        expect(style.detailScale).toBe(0.05);
+        expect(new StyleResolver(Theme.dark, {}, () => ({detailScale: 0})).node(n).detailScale).toBe(1);
+
+        const right = CanvasRenderer.labelAnchor(n, {...style, labelPosition: 'right'}, 0.5 + 0.6 + 3 * 0.05);
+        // radius 0.5 + 6 × 0.05 gap, not the unscaled 6 world px
+        expect(right.x).toBeCloseTo(0.8, 5);
+    });
 });
