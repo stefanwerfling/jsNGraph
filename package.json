@@ -89,6 +89,11 @@
       "import": "./dist/office.js",
       "require": "./dist/office.cjs"
     },
+    "./gantt": {
+      "types": "./dist/gantt.d.ts",
+      "import": "./dist/gantt.js",
+      "require": "./dist/gantt.cjs"
+    },
     "./vfx": {
       "types": "./dist/vfx.d.ts",
       "import": "./dist/vfx.js",

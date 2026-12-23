@@ -860,6 +860,26 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   drag-to-transfer, lanyard access pass dragged down to check in, presence pills, leave requests, January calendar,
   attendance BarChart + who-was-where grid, page-drawn SVG portraits; story `?story=1`, `?select=&tab=&mode=org&pass=`).
 
+- `gantt/` — `GanttTimeline` (subpath `jsngraph/gantt`): a project timeline for dashboards (after a reel of a React project
+  dashboard, own design + invented data). DOM only, sized to the container width, height follows the rows. `GanttData {people
+  (name, initials, color, image), groups (label, sublabel, color, collapsed), tasks (group, label, start/end 'YYYY-MM-DD' end
+  inclusive, people, color, milestone, done)}`. Per group a summary row (tinted span "n tasks · d days", or `summary(group,
+  stats)`, + milestone diamond at the end; click the label = collapse, `groupToggle`), tasks as pills with initials chips —
+  solid while today is inside, outlined ahead, muted with ✓ when done; label outside when the bar is short (width estimated by
+  `GanttLayout.textWidth`, no layout engine). Week ticks on Mondays, today line + date pill, weekend bands. Drag a bar =
+  move, drag an end handle = resize (whole days, `minDays`), Escape cancels, click selects (`taskClick`, `select`), ←/→ move the
+  selection (Shift = its end); one `change {id, start, end, before, mode}` per finished gesture, already applied inside.
+  `setFilter(person)` dims everyone else's tasks, `highlight`, `setRange`/`fitRange`/`getRange`, `setToday`, `updateTask`,
+  `setCollapsed`/`getCollapsed`, `setEditable`/`editable`, `setTheme`, `setStyleVars` (`--gt-*`, `GanttStyles` `:where()` sheet).
+  Pure `GanttLayout` (UTC day numbers `day`/`iso`/`weekday`/`monday`/`ticks`/`workdays`/`label`, `extent`/`range`, `stats`,
+  `rows`, `box`, `dayAt`, `snap`, `drag`, `load` per person and workday with a weight, `initials`); `test/Gantt.test.ts`.
+  Example: `examples/projects.html` (invented "Tideline" for Brackwater Studio: 8 people, 4 projects; Timeline page with
+  open-tasks hero card, booked hours per day, projects on track, the GanttTimeline with person chips and 2/6-week range, due
+  this week, team load; project page with its own plan, task checklist, people, activity; Tasks table with filters; Team
+  load heatmap (this + next week, over capacity red) + person cards; Settings: name, day hours, late alerts, accent swatches /
+  own colour, theme, reset. Search ⌘K, notifications, new-task dialog, task drawer, undo toast; the visitor's changes are
+  kept in localStorage; `?page=&project=&person=&select=&theme=light&accent=%23ff7a59&range=2&today=`, `window.dashboard`).
+
 ## Commands
 
 - `npm run dev` — `tsup --watch`. `npm run build` — `dist/index.{js,cjs,d.ts}` (npm) +

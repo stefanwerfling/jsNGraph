@@ -1,0 +1,1151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — project dashboard</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    body {
+        --page: #0c0c0d; --side: #111112; --card: #161617; --card2: #1c1c1e; --card3: #232325; --line: rgba(255, 255, 255, .07);
+        --line2: rgba(255, 255, 255, .12); --ink: #f2f0ea; --sub: #9b988f; --faint: #64625c; --accent: #f5c542; --accent-ink: #1d1600;
+        --late: #ff6b5b; --ok: #5cc98b; --run: #6ea8fe; --shadow: 0 10px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    body.light {
+        --page: #f3f2ee; --side: #fbfaf7; --card: #ffffff; --card2: #f7f6f2; --card3: #efeee9; --line: rgba(30, 25, 10, .08);
+        --line2: rgba(30, 25, 10, .14); --ink: #1c1b18; --sub: #6f6c64; --faint: #a6a399; --shadow: 0 10px 40px rgba(40, 30, 10, .14);
+        color-scheme: light;
+    }
+    html, body { background: var(--page); color: var(--ink); }
+    html:has(body.light) { background: #f3f2ee; }
+    #nav { background: var(--side); border-bottom: 1px solid var(--line); }
+    #nav .brand { color: var(--ink); }
+
+    .shell { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: calc(100vh - 41px); }
+
+    /* ── sidebar ── */
+    .side { background: var(--side); border-right: 1px solid var(--line); padding: 14px 12px; display: flex; flex-direction: column; gap: 4px;
+        position: sticky; top: 41px; height: calc(100vh - 41px); overflow: auto; }
+    .ws { display: flex; align-items: center; gap: 10px; padding: 4px 6px 14px; }
+    .ws .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; flex: none; }
+    .ws .mark svg { width: 17px; height: 17px; color: var(--accent-ink); }
+    .ws b { display: block; font-size: 13.5px; letter-spacing: -.01em; }
+    .ws small { display: block; font-size: 11px; color: var(--sub); margin-top: 1px; }
+    .navi { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; color: var(--sub); font-size: 13px;
+        cursor: pointer; border: 0; background: none; width: 100%; text-align: left; font-family: inherit; }
+    .navi svg { width: 16px; height: 16px; flex: none; }
+    .navi:hover { color: var(--ink); background: var(--card2); }
+    .navi.on { background: var(--ink); color: var(--page); font-weight: 600; }
+    .navi .badge { margin-left: auto; font-size: 10px; font-weight: 700; background: var(--late); color: #fff; border-radius: 9px; padding: 1px 6px; }
+    .side h4 { margin: 16px 10px 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); font-weight: 600;
+        display: flex; align-items: center; }
+    .side h4 button { margin-left: auto; background: none; border: 0; color: var(--faint); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+    .side h4 button:hover { color: var(--ink); }
+    .pnav .dot { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+    .side .grow { flex: 1; }
+    .next { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; gap: 10px; align-items: center;
+        font-size: 11.5px; cursor: pointer; }
+    .next .ring { width: 34px; height: 34px; flex: none; }
+    .next small { display: block; color: var(--sub); font-size: 10.5px; }
+    .me { display: flex; align-items: center; gap: 9px; padding: 10px 6px 2px; font-size: 12.5px; }
+    .me small { display: block; color: var(--sub); font-size: 10.5px; }
+
+    /* ── main ── */
+    main { min-width: 0; padding: 14px 22px 48px; }
+    .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .search { position: relative; flex: 1; max-width: 420px; }
+    .search input[type=text] { width: 100%; font-size: 13px; font-family: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+        border-radius: 10px; padding: 8px 48px 8px 32px; outline: none; }
+    .search input[type=text]:focus { border-color: var(--line2); }
+    .search svg { position: absolute; left: 10px; top: 9px; width: 15px; height: 15px; color: var(--faint); }
+    .search kbd { position: absolute; right: 8px; top: 7px; font: 600 10px ui-monospace, Menlo, monospace; color: var(--faint);
+        border: 1px solid var(--line2); border-radius: 5px; padding: 2px 5px; }
+    .results { position: absolute; left: 0; right: 0; top: 40px; background: var(--card); border: 1px solid var(--line2); border-radius: 12px;
+        box-shadow: var(--shadow); padding: 6px; z-index: 40; display: none; max-height: 360px; overflow: auto; }
+    .results.open { display: block; }
+    .results button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; border: 0; background: none;
+        color: var(--ink); font-size: 12.5px; font-family: inherit; text-align: left; cursor: pointer; }
+    .results button.on, .results button:hover { background: var(--card2); }
+    .results button small { margin-left: auto; color: var(--faint); font-size: 10.5px; }
+    .results .empty { padding: 10px; color: var(--sub); font-size: 12px; }
+    .topbar .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; position: relative; }
+    .ibtn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--sub);
+        display: grid; place-items: center; cursor: pointer; position: relative; }
+    .ibtn:hover { color: var(--ink); }
+    .ibtn svg { width: 16px; height: 16px; }
+    .ibtn .pip { position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--late); box-shadow: 0 0 0 2px var(--card); }
+    .btn { font-weight: 600; font-size: 12.5px; font-family: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+        padding: 8px 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn:hover { border-color: var(--line2); }
+    .btn.primary { background: var(--ink); color: var(--page); border-color: transparent; }
+    .btn.small { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+    .pop { position: absolute; right: 0; top: 42px; width: 310px; background: var(--card); border: 1px solid var(--line2); border-radius: 14px;
+        box-shadow: var(--shadow); padding: 10px; z-index: 40; display: none; }
+    .pop.open { display: block; }
+    .pop h5 { margin: 2px 4px 8px; font-size: 12px; }
+
+    .hello { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .hello h1 { margin: 0; font-size: 25px; letter-spacing: -.02em; font-weight: 700; }
+    .hello p { margin: 4px 0 0; color: var(--sub); font-size: 12.5px; }
+    .hello p b { color: var(--late); font-weight: 600; }
+    .hello .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+    .stack { display: flex; align-items: center; }
+    .stack .av + .av { margin-left: -7px; }
+    .stack span { margin-left: 8px; font-size: 11.5px; color: var(--sub); }
+    .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+    .seg button { border: 0; background: none; color: var(--sub); font-weight: 600; font-size: 11.5px; font-family: inherit; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+    .seg button.on { background: var(--ink); color: var(--page); }
+
+    .av { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 9px; font-weight: 700; color: #fff;
+        flex: none; box-shadow: 0 0 0 2px var(--card); letter-spacing: .02em; }
+    .av.big { width: 34px; height: 34px; font-size: 11.5px; }
+
+    .cards { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 15px 16px; min-width: 0; position: relative; }
+    /* shared.css styles gallery cards; these are plain panels */
+    .card { display: block; overflow: visible; transition: none; }
+    .card:hover { border-color: var(--line); transform: none; }
+    .card.hero:hover { border-color: transparent; }
+    .card p { color: inherit; font-size: inherit; line-height: inherit; }
+    .card h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--sub); display: flex; align-items: center; gap: 8px; }
+    .card h3 .go { margin-left: auto; width: 24px; height: 24px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center;
+        color: var(--sub); cursor: pointer; background: none; font-size: 12px; }
+    .card h3 .go:hover { color: var(--ink); border-color: var(--line2); }
+    .big { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+    .big small { font-size: 13px; color: var(--sub); font-weight: 500; letter-spacing: 0; }
+
+    .hero { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .hero h3 { color: inherit; opacity: .78; }
+    .hero .lateTag { margin-left: auto; font-size: 10.5px; font-weight: 700; background: rgba(0, 0, 0, .82); color: #fff; border-radius: 8px; padding: 3px 8px; }
+    .hero .row { display: flex; gap: 14px; align-items: flex-start; }
+    .hero .top3 { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .hero .top3 div { display: flex; align-items: center; gap: 8px; background: rgba(0, 0, 0, .1); border-radius: 8px; padding: 5px 8px; font-size: 11.5px;
+        font-weight: 600; cursor: pointer; }
+    .hero .top3 div:hover { background: rgba(0, 0, 0, .16); }
+    .hero .top3 i { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+    .hero .top3 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hero .top3 em { margin-left: auto; font-style: normal; font-size: 10px; opacity: .72; flex: none; }
+    .stripe { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 14px 0 8px; gap: 3px; }
+    .stripe i { display: block; height: 100%; border-radius: 4px; }
+    .legend { display: flex; gap: 12px; font-size: 10.5px; font-weight: 600; opacity: .85; flex-wrap: wrap; }
+    .legend span::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: currentColor; vertical-align: 0; }
+
+    .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-items: end; height: 62px; margin-top: 12px; }
+    .days div { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .days b { width: 100%; max-width: 26px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 20%, transparent); position: relative; min-height: 3px; }
+    .days b.today { background: var(--ink); }
+    .days b.over { background: var(--late); }
+    .days small { font-size: 10px; color: var(--faint); }
+    .days small.today { color: var(--ink); font-weight: 700; }
+    .foot { font-size: 11px; color: var(--sub); margin-top: 8px; }
+
+    .plist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .plist div { display: grid; grid-template-columns: 96px 1fr 32px; gap: 8px; align-items: center; font-size: 11px; cursor: pointer; }
+    .plist div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); }
+    .plist div.late span:first-child { color: var(--late); }
+    .bar { height: 5px; background: var(--card3); border-radius: 3px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 3px; }
+    .plist em { font-style: normal; text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; }
+
+    .tlcard { padding-bottom: 8px; }
+    .tlhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .tlhead h2 { margin: 0; font-size: 14px; }
+    .tlhead small { color: var(--sub); font-size: 11.5px; }
+    .chips { margin-left: auto; display: flex; gap: 5px; flex-wrap: wrap; }
+    .chipb { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: none; color: var(--sub); border-radius: 999px;
+        padding: 3px 9px 3px 3px; font-weight: 600; font-size: 11px; font-family: inherit; cursor: pointer; }
+    .chipb .av { width: 18px; height: 18px; font-size: 7.5px; box-shadow: none; }
+    .chipb.all { padding: 4px 10px; }
+    .chipb:hover { color: var(--ink); border-color: var(--line2); }
+    .chipb.on { background: var(--ink); color: var(--page); border-color: transparent; }
+    .gwrap { overflow-x: auto; }
+    .gwrap > div { min-width: 760px; }
+    .tlhint { font-size: 10.5px; color: var(--faint); margin: 6px 0 0; }
+
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .due { display: flex; flex-direction: column; gap: 4px; }
+    .due .it { display: flex; align-items: center; gap: 11px; padding: 6px 6px; border-radius: 10px; cursor: pointer; }
+    .due .it:hover { background: var(--card2); }
+    .tile { width: 34px; flex: none; text-align: center; border-radius: 8px; background: var(--card2); padding: 3px 0; line-height: 1.05; }
+    .tile small { display: block; font-size: 8.5px; text-transform: uppercase; color: var(--late); font-weight: 700; letter-spacing: .04em; }
+    .tile b { font-size: 14px; }
+    .due .txt { min-width: 0; flex: 1; font-size: 12.5px; }
+    .due .txt b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .due .txt small { color: var(--sub); font-size: 11px; }
+    .pill { font-size: 10px; font-weight: 700; border-radius: 7px; padding: 2px 7px; white-space: nowrap; }
+    .pill.late { background: color-mix(in srgb, var(--late) 18%, transparent); color: var(--late); }
+    .pill.doing { background: color-mix(in srgb, var(--run) 18%, transparent); color: var(--run); }
+    .pill.todo { background: var(--card3); color: var(--sub); }
+    .pill.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+    .load { display: flex; flex-direction: column; gap: 6px; }
+    .load .it { display: grid; grid-template-columns: 30px minmax(0, 1fr) 1fr 66px; gap: 10px; align-items: center; font-size: 12px; cursor: pointer;
+        padding: 3px 4px; border-radius: 9px; }
+    .load .it:hover { background: var(--card2); }
+    .load .it b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .load .it small { color: var(--sub); font-size: 10.5px; }
+    .load .bar { height: 6px; }
+    .load em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .load em small { font-weight: 500; }
+    .load .over em { color: var(--late); }
+
+    /* project page */
+    .crumb { font-size: 12px; color: var(--sub); margin-bottom: 8px; }
+    .crumb a { color: var(--sub); cursor: pointer; }
+    .phead { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .phead h1 { margin: 6px 0 0; font-size: 25px; letter-spacing: -.02em; }
+    .phead p { margin: 4px 0 0; color: var(--sub); font-size: 12.5px; }
+    .phead .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+    .status { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 7px; padding: 3px 8px; }
+    .status.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+    .status.late { background: color-mix(in srgb, var(--late) 18%, transparent); color: var(--late); }
+    .grid3 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; margin-top: 14px; }
+    .tasks { display: flex; flex-direction: column; }
+    .task { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 26px; gap: 10px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line);
+        font-size: 12.5px; }
+    .task:first-child { border-top: 0; }
+    .task .txt b { display: block; font-weight: 600; }
+    .task .txt small { color: var(--sub); font-size: 11px; }
+    .task.isdone .txt b { color: var(--sub); text-decoration: line-through; }
+    .check { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--line2); background: none; cursor: pointer; display: grid;
+        place-items: center; color: transparent; padding: 0; font-size: 11px; }
+    .check.on { background: var(--ok); border-color: var(--ok); color: #0c1a10; }
+    .people { display: flex; flex-direction: column; gap: 8px; }
+    .people .it { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+    .people .it small { display: block; color: var(--sub); font-size: 11px; }
+    .people .it em { margin-left: auto; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .feed { display: flex; flex-direction: column; gap: 9px; font-size: 12px; }
+    .feed .it { display: flex; gap: 9px; align-items: flex-start; }
+    .feed .it small { display: block; color: var(--faint); font-size: 10.5px; margin-top: 1px; }
+    .feed .av { width: 20px; height: 20px; font-size: 7.5px; }
+
+    /* tasks page */
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    select, input[type=text], input[type=date], input[type=number] { font-size: 12.5px; font-family: inherit; color: var(--ink); background: var(--card);
+        border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; outline: none; }
+    select:focus, input:focus { border-color: var(--line2); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); font-weight: 600; padding: 6px 8px; }
+    td { padding: 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+    tr.isdone td.name { color: var(--sub); text-decoration: line-through; }
+    td .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 7px; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover td { background: var(--card2); }
+    td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* team page */
+    .heat { display: grid; gap: 4px; align-items: center; font-size: 11px; overflow-x: auto; }
+    .heat .h { color: var(--faint); font-size: 10px; text-align: center; }
+    .heat .h.today { color: var(--ink); font-weight: 700; }
+    .heat .who { display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; padding-right: 6px; }
+    .heat .c { height: 30px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; font-variant-numeric: tabular-nums;
+        cursor: default; font-size: 10.5px; }
+    .heat .c.zero { color: var(--faint); font-weight: 500; }
+    .heat .c.today { box-shadow: 0 0 0 1.5px var(--ink) inset; }
+    .heat .gap { width: 6px; }
+    .heatlegend { display: flex; gap: 14px; align-items: center; font-size: 10.5px; color: var(--sub); margin-top: 12px; flex-wrap: wrap; }
+    .heatlegend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
+    .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; }
+    .person { cursor: pointer; }
+    .person .top { display: flex; align-items: center; gap: 10px; }
+    .person .top b { display: block; font-size: 13px; }
+    .person .top small { color: var(--sub); font-size: 11px; }
+    .person .top em { margin-left: auto; font-style: normal; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .person.over .top em { color: var(--late); }
+    .person .bar { margin: 10px 0 9px; }
+    .person .now { display: flex; flex-wrap: wrap; gap: 4px; }
+    .person .now span { font-size: 10.5px; border-radius: 6px; padding: 2px 7px; background: var(--card2); color: var(--sub); }
+    .person .now span i { display: inline-block; width: 6px; height: 6px; border-radius: 2px; margin-right: 5px; }
+
+    /* settings */
+    .settings { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+    .field { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+    .field:first-of-type { border-top: 0; }
+    .field small { display: block; color: var(--sub); font-size: 11px; margin-top: 2px; }
+    .swatches { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .swatches button { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: 0 0 0 2px var(--card); }
+    .swatches button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+    .swatches input[type=color] { width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+    .toggle { width: 38px; height: 22px; border-radius: 11px; background: var(--card3); border: 0; position: relative; cursor: pointer; }
+    .toggle::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--sub); transition: .15s; }
+    .toggle.on { background: var(--accent); }
+    .toggle.on::after { left: 19px; background: var(--accent-ink); }
+    pre.vars { margin: 0; font: 11.5px/1.6 ui-monospace, Menlo, monospace; background: var(--card2); border-radius: 10px; padding: 10px 12px; color: var(--sub); overflow: auto; }
+    pre.vars b { color: var(--ink); font-weight: 600; }
+
+    /* drawer + dialog */
+    .drawer { position: fixed; right: 16px; bottom: 16px; width: 320px; background: var(--card); border: 1px solid var(--line2); border-radius: 16px;
+        box-shadow: var(--shadow); padding: 14px; z-index: 60; display: none; }
+    .drawer.open { display: block; }
+    .drawer .x { position: absolute; right: 10px; top: 10px; }
+    .drawer h4 { margin: 4px 0 2px; font-size: 15px; padding-right: 30px; }
+    .drawer .meta { font-size: 11.5px; color: var(--sub); margin-bottom: 10px; }
+    .drawer dl { display: grid; grid-template-columns: 82px 1fr; gap: 6px 10px; font-size: 12px; margin: 0 0 12px; }
+    .drawer dt { color: var(--sub); }
+    .drawer dd { margin: 0; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+    .drawer .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 70; display: none; place-items: center; padding: 16px; }
+    .modal.open { display: grid; }
+    .modal form { background: var(--card); border: 1px solid var(--line2); border-radius: 16px; box-shadow: var(--shadow); padding: 18px; width: 100%;
+        max-width: 420px; display: flex; flex-direction: column; gap: 10px; }
+    .modal h4 { margin: 0 0 4px; font-size: 16px; }
+    .modal label { font-size: 11.5px; color: var(--sub); display: flex; flex-direction: column; gap: 4px; }
+    .modal .row2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .modal .who { display: flex; flex-wrap: wrap; gap: 5px; }
+    .modal .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+    .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--page);
+        font-size: 12.5px; font-weight: 600; padding: 9px 14px; border-radius: 10px; opacity: 0; transition: .2s; z-index: 80; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateX(-50%); }
+    .toast button { margin-left: 10px; background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; pointer-events: auto; }
+
+    .page { display: none; }
+    .page.on { display: block; }
+    .menu { display: none; }
+
+    @media (max-width: 1100px) {
+        .cards { grid-template-columns: 1fr 1fr; }
+        .cards .hero { grid-column: 1 / -1; }
+        .grid3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+        .shell { grid-template-columns: 1fr; }
+        .side { position: fixed; left: 0; top: 41px; bottom: 0; width: 240px; z-index: 65; transform: translateX(-100%); transition: transform .2s; }
+        .side.open { transform: none; box-shadow: var(--shadow); }
+        .menu { display: grid; }
+        main { padding: 12px 16px 40px; }
+        .cards, .two { grid-template-columns: 1fr; }
+        .search kbd { display: none; }
+        .field { grid-template-columns: 1fr; gap: 6px; }
+        .load .it { grid-template-columns: 30px minmax(0, 1fr) 70px; }
+        .load .it .bar { display: none; }
+        .hide-sm { display: none; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="projects.html" class="active">Project dashboard</a>
+</nav>
+<div class="shell">
+    <aside class="side" id="side">
+        <div class="ws">
+            <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 15c3-4 6-4 9 0s6 4 9 0M3 9c3-4 6-4 9 0s6 4 9 0"/></svg></div>
+            <div><b>Tideline</b><small id="wsName">Brackwater Studio</small></div>
+        </div>
+        <button class="navi" data-page="timeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M8 12h12M4 18h8"/></svg>Timeline</button>
+        <button class="navi" data-page="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</button>
+        <button class="navi" data-page="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/></svg>Tasks<span class="badge" id="lateBadge" hidden></span></button>
+        <button class="navi" data-page="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.8-3.2 3.2-5 6-5s5.2 1.8 6 5M16 5.5a3 3 0 0 1 0 5.6M18 14.5c1.6.7 2.6 2.3 3 4.5"/></svg>Team</button>
+        <button class="navi" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
+        <h4>Projects <button id="newTask2" title="New task">+</button></h4>
+        <div id="pnav"></div>
+        <div class="grow"></div>
+        <div class="next" id="next"></div>
+        <div class="me" id="me"></div>
+    </aside>
+    <main>
+        <div class="topbar">
+            <button class="ibtn menu" id="menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+            <div class="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+                <input id="q" type="text" placeholder="Search or jump to a task, project or person" autocomplete="off">
+                <kbd id="kbd">⌘K</kbd>
+                <div class="results" id="results"></div>
+            </div>
+            <div class="tools">
+                <button class="ibtn" id="bell" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><i class="pip" id="pip" hidden></i></button>
+                <button class="ibtn" id="theme" title="Light / dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+                <button class="btn primary" id="newTask">+ New task</button>
+                <div class="pop" id="notes"></div>
+            </div>
+        </div>
+
+        <!-- Timeline -->
+        <section class="page" id="page-timeline">
+            <div class="hello">
+                <div><h1 id="greet">Good morning</h1><p id="sub"></p></div>
+                <div class="right">
+                    <div class="stack" id="stack"></div>
+                    <div class="seg" id="range"><button data-w="2">2 weeks</button><button data-w="6">6 weeks</button></div>
+                </div>
+            </div>
+            <div class="cards">
+                <div class="card hero" id="openCard"></div>
+                <div class="card" id="bookedCard"></div>
+                <div class="card" id="trackCard"></div>
+            </div>
+            <div class="card tlcard">
+                <div class="tlhead"><h2>Timeline</h2><small id="tlRange"></small><div class="chips" id="who"></div></div>
+                <div class="gwrap"><div id="gantt"></div></div>
+                <p class="tlhint">Drag a bar to reschedule, drag its ends to change the length, click for details. ← → move the selected task, Shift + → stretches it.</p>
+            </div>
+            <div class="two">
+                <div class="card"><h3>Due this week</h3><div class="due" id="due"></div></div>
+                <div class="card"><h3>Team load this week<button class="go" data-goto="team" title="Team">↗</button></h3><div class="load" id="load"></div></div>
+            </div>
+        </section>
+
+        <!-- Project -->
+        <section class="page" id="page-projects">
+            <div class="crumb"><a data-goto="projects">Projects</a> / <span id="pcrumb"></span></div>
+            <div class="phead">
+                <div><span class="status" id="pstatus"></span><h1 id="ptitle"></h1><p id="pclient"></p></div>
+                <div class="right"><div class="stack" id="pstack"></div><button class="btn" id="paddTask">+ Add task</button></div>
+            </div>
+            <div class="cards">
+                <div class="card hero" id="pprog"></div>
+                <div class="card" id="phours"></div>
+                <div class="card" id="pdue"></div>
+            </div>
+            <div class="card tlcard"><div class="tlhead"><h2>Plan</h2><small id="prange"></small></div><div class="gwrap"><div id="pgantt"></div></div></div>
+            <div class="grid3">
+                <div class="card"><h3>Tasks</h3><div class="tasks" id="ptasks"></div></div>
+                <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+                    <div class="card"><h3>People</h3><div class="people" id="ppeople"></div></div>
+                    <div class="card"><h3>Activity</h3><div class="feed" id="pfeed"></div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tasks -->
+        <section class="page" id="page-tasks">
+            <div class="hello"><div><h1>Tasks</h1><p id="tsub"></p></div></div>
+            <div class="filters">
+                <div class="seg" id="tstatus"><button data-s="open">Open</button><button data-s="late">Late</button><button data-s="done">Done</button><button data-s="all">All</button></div>
+                <select id="tproject"></select>
+                <select id="tperson"></select>
+            </div>
+            <div class="card" style="padding:6px 10px;overflow-x:auto"><table>
+                <thead><tr><th style="width:28px"></th><th>Task</th><th class="hide-sm">Project</th><th>People</th><th>Dates</th><th>Status</th></tr></thead>
+                <tbody id="tbody"></tbody>
+            </table></div>
+        </section>
+
+        <!-- Team -->
+        <section class="page" id="page-team">
+            <div class="hello"><div><h1>Team</h1><p id="teamsub"></p></div></div>
+            <div class="card"><h3>Load, this week and next <span style="margin-left:auto;font-weight:500;color:var(--faint)">hours per day</span></h3>
+                <div class="heat" id="heat"></div>
+                <div class="heatlegend" id="heatlegend"></div>
+            </div>
+            <div class="team" id="team"></div>
+        </section>
+
+        <!-- Settings -->
+        <section class="page" id="page-settings">
+            <div class="hello"><div><h1>Settings</h1><p>Make it yours. Everything is stored in this browser only.</p></div></div>
+            <div class="settings">
+                <div class="card">
+                    <h3>Workspace</h3>
+                    <div class="field"><div>Name<small>Shown in the sidebar</small></div><input type="text" id="sName"></div>
+                    <div class="field"><div>Day hours<small>Capacity per person and workday</small></div><input type="number" id="sHours" min="4" max="12" step="1"></div>
+                    <div class="field"><div>Late alerts<small>Red dot on the bell for late work</small></div><div><button class="toggle" id="sLate"></button></div></div>
+                </div>
+                <div class="card">
+                    <h3>Look</h3>
+                    <div class="field"><div>Accent<small>The hero cards and the logo</small></div><div class="swatches" id="sAccent"></div></div>
+                    <div class="field"><div>Theme</div><div class="seg" id="sTheme"><button data-t="dark">Dark</button><button data-t="light">Light</button></div></div>
+                    <div class="field"><div>CSS<small>What the page sets</small></div><pre class="vars" id="sVars"></pre></div>
+                </div>
+                <div class="card">
+                    <h3>Demo data</h3>
+                    <div class="field"><div>Reset<small>Back to the original plan</small></div><div><button class="btn" id="sReset">Reset demo</button></div></div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<div class="drawer" id="drawer"></div>
+<div class="modal" id="modal"><form id="form"></form></div>
+<div class="toast" id="toast"></div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+    const {GanttTimeline, GanttLayout} = JSNGraph;
+    const D = GanttLayout.day, ISO = GanttLayout.iso;
+
+    // ── invented studio, people and plan ────────────────────────────────────────────────────────────────────────────
+    const PEOPLE = [
+        {id: 'nora', name: 'Nora Lindqvist', role: 'Design lead', color: '#e0864a'},
+        {id: 'teo', name: 'Teo Marsh', role: 'Engineer', color: '#4f8fe8'},
+        {id: 'ines', name: 'Ines Okafor', role: 'Product', color: '#9a6ee0'},
+        {id: 'kai', name: 'Kai Brandt', role: 'Engineer', color: '#2fa39a'},
+        {id: 'lena', name: 'Lena Fujita', role: 'Designer', color: '#d45d8a'},
+        {id: 'omar', name: 'Omar Haddad', role: 'Engineer', color: '#5f9e4b'},
+        {id: 'ruth', name: 'Ruth Vance', role: 'Content', color: '#c9973a'},
+        {id: 'sam', name: 'Sam Ito', role: 'QA', color: '#6c7a96'}
+    ];
+    const PROJECTS = [
+        {id: 'harbor', label: 'Harbor site relaunch', client: 'Pier & Pine Coffee', color: '#f2b544'},
+        {id: 'ferry', label: 'Ferry booking app', client: 'Saltway Ferries', color: '#6ea8fe'},
+        {id: 'brand', label: 'Brand refresh', client: 'Lumen Bakery', color: '#5cc98b'},
+        {id: 'spring', label: 'Spring campaign', client: 'Northfold Outdoor', color: '#f07ca8'}
+    ];
+    const TASKS = [
+        {id: 't1', project: 'harbor', label: 'Discovery', start: '2027-01-04', end: '2027-01-12', people: ['nora', 'ines'], hpd: 4},
+        {id: 't2', project: 'harbor', label: 'Wireframes', start: '2027-01-11', end: '2027-01-20', people: ['nora'], hpd: 4},
+        {id: 't3', project: 'harbor', label: 'Visual design', start: '2027-01-18', end: '2027-01-29', people: ['nora', 'lena'], hpd: 4},
+        {id: 't4', project: 'harbor', label: 'Build', start: '2027-01-25', end: '2027-02-09', people: ['teo', 'kai'], hpd: 6},
+        {id: 't5', project: 'harbor', label: 'Launch', start: '2027-02-10', end: '2027-02-12', people: ['teo', 'ines'], hpd: 3},
+        {id: 't6', project: 'ferry', label: 'User flows', start: '2027-01-04', end: '2027-01-08', people: ['ines'], hpd: 5, done: true},
+        {id: 't7', project: 'ferry', label: 'Booking API', start: '2027-01-06', end: '2027-01-15', people: ['omar', 'kai'], hpd: 6},
+        {id: 't8', project: 'ferry', label: 'iOS screens', start: '2027-01-11', end: '2027-01-22', people: ['teo'], hpd: 5},
+        {id: 't9', project: 'ferry', label: 'Android screens', start: '2027-01-18', end: '2027-01-29', people: ['kai'], hpd: 4},
+        {id: 't10', project: 'ferry', label: 'Testing', start: '2027-01-25', end: '2027-02-03', people: ['sam'], hpd: 6},
+        {id: 't11', project: 'brand', label: 'Audit', start: '2027-01-04', end: '2027-01-07', people: ['ruth'], hpd: 3, done: true},
+        {id: 't12', project: 'brand', label: 'Logo routes', start: '2027-01-06', end: '2027-01-15', people: ['lena'], hpd: 4},
+        {id: 't13', project: 'brand', label: 'Guidelines', start: '2027-01-25', end: '2027-02-03', people: ['lena', 'ruth'], hpd: 2},
+        {id: 't14', project: 'spring', label: 'Copy', start: '2027-01-04', end: '2027-01-08', people: ['ruth'], hpd: 4},
+        {id: 't15', project: 'spring', label: 'Shoot', start: '2027-01-12', end: '2027-01-14', people: ['lena', 'sam'], hpd: 5},
+        {id: 't16', project: 'spring', label: 'Retouch', start: '2027-01-15', end: '2027-01-22', people: ['lena'], hpd: 2},
+        {id: 't17', project: 'spring', label: 'Rollout', start: '2027-02-01', end: '2027-02-12', people: ['ruth', 'omar'], hpd: 3},
+        {id: 't18', project: 'brand', label: 'Hand-over', start: '2027-02-04', end: '2027-02-04', people: ['ruth'], milestone: true, hpd: 0}
+    ];
+    const FEED = [
+        {who: 'ines', text: 'completed <b>User flows</b>', project: 'ferry', ago: '3 days ago'},
+        {who: 'ruth', text: 'completed <b>Audit</b>', project: 'brand', ago: '4 days ago'},
+        {who: 'nora', text: 'moved <b>Wireframes</b> to Jan 11', project: 'harbor', ago: '5 days ago'},
+        {who: 'omar', text: 'started <b>Booking API</b>', project: 'ferry', ago: '5 days ago'},
+        {who: 'lena', text: 'added <b>Retouch</b>', project: 'spring', ago: '1 week ago'}
+    ];
+    const ACCENTS = [['Sun', '#f5c542'], ['Coral', '#ff7a59'], ['Lime', '#b5e04f'], ['Sky', '#5cb8ff'], ['Lilac', '#b493ff']];
+
+    // ── state (localStorage holds only what the visitor changed) ───────────────────────────────────────────────────
+    const params = new URLSearchParams(location.search);
+    const TODAY = D(params.get('today') ?? '2027-01-11');
+    const KEY = 'jsngraph-tideline-v1';
+    const store = {
+        load() { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } },
+        save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode */ } },
+        clear() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+    };
+    const saved = store.load();
+    const fresh = () => ({
+        tasks: TASKS.map((t) => ({...t, people: [...t.people]})),
+        feed: FEED.map((f) => ({...f})),
+        settings: {name: 'Brackwater Studio', hours: 8, lateAlert: true, accent: '#f5c542', theme: 'dark'},
+        nextId: 100
+    });
+    const state = {
+        ...fresh(), ...(saved ?? {}),
+        page: 'timeline', project: 'harbor', person: null, weeks: 6, selected: null,
+        tStatus: 'open', tProject: '', tPerson: ''
+    };
+    state.settings = {...fresh().settings, ...(saved?.settings ?? {})};
+    if (params.get('theme')) state.settings.theme = params.get('theme') === 'light' ? 'light' : 'dark';
+    if (/^#[0-9a-f]{6}$/i.test(params.get('accent') ?? '')) state.settings.accent = params.get('accent');
+    const persist = () => store.save({tasks: state.tasks, feed: state.feed, settings: state.settings, nextId: state.nextId});
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+    const PBY = new Map(PEOPLE.map((p) => [p.id, p]));
+    const PRJ = new Map(PROJECTS.map((p) => [p.id, p]));
+    const first = (p) => p.name.split(' ')[0];
+    const initials = (p) => GanttLayout.initials(p.name);
+    const av = (id, cls = '') => {
+        const p = PBY.get(id);
+        return `<i class="av ${cls}" style="background:${p.color}" title="${esc(p.name)}">${initials(p)}</i>`;
+    };
+    const fmt = (d, o = {month: 'short', day: 'numeric'}) => GanttLayout.label(d, 'en', o);
+    const MON = GanttLayout.monday(TODAY);
+    const week = {from: MON, to: MON + 6};
+
+    // ── derived facts ─────────────────────────────────────────────────────────────────────────────────────────────
+    const S = (t) => D(t.start), E = (t) => D(t.end);
+    const statusOf = (t) => t.done ? 'done' : E(t) < TODAY ? 'late' : S(t) <= TODAY ? 'doing' : 'todo';
+    const STATUS = {done: 'Done', late: 'Late', doing: 'In progress', todo: 'To do'};
+    const real = () => state.tasks.filter((t) => !t.milestone);
+    const openTasks = () => real().filter((t) => !t.done);
+    const lateTasks = () => real().filter((t) => statusOf(t) === 'late');
+    const cap = () => state.settings.hours;
+    const loadMap = (from, to, tasks = state.tasks) => GanttLayout.load(tasks, from, to, (t) => t.hpd ?? 4);
+    const hoursIn = (t, from, to) => {
+        const a = Math.max(from, S(t)), b = Math.min(to, E(t));
+        return t.done || t.milestone || b < a ? 0 : GanttLayout.workdays(a, b) * (t.hpd ?? 4) * t.people.length;
+    };
+    // progress of a task: done = 1, else the elapsed share of its workdays
+    const progressOf = (t) => {
+        if (t.done) return 1;
+        const all = GanttLayout.workdays(S(t), E(t)) || 1;
+        return Math.min(1, Math.max(0, GanttLayout.workdays(S(t), TODAY - 1) / all));
+    };
+    const projectTasks = (id) => state.tasks.filter((t) => t.project === id);
+    const projectProgress = (id) => {
+        let w = 0, d = 0;
+        for (const t of projectTasks(id)) {
+            if (t.milestone) continue;
+            const n = GanttLayout.workdays(S(t), E(t));
+            w += n;
+            d += n * progressOf(t);
+        }
+        return w ? d / w : 0;
+    };
+    const projectLate = (id) => projectTasks(id).filter((t) => statusOf(t) === 'late');
+    const projectSpan = (id) => GanttLayout.stats(id, projectTasks(id).map((t) => ({...t, group: t.project})));
+    const ink = (hex) => {
+        const n = parseInt(hex.slice(1), 16);
+        return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#1d1600' : '#ffffff';
+    };
+
+    // ── gantt data ──────────────────────────────────────────────────────────────────────────────────────────────
+    const gData = (only = null) => ({
+        people: PEOPLE.map((p) => ({id: p.id, name: p.name, color: p.color})),
+        groups: PROJECTS.filter((p) => !only || p.id === only).map((p) => ({id: p.id, label: p.label, sublabel: p.client, color: p.color})),
+        tasks: state.tasks.filter((t) => !only || t.project === only)
+            .map((t) => ({id: t.id, group: t.project, label: t.label, start: t.start, end: t.end, people: t.people, done: !!t.done, milestone: !!t.milestone}))
+    });
+    const ganttOpts = {today: ISO(TODAY), theme: state.settings.theme, labelWidth: 150};
+    const gantt = new GanttTimeline($('gantt'), {...ganttOpts, data: gData()});
+    const pgantt = new GanttTimeline($('pgantt'), {...ganttOpts, data: gData('harbor'), corner: 'Phase'});
+    window.gantt = gantt;
+
+    const onGanttChange = (c) => {
+        const t = state.tasks.find((x) => x.id === c.id);
+        if (!t) return;
+        const before = {start: t.start, end: t.end};
+        t.start = c.start;
+        t.end = c.end;
+        const shift = D(c.start) - D(before.start);
+        const what = c.mode === 'move' ? `moved <b>${esc(t.label)}</b> ${shift > 0 ? 'by +' : 'by '}${shift} ${Math.abs(shift) === 1 ? 'day' : 'days'}`
+            : `set <b>${esc(t.label)}</b> to ${fmt(D(c.start))} – ${fmt(D(c.end))}`;
+        log(what, t.project);
+        persist();
+        renderAll();
+        toast(`${t.label}: ${fmt(D(c.start))} – ${fmt(D(c.end))}`, () => {
+            t.start = before.start;
+            t.end = before.end;
+            log(`undid the change to <b>${esc(t.label)}</b>`, t.project);
+            persist();
+            renderAll();
+        });
+    };
+    gantt.on('change', onGanttChange);
+    pgantt.on('change', onGanttChange);
+    gantt.on('taskClick', (e) => openDrawer(e.id));
+    pgantt.on('taskClick', (e) => openDrawer(e.id));
+    gantt.on('select', (id) => { if (id === null) closeDrawer(); });
+
+    const log = (text, project) => {
+        state.feed.unshift({who: 'nora', text, project, ago: 'just now'});
+        state.feed.length = Math.min(state.feed.length, 30);
+    };
+
+    // ── rendering ───────────────────────────────────────────────────────────────────────────────────────────────
+    function renderSide() {
+        $('wsName').textContent = state.settings.name;
+        $('pnav').innerHTML = PROJECTS.map((p) => {
+            const late = projectLate(p.id).length;
+            return `<button class="navi pnav${state.page === 'projects' && state.project === p.id ? ' on' : ''}" data-project="${p.id}">
+                <i class="dot" style="background:${p.color}"></i>${esc(p.label)}${late ? `<span class="badge">${late}</span>` : ''}</button>`;
+        }).join('');
+        document.querySelectorAll('.navi[data-page]').forEach((b) => b.classList.toggle('on', b.dataset.page === state.page));
+        const late = lateTasks().length;
+        $('lateBadge').hidden = late === 0;
+        $('lateBadge').textContent = late;
+        $('pip').hidden = !(state.settings.lateAlert && late > 0);
+        // next milestone / project end
+        const ends = PROJECTS.map((p) => ({p, end: projectSpan(p.id).end})).filter((x) => x.end !== null && x.end >= TODAY).sort((a, b) => a.end - b.end);
+        const n = ends[0];
+        if (n) {
+            const pct = Math.round(projectProgress(n.p.id) * 100);
+            const C = 2 * Math.PI * 14;
+            $('next').innerHTML = `<svg class="ring" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--card3)" stroke-width="4"/>
+                <circle cx="17" cy="17" r="14" fill="none" stroke="${n.p.color}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C * pct / 100} ${C}" transform="rotate(-90 17 17)"/>
+                <text x="17" y="20.5" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink)">${pct}</text></svg>
+                <div><small>Next to finish · ${n.end - TODAY} days</small><b>${esc(n.p.label)}</b></div>`;
+            $('next').dataset.project = n.p.id;
+        }
+        $('me').innerHTML = `${av('nora')}<div><b>Nora Lindqvist</b><small>Design lead</small></div>`;
+    }
+
+    function renderTimeline() {
+        const hour = 9;
+        $('greet').textContent = `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, Nora`;
+        const open = openTasks(), late = lateTasks();
+        $('sub').innerHTML = `${fmt(TODAY, {weekday: 'long', month: 'long', day: 'numeric'})} · ${open.length} open tasks${late.length ? ` · <b>${late.length} late</b>` : ''}`;
+        $('stack').innerHTML = PEOPLE.slice(0, 6).map((p) => av(p.id)).join('') + `<span>${PEOPLE.length} people</span>`;
+        document.querySelectorAll('#range button').forEach((b) => b.classList.toggle('on', Number(b.dataset.w) === state.weeks));
+
+        // open tasks hero
+        const byStatus = {done: 0, doing: 0, todo: 0, late: 0};
+        real().forEach((t) => byStatus[statusOf(t)]++);
+        const soon = open.slice().sort((a, b) => (statusOf(a) === 'late' ? -1 : 0) - (statusOf(b) === 'late' ? -1 : 0) || E(a) - E(b)).slice(0, 3);
+        const total = real().length || 1;
+        const accentInk = ink(state.settings.accent);
+        const seg = (n, c) => n ? `<i style="flex:${n};background:${c}"></i>` : '';
+        $('openCard').innerHTML = `<h3>Open tasks${late.length ? `<span class="lateTag">${late.length} late</span>` : ''}</h3>
+            <div class="row"><div class="big">${open.length}</div><div class="top3">${soon.map((t) => `<div data-task="${t.id}">
+                <i style="background:${PRJ.get(t.project).color}"></i><span>${esc(t.label)}</span><em>${statusOf(t) === 'late' ? 'late' : 'due ' + fmt(E(t))}</em></div>`).join('')}</div></div>
+            <div class="stripe">${seg(byStatus.done, accentInk === '#ffffff' ? 'rgba(255,255,255,.95)' : 'rgba(0,0,0,.85)')}${seg(byStatus.doing + byStatus.late, accentInk === '#ffffff' ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.45)')}${seg(byStatus.todo, accentInk === '#ffffff' ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.16)')}</div>
+            <div class="legend"><span>${byStatus.done} done</span><span style="opacity:.75">${byStatus.doing + byStatus.late} in progress</span><span style="opacity:.55">${byStatus.todo} to do</span></div>`;
+
+        // booked this week
+        const days = [];
+        let booked = 0;
+        const people = PEOPLE.length;
+        for (let d = week.from; d < week.from + 5; d++) {
+            let h = 0;
+            for (const t of state.tasks) h += hoursIn(t, d, d);
+            days.push({d, h});
+            booked += h;
+        }
+        const capWeek = people * cap() * 5;
+        const maxDay = Math.max(people * cap(), ...days.map((x) => x.h));
+        $('bookedCard').innerHTML = `<h3>Booked this week<button class="go" data-goto="team" title="Team">↗</button></h3>
+            <div class="big">${booked}<small> / ${capWeek} h</small></div>
+            <div class="days">${days.map((x) => `<div title="${fmt(x.d, {weekday: 'long'})}: ${x.h} h of ${people * cap()} h">
+                <b class="${x.d === TODAY ? 'today' : ''}${x.h > people * cap() ? ' over' : ''}" style="height:${Math.max(4, x.h / maxDay * 100)}%"></b>
+                <small class="${x.d === TODAY ? 'today' : ''}">${fmt(x.d, {weekday: 'short'}).slice(0, 2)}</small></div>`).join('')}</div>
+            <div class="foot">${Math.round(booked / capWeek * 100)}% of the team's week</div>`;
+
+        // projects on track
+        const onTrack = PROJECTS.filter((p) => projectLate(p.id).length === 0).length;
+        const lateP = PROJECTS.filter((p) => projectLate(p.id).length > 0);
+        $('trackCard').innerHTML = `<h3>Projects on track<button class="go" data-goto="projects" title="Projects">↗</button></h3>
+            <div class="big">${onTrack}<small> / ${PROJECTS.length}</small></div>
+            <div class="plist">${PROJECTS.map((p) => {
+                const pct = Math.round(projectProgress(p.id) * 100);
+                const isLate = projectLate(p.id).length > 0;
+                return `<div class="${isLate ? 'late' : ''}" data-project="${p.id}"><span>${esc(p.label)}</span><div class="bar"><i style="width:${pct}%;background:${isLate ? 'var(--late)' : p.color}"></i></div><em>${pct}%</em></div>`;
+            }).join('')}</div>
+            <div class="foot">${lateP.length ? `${lateP.map((p) => esc(p.label)).join(', ')} ${lateP.length === 1 ? 'has' : 'have'} late work` : 'Everything is on schedule'}</div>`;
+
+        // timeline
+        const from = state.weeks === 2 ? MON : MON - 7;
+        const to = from + state.weeks * 7 - 1;
+        gantt.setRange(ISO(from), ISO(to));
+        gantt.setData(gData());
+        gantt.setFilter(state.person);
+        gantt.select(state.selected);
+        $('tlRange').textContent = `${fmt(from)} – ${fmt(to)} · ${state.weeks} weeks`;
+        $('who').innerHTML = `<button class="chipb all${state.person === null ? ' on' : ''}" data-person="">Everyone</button>`
+            + PEOPLE.map((p) => `<button class="chipb${state.person === p.id ? ' on' : ''}" data-person="${p.id}">${av(p.id)}${esc(first(p))}</button>`).join('');
+
+        // due this week (late first)
+        const due = real().filter((t) => !t.done && (E(t) < TODAY || (E(t) >= week.from && E(t) <= week.to))).sort((a, b) => E(a) - E(b));
+        $('due').innerHTML = due.length ? due.map((t) => {
+            const late = statusOf(t) === 'late';
+            return `<div class="it" data-task="${t.id}"><div class="tile"><small>${fmt(E(t), {month: 'short'})}</small><b>${fmt(E(t), {day: 'numeric'})}</b></div>
+                <div class="txt"><b>${esc(t.label)}</b><small>${esc(PRJ.get(t.project).label)}</small></div>
+                ${late ? `<span class="pill late">${TODAY - E(t)} days late</span>` : `<span class="pill ${statusOf(t)}">${STATUS[statusOf(t)]}</span>`}
+                <div class="stack">${t.people.map((id) => av(id)).join('')}</div></div>`;
+        }).join('') : '<div class="foot">Nothing due this week.</div>';
+
+        // team load
+        const loads = PEOPLE.map((p) => {
+            let h = 0;
+            for (const t of state.tasks) if (t.people.includes(p.id)) h += hoursIn(t, week.from, week.from + 4) / t.people.length;
+            return {p, h};
+        }).sort((a, b) => b.h - a.h);
+        const capP = cap() * 5;
+        $('load').innerHTML = loads.map(({p, h}) => `<div class="it${h > capP ? ' over' : ''}" data-person="${p.id}">${av(p.id, 'big')}
+            <div><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div>
+            <div class="bar"><i style="width:${Math.min(100, h / capP * 100)}%;background:${h > capP ? 'var(--late)' : 'var(--ink)'}"></i></div>
+            <em>${h}<small> / ${capP} h</small></em></div>`).join('');
+    }
+
+    function renderProject() {
+        const p = PRJ.get(state.project) ?? PROJECTS[0];
+        const tasks = projectTasks(p.id);
+        const late = projectLate(p.id);
+        const span = projectSpan(p.id);
+        $('pcrumb').textContent = p.label;
+        $('pstatus').className = 'status ' + (late.length ? 'late' : 'ok');
+        $('pstatus').textContent = late.length ? `${late.length} late` : 'On track';
+        $('ptitle').textContent = p.label;
+        $('pclient').textContent = `${p.client} · ${span.start !== null ? `${fmt(span.start)} – ${fmt(span.end)}` : 'not planned'}`;
+        const team = [...new Set(tasks.flatMap((t) => t.people))];
+        $('pstack').innerHTML = team.map((id) => av(id)).join('') + `<span>${team.length} people</span>`;
+        const pct = Math.round(projectProgress(p.id) * 100);
+        const real = tasks.filter((t) => !t.milestone);
+        const done = real.filter((t) => t.done).length;
+        $('pprog').innerHTML = `<h3>Progress${late.length ? `<span class="lateTag">${late.length} late</span>` : ''}</h3><div class="big">${pct}<small> %</small></div>
+            <div class="stripe"><i style="flex:${pct};background:rgba(0,0,0,.8)"></i><i style="flex:${100 - pct};background:rgba(0,0,0,.16)"></i></div>
+            <div class="legend"><span>${done} done</span><span style="opacity:.6">${real.length - done} open</span></div>`;
+        let planned = 0, spent = 0;
+        for (const t of real) {
+            planned += hoursIn({...t, done: false}, S(t), E(t));
+            spent += hoursIn({...t, done: false}, S(t), Math.min(E(t), TODAY - 1));
+        }
+        $('phours').innerHTML = `<h3>Hours booked</h3><div class="big">${spent}<small> / ${planned} h</small></div>
+            <div class="bar" style="margin-top:14px;height:6px"><i style="width:${planned ? spent / planned * 100 : 0}%;background:${p.color}"></i></div>
+            <div class="foot">${real.length} tasks · ${team.length} people</div>`;
+        $('pdue').innerHTML = `<h3>Due</h3><div class="big">${span.end !== null ? fmt(span.end) : '—'}</div>
+            <div class="foot">${span.end !== null ? (span.end >= TODAY ? `in ${span.end - TODAY} days · ${fmt(span.end, {weekday: 'long'})}` : 'finished') : ''}</div>`;
+        if (span.start !== null) {
+            const from = GanttLayout.monday(Math.min(span.start, TODAY));
+            const to = GanttLayout.monday(Math.max(span.end, TODAY)) + 6;
+            pgantt.setRange(ISO(from), ISO(to));
+            $('prange').textContent = `${fmt(from)} – ${fmt(to)}`;
+        }
+        pgantt.setData(gData(p.id));
+        $('ptasks').innerHTML = tasks.slice().sort((a, b) => S(a) - S(b)).map((t) => `<div class="task${t.done ? ' isdone' : ''}">
+            <button class="check${t.done ? ' on' : ''}" data-done="${t.id}" title="${t.done ? 'Mark open' : 'Mark done'}">✓</button>
+            <div class="txt" data-task="${t.id}" style="cursor:pointer"><b>${t.milestone ? '◆ ' : ''}${esc(t.label)}</b><small>${fmt(S(t))}${t.milestone ? '' : ' – ' + fmt(E(t))}</small></div>
+            <span class="pill ${statusOf(t)}">${STATUS[statusOf(t)]}</span><div class="stack">${t.people.slice(0, 1).map((id) => av(id)).join('')}</div></div>`).join('');
+        $('ppeople').innerHTML = team.map((id) => {
+            const pp = PBY.get(id);
+            let h = 0;
+            for (const t of tasks) if (t.people.includes(id)) h += hoursIn(t, week.from, week.from + 4) / t.people.length;
+            return `<div class="it">${av(id, 'big')}<div><b>${esc(pp.name)}</b><small>${esc(pp.role)}</small></div><em>${h} h<small style="color:var(--sub);font-weight:500"> this week</small></em></div>`;
+        }).join('');
+        const feed = state.feed.filter((f) => f.project === p.id).slice(0, 6);
+        $('pfeed').innerHTML = feed.length ? feed.map((f) => `<div class="it">${av(f.who)}<div>${esc(first(PBY.get(f.who)))} ${f.text}<small>${esc(f.ago)}</small></div></div>`).join('')
+            : '<div class="foot">No activity yet.</div>';
+    }
+
+    function renderTasks() {
+        const open = openTasks().length;
+        $('tsub').textContent = `${open} open · ${lateTasks().length} late · ${real().filter((t) => t.done).length} done`;
+        document.querySelectorAll('#tstatus button').forEach((b) => b.classList.toggle('on', b.dataset.s === state.tStatus));
+        $('tproject').innerHTML = '<option value="">All projects</option>' + PROJECTS.map((p) => `<option value="${p.id}"${state.tProject === p.id ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
+        $('tperson').innerHTML = '<option value="">Everyone</option>' + PEOPLE.map((p) => `<option value="${p.id}"${state.tPerson === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+        const rows = state.tasks.filter((t) => {
+            const s = statusOf(t);
+            if (state.tStatus === 'open' && s === 'done') return false;
+            if (state.tStatus === 'late' && s !== 'late') return false;
+            if (state.tStatus === 'done' && s !== 'done') return false;
+            if (state.tProject && t.project !== state.tProject) return false;
+            return !(state.tPerson && !t.people.includes(state.tPerson));
+        }).sort((a, b) => E(a) - E(b));
+        $('tbody').innerHTML = rows.map((t) => `<tr class="${t.done ? 'isdone' : ''}" data-task="${t.id}">
+            <td><button class="check${t.done ? ' on' : ''}" data-done="${t.id}">✓</button></td>
+            <td class="name"><b style="font-weight:600">${t.milestone ? '◆ ' : ''}${esc(t.label)}</b></td>
+            <td class="hide-sm"><i class="pdot" style="background:${PRJ.get(t.project).color}"></i>${esc(PRJ.get(t.project).label)}</td>
+            <td><div class="stack">${t.people.map((id) => av(id)).join('')}</div></td>
+            <td class="num">${fmt(S(t))}${t.milestone ? '' : ' – ' + fmt(E(t))}</td>
+            <td><span class="pill ${statusOf(t)}">${STATUS[statusOf(t)]}</span></td></tr>`).join('')
+            || '<tr><td colspan="6" style="color:var(--sub)">No tasks match.</td></tr>';
+    }
+
+    function renderTeam() {
+        const from = MON, to = MON + 13;
+        const loads = loadMap(from, to);
+        const days = [];
+        for (let d = from; d <= to; d++) if (GanttLayout.weekday(d) < 5) days.push(d);
+        const c = cap();
+        const accent = state.settings.accent;
+        const cell = (h) => {
+            if (h <= 0) return 'background:var(--card2)';
+            if (h > c) return 'background:var(--late);color:#fff';
+            const a = 18 + Math.round(h / c * 72);
+            return `background:color-mix(in srgb, ${accent} ${a}%, var(--card2));color:${a > 55 ? ink(accent) : 'var(--ink)'}`;
+        };
+        let over = 0;
+        let html = `<div></div>${days.map((d, i) => `${i === 5 ? '<div class="gap"></div>' : ''}<div class="h${d === TODAY ? ' today' : ''}">${fmt(d, {weekday: 'short'}).slice(0, 2)} ${fmt(d, {day: 'numeric'})}</div>`).join('')}`;
+        for (const p of PEOPLE) {
+            const row = loads.get(p.id) ?? [];
+            html += `<div class="who">${av(p.id)}<span>${esc(first(p))}</span></div>`;
+            days.forEach((d, i) => {
+                const h = row[d - from] ?? 0;
+                if (h > c) over++;
+                const names = state.tasks.filter((t) => !t.done && !t.milestone && t.people.includes(p.id) && S(t) <= d && d <= E(t))
+                    .map((t) => `${t.label} (${t.hpd ?? 4} h)`).join(', ');
+                html += `${i === 5 ? '<div class="gap"></div>' : ''}<div class="c${h ? '' : ' zero'}${d === TODAY ? ' today' : ''}" style="${cell(h)}" title="${esc(p.name)} · ${fmt(d, {weekday: 'long', month: 'short', day: 'numeric'})}: ${h} h${names ? ' — ' + esc(names) : ''}">${h || '·'}</div>`;
+            });
+        }
+        $('heat').style.gridTemplateColumns = `120px repeat(5, minmax(34px, 1fr)) 6px repeat(5, minmax(34px, 1fr))`;
+        $('heat').innerHTML = html;
+        $('heatlegend').innerHTML = `<span><i style="background:var(--card2)"></i>free</span>
+            <span><i style="background:color-mix(in srgb, ${accent} 35%, var(--card2))"></i>part booked</span>
+            <span><i style="background:${accent}"></i>full (${c} h)</span><span><i style="background:var(--late)"></i>over capacity</span>`;
+        $('teamsub').textContent = `${PEOPLE.length} people · ${c} h per day · ${over ? `${over} overbooked ${over === 1 ? 'day' : 'days'}` : 'nobody overbooked'}`;
+        const capP = c * 5;
+        $('team').innerHTML = PEOPLE.map((p) => {
+            let h = 0;
+            for (const t of state.tasks) if (t.people.includes(p.id)) h += hoursIn(t, week.from, week.from + 4) / t.people.length;
+            const now = state.tasks.filter((t) => !t.done && !t.milestone && t.people.includes(p.id) && S(t) <= week.to && E(t) >= week.from);
+            return `<div class="card person${h > capP ? ' over' : ''}" data-person="${p.id}"><div class="top">${av(p.id, 'big')}<div><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div><em>${h} h</em></div>
+                <div class="bar"><i style="width:${Math.min(100, h / capP * 100)}%;background:${h > capP ? 'var(--late)' : PBY.get(p.id).color}"></i></div>
+                <div class="now">${now.map((t) => `<span><i style="background:${PRJ.get(t.project).color}"></i>${esc(t.label)}</span>`).join('') || '<span>Free this week</span>'}</div></div>`;
+        }).join('');
+    }
+
+    function renderSettings() {
+        const st = state.settings;
+        $('sName').value = st.name;
+        $('sHours').value = st.hours;
+        $('sLate').classList.toggle('on', st.lateAlert);
+        $('sAccent').innerHTML = ACCENTS.map(([n, c]) => `<button style="background:${c}" data-accent="${c}" title="${n}" class="${st.accent.toLowerCase() === c ? 'on' : ''}"></button>`).join('')
+            + `<input type="color" id="sCustom" value="${st.accent}" title="Own colour">`;
+        document.querySelectorAll('#sTheme button').forEach((b) => b.classList.toggle('on', b.dataset.t === st.theme));
+        $('sVars').innerHTML = `.${st.theme} {\n  --accent: <b>${st.accent}</b>;\n  --accent-ink: <b>${ink(st.accent)}</b>;\n}\n/* workspace: "${esc(st.name)}", ${st.hours} h days */`;
+    }
+
+    function applyLook() {
+        const st = state.settings;
+        document.body.classList.toggle('light', st.theme === 'light');
+        document.body.style.setProperty('--accent', st.accent);
+        document.body.style.setProperty('--accent-ink', ink(st.accent));
+        gantt.setTheme(st.theme);
+        pgantt.setTheme(st.theme);
+    }
+
+    function renderAll() {
+        applyLook();
+        renderSide();
+        document.querySelectorAll('.page').forEach((s) => s.classList.toggle('on', s.id === 'page-' + state.page));
+        if (state.page === 'timeline') renderTimeline();
+        if (state.page === 'projects') renderProject();
+        if (state.page === 'tasks') renderTasks();
+        if (state.page === 'team') renderTeam();
+        if (state.page === 'settings') renderSettings();
+        if (drawerId) fillDrawer(drawerId);
+        setUrl();
+    }
+
+    // ── drawer (task details) ───────────────────────────────────────────────────────────────────────────────────
+    let drawerId = null;
+    function openDrawer(id) {
+        drawerId = id;
+        state.selected = id;
+        fillDrawer(id);
+        $('drawer').classList.add('open');
+    }
+    function closeDrawer() {
+        drawerId = null;
+        state.selected = null;
+        $('drawer').classList.remove('open');
+        gantt.select(null);
+        pgantt.select(null);
+    }
+    function fillDrawer(id) {
+        const t = state.tasks.find((x) => x.id === id);
+        if (!t) return closeDrawer();
+        const p = PRJ.get(t.project);
+        const s = statusOf(t);
+        const work = GanttLayout.workdays(S(t), E(t));
+        $('drawer').innerHTML = `<button class="ibtn x" data-close title="Close">✕</button>
+            <span class="pill ${s}">${STATUS[s]}</span><h4>${t.milestone ? '◆ ' : ''}${esc(t.label)}</h4>
+            <div class="meta"><i class="pdot" style="display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;background:${p.color}"></i>${esc(p.label)} · ${esc(p.client)}</div>
+            <dl><dt>Dates</dt><dd>${fmt(S(t), {weekday: 'short', month: 'short', day: 'numeric'})}${t.milestone ? '' : ` – ${fmt(E(t), {weekday: 'short', month: 'short', day: 'numeric'})}`}</dd>
+                ${t.milestone ? '' : `<dt>Effort</dt><dd>${work} workdays · ${t.hpd ?? 4} h/day · ${work * (t.hpd ?? 4) * t.people.length} h</dd>`}
+                <dt>People</dt><dd>${t.people.map((id) => `${av(id)} ${esc(first(PBY.get(id)))}`).join(' ')}</dd>
+                ${s === 'late' ? `<dt>Late by</dt><dd style="color:var(--late);font-weight:600">${TODAY - E(t)} days</dd>` : ''}</dl>
+            <div class="acts">
+                <button class="btn small" data-shift="-1">← 1 day</button><button class="btn small" data-shift="1">1 day →</button>
+                <button class="btn small" data-toggle-done>${t.done ? 'Reopen' : 'Mark done'}</button>
+                ${state.page !== 'projects' || state.project !== t.project ? `<button class="btn small" data-open-project="${t.project}">Open project</button>` : ''}
+            </div>`;
+    }
+    $('drawer').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b || !drawerId) return;
+        const t = state.tasks.find((x) => x.id === drawerId);
+        if (b.dataset.close !== undefined) return closeDrawer();
+        if (b.dataset.shift) {
+            const n = Number(b.dataset.shift);
+            onGanttChange({id: t.id, start: ISO(S(t) + n), end: ISO(E(t) + n), mode: 'move'});
+        }
+        if (b.dataset.toggleDone !== undefined) toggleDone(t.id);
+        if (b.dataset.openProject) goto('projects', {project: b.dataset.openProject});
+    });
+
+    function toggleDone(id) {
+        const t = state.tasks.find((x) => x.id === id);
+        if (!t) return;
+        t.done = !t.done;
+        log(`${t.done ? 'completed' : 'reopened'} <b>${esc(t.label)}</b>`, t.project);
+        persist();
+        renderAll();
+    }
+
+    // ── new task ─────────────────────────────────────────────────────────────────────────────────────────────────
+    function openForm(project = state.page === 'projects' ? state.project : 'harbor') {
+        const pick = new Set(['nora']);
+        $('form').innerHTML = `<h4>New task</h4>
+            <label>Title<input type="text" name="label" required placeholder="e.g. Content migration" maxlength="60"></label>
+            <label>Project<select name="project">${PROJECTS.map((p) => `<option value="${p.id}"${p.id === project ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
+            <label>People<div class="who">${PEOPLE.map((p) => `<button type="button" class="chipb${pick.has(p.id) ? ' on' : ''}" data-pick="${p.id}">${av(p.id)}${esc(first(p))}</button>`).join('')}</div></label>
+            <div class="row2"><label>Start<input type="date" name="start" value="${ISO(TODAY)}"></label>
+                <label>Workdays<input type="number" name="days" value="5" min="1" max="60"></label>
+                <label>Hours / day<input type="number" name="hpd" value="4" min="1" max="12"></label></div>
+            <div class="acts"><button type="button" class="btn" data-cancel>Cancel</button><button class="btn primary">Add to plan</button></div>`;
+        $('modal').classList.add('open');
+        $('form').querySelector('input[name=label]').focus();
+        $('form').onclick = (e) => {
+            const b = e.target.closest('[data-pick]');
+            if (b) {
+                pick.has(b.dataset.pick) ? pick.delete(b.dataset.pick) : pick.add(b.dataset.pick);
+                b.classList.toggle('on');
+            }
+            if (e.target.closest('[data-cancel]')) $('modal').classList.remove('open');
+        };
+        $('form').onsubmit = (e) => {
+            e.preventDefault();
+            const f = new FormData($('form'));
+            const label = String(f.get('label') ?? '').trim();
+            if (!label) return;
+            let start = D(String(f.get('start')));
+            if (!Number.isFinite(start)) start = TODAY;
+            while (GanttLayout.weekday(start) > 4) start++;
+            let left = Math.max(1, Math.min(60, Number(f.get('days')) || 1)) - 1, end = start;
+            while (left > 0) { end++; if (GanttLayout.weekday(end) < 5) left--; }
+            const t = {id: 't' + state.nextId++, project: String(f.get('project')), label, start: ISO(start), end: ISO(end),
+                people: pick.size ? [...pick] : ['nora'], hpd: Math.max(1, Math.min(12, Number(f.get('hpd')) || 4))};
+            state.tasks.push(t);
+            log(`added <b>${esc(label)}</b>`, t.project);
+            persist();
+            $('modal').classList.remove('open');
+            renderAll();
+            toast(`Added “${label}” to ${PRJ.get(t.project).label}`);
+        };
+    }
+    $('modal').addEventListener('pointerdown', (e) => { if (e.target === $('modal')) $('modal').classList.remove('open'); });
+
+    // ── search ───────────────────────────────────────────────────────────────────────────────────────────────────
+    let hits = [], hitAt = 0;
+    function search(q) {
+        q = q.trim().toLowerCase();
+        if (!q) { $('results').classList.remove('open'); hits = []; return; }
+        const pages = [['timeline', 'Timeline'], ['projects', 'Projects'], ['tasks', 'Tasks'], ['team', 'Team'], ['settings', 'Settings']];
+        hits = [
+            ...pages.filter(([, n]) => n.toLowerCase().includes(q)).map(([id, n]) => ({kind: 'page', id, label: n, note: 'Page'})),
+            ...PROJECTS.filter((p) => (p.label + ' ' + p.client).toLowerCase().includes(q)).map((p) => ({kind: 'project', id: p.id, label: p.label, note: p.client, color: p.color})),
+            ...PEOPLE.filter((p) => (p.name + ' ' + p.role).toLowerCase().includes(q)).map((p) => ({kind: 'person', id: p.id, label: p.name, note: p.role})),
+            ...state.tasks.filter((t) => t.label.toLowerCase().includes(q)).map((t) => ({kind: 'task', id: t.id, label: t.label, note: PRJ.get(t.project).label, color: PRJ.get(t.project).color}))
+        ].slice(0, 9);
+        hitAt = 0;
+        drawHits();
+    }
+    function drawHits() {
+        $('results').classList.add('open');
+        $('results').innerHTML = hits.length ? hits.map((h, i) => `<button data-hit="${i}" class="${i === hitAt ? 'on' : ''}">
+            ${h.kind === 'person' ? av(h.id) : `<i style="width:9px;height:9px;border-radius:3px;background:${h.color ?? 'var(--faint)'}"></i>`}
+            ${esc(h.label)}<small>${esc(h.note)}</small></button>`).join('') : '<div class="empty">Nothing found.</div>';
+    }
+    function pickHit(h) {
+        $('q').value = '';
+        $('results').classList.remove('open');
+        $('q').blur();
+        if (h.kind === 'page') goto(h.id);
+        if (h.kind === 'project') goto('projects', {project: h.id});
+        if (h.kind === 'person') { state.person = h.id; goto('timeline'); }
+        if (h.kind === 'task') { goto('timeline'); openDrawer(h.id); gantt.select(h.id); }
+    }
+    $('q').addEventListener('input', () => search($('q').value));
+    $('q').addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hitAt = (hitAt + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(1, hits.length); drawHits(); }
+        if (e.key === 'Enter' && hits[hitAt]) pickHit(hits[hitAt]);
+        if (e.key === 'Escape') { $('q').value = ''; search(''); $('q').blur(); }
+    });
+    $('results').addEventListener('pointerdown', (e) => {
+        const b = e.target.closest('[data-hit]');
+        if (b) { e.preventDefault(); pickHit(hits[Number(b.dataset.hit)]); }
+    });
+    $('q').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 120));
+    $('kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+    document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').focus(); $('q').select(); }
+        if (e.key === 'Escape' && $('modal').classList.contains('open')) $('modal').classList.remove('open');
+    });
+
+    // ── notifications ────────────────────────────────────────────────────────────────────────────────────────────
+    $('bell').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const late = lateTasks();
+        const today = real().filter((t) => !t.done && E(t) === TODAY);
+        const items = [...late.map((t) => ({t, text: `${TODAY - E(t)} days late`, cls: 'late'})), ...today.map((t) => ({t, text: 'due today', cls: 'doing'}))];
+        $('notes').innerHTML = `<h5>Notifications</h5><div class="due">${items.length ? items.map(({t, text, cls}) => `<div class="it" data-task="${t.id}">
+            <div class="txt"><b>${esc(t.label)}</b><small>${esc(PRJ.get(t.project).label)}</small></div><span class="pill ${cls}">${text}</span></div>`).join('')
+            : '<div class="foot" style="padding:4px">All caught up.</div>'}</div>`;
+        $('notes').classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#notes')) $('notes').classList.remove('open'); });
+
+    // ── toast with undo ──────────────────────────────────────────────────────────────────────────────────────────
+    let toastTimer = 0;
+    function toast(text, undo = null) {
+        $('toast').innerHTML = esc(text) + (undo ? '<button id="undo">Undo</button>' : '');
+        $('toast').classList.add('show');
+        if (undo) $('undo').onclick = () => { $('toast').classList.remove('show'); undo(); };
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $('toast').classList.remove('show'), 4200);
+    }
+
+    // ── navigation + clicks ──────────────────────────────────────────────────────────────────────────────────────
+    function goto(page, extra = {}) {
+        state.page = page;
+        if (extra.project) state.project = extra.project;
+        $('side').classList.remove('open');
+        renderAll();
+        window.scrollTo({top: 0});
+    }
+    function setUrl() {
+        const u = new URL(location.href);
+        const set = (k, v) => v ? u.searchParams.set(k, v) : u.searchParams.delete(k);
+        set('page', state.page === 'timeline' ? '' : state.page);
+        set('project', state.page === 'projects' ? state.project : '');
+        set('person', state.page === 'timeline' ? state.person : '');
+        history.replaceState(null, '', u);
+    }
+    document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-page],[data-goto],[data-project],[data-person],[data-task],[data-done],#next');
+        if (!el || el.closest('#drawer') || el.closest('#form') || el.closest('.gt-root')) return;
+        if (el.dataset.done) { e.stopPropagation(); return toggleDone(el.dataset.done); }
+        if (el.dataset.page) return goto(el.dataset.page);
+        if (el.dataset.goto) return goto(el.dataset.goto);
+        if (el.id === 'next') return goto('projects', {project: el.dataset.project});
+        if (el.dataset.project) return goto('projects', {project: el.dataset.project});
+        if (el.dataset.person !== undefined) {
+            state.person = el.dataset.person ? (state.person === el.dataset.person && el.closest('#who') ? null : el.dataset.person) : null;
+            if (state.page !== 'timeline') goto('timeline'); else renderTimeline();
+            setUrl();
+            return;
+        }
+        if (el.dataset.task) {
+            $('notes').classList.remove('open');
+            openDrawer(el.dataset.task);
+            gantt.select(el.dataset.task);
+            pgantt.select(el.dataset.task);
+        }
+    });
+    $('range').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) { state.weeks = Number(b.dataset.w); renderTimeline(); }
+    });
+    $('newTask').addEventListener('click', () => openForm());
+    $('newTask2').addEventListener('click', () => openForm());
+    $('paddTask').addEventListener('click', () => openForm(state.project));
+    $('theme').addEventListener('click', () => { state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark'; persist(); renderAll(); });
+    $('menu').addEventListener('click', (e) => { e.stopPropagation(); $('side').classList.toggle('open'); });
+    $('tstatus').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.tStatus = b.dataset.s; renderTasks(); } });
+    $('tproject').addEventListener('change', () => { state.tProject = $('tproject').value; renderTasks(); });
+    $('tperson').addEventListener('change', () => { state.tPerson = $('tperson').value; renderTasks(); });
+
+    // settings
+    $('sName').addEventListener('input', () => { state.settings.name = $('sName').value.slice(0, 40) || 'My studio'; persist(); renderSide(); renderSettings(); });
+    $('sHours').addEventListener('change', () => { state.settings.hours = Math.max(4, Math.min(12, Number($('sHours').value) || 8)); persist(); renderAll(); });
+    $('sLate').addEventListener('click', () => { state.settings.lateAlert = !state.settings.lateAlert; persist(); renderAll(); });
+    $('sAccent').addEventListener('click', (e) => { const b = e.target.closest('[data-accent]'); if (b) { state.settings.accent = b.dataset.accent; persist(); renderAll(); } });
+    $('sAccent').addEventListener('input', (e) => { if (e.target.id === 'sCustom') { state.settings.accent = e.target.value; persist(); applyLook(); renderSide(); } });
+    $('sAccent').addEventListener('change', (e) => { if (e.target.id === 'sCustom') renderSettings(); });
+    $('sTheme').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.settings.theme = b.dataset.t; persist(); renderAll(); } });
+    $('sReset').addEventListener('click', () => {
+        const f = fresh();
+        state.tasks = f.tasks; state.feed = f.feed; state.settings = f.settings; state.nextId = f.nextId; state.person = null;
+        store.clear();
+        closeDrawer();
+        renderAll();
+        toast('Demo data reset');
+    });
+
+    // ── boot ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    const page = params.get('page');
+    if (['timeline', 'projects', 'tasks', 'team', 'settings'].includes(page)) state.page = page;
+    if (PRJ.has(params.get('project'))) state.project = params.get('project');
+    if (PBY.has(params.get('person'))) state.person = params.get('person');
+    if (params.get('range') === '2') state.weeks = 2;
+    renderAll();
+    const sel = params.get('select');
+    if (sel && state.tasks.some((t) => t.id === sel)) { openDrawer(sel); gantt.select(sel); pgantt.select(sel); }
+    window.dashboard = {state, gantt, pgantt, goto, openDrawer};
+})();
+</script>
+</body>
+</html>
