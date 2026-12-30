@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WorkflowModel } from '../src/workflow/WorkflowModel';
 import { WorkflowLayout } from '../src/workflow/WorkflowLayout';
+import { WorkflowGeometry } from '../src/workflow/WorkflowGeometry';
 import { WorkflowNodeType } from '../src/workflow/WorkflowTypes';
 import { WorkflowMinimap } from '../src/workflow/WorkflowMinimap';
 import { WorkflowStyles } from '../src/workflow/WorkflowStyles';
@@ -83,6 +84,23 @@ describe('WorkflowLayout', () => {
         expect(p.get('llm')!.x).toBeLessThan(p.get('tool')!.x);   // model socket comes first
         // The agent's column is wide enough for the sub-row, so nothing overlaps.
         expect(p.get('t')!.x + 200).toBeLessThanOrEqual(Math.min(p.get('llm')!.x, ag.x));
+    });
+
+    it('moves nodes off an edge that spans several columns', () => {
+        const m = build(
+            [['t', 'trigger', 0, 0], ['if', 'if', 0, 0], ['a', 'step', 0, 0], ['b', 'step', 0, 0], ['end', 'step', 0, 0]],
+            [['t', 'main', 'if', 'main'], ['if', 'true', 'a', 'main'], ['a', 'main', 'b', 'main'],
+                ['b', 'main', 'end', 'main'], ['if', 'false', 'end', 'main']]
+        );
+        const p = WorkflowLayout.compute(m, {grid: 1});
+        const h = WorkflowGeometry.nodeSize(TYPES[1]).h;
+        const row = p.get('if')!.y + WorkflowGeometry.nodeSize(TYPES[2]).h / 2;
+        // 'if' and 'end' stay centred on one row; the edge if.false -> end runs along it, so a and b go above.
+        expect(p.get('end')!.y + h / 2).toBe(row);
+        expect(p.get('a')!.y + h).toBeLessThan(row);
+        expect(p.get('b')!.y + h).toBeLessThan(row);
+        expect(p.has('\u0000virtual:0')).toBe(false);
+        expect(p.size).toBe(5);
     });
 
     it('stacks disconnected parts top to bottom without overlap', () => {

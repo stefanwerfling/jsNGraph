@@ -30,6 +30,8 @@ interface Box {
  * - Flow connections (output on the right → input on the left) define the
  *   columns: a node's column is its longest path from a source, after
  *   back edges (loops) are dropped by a depth-first search.
+ * - An edge spanning several columns claims a slot in each column it
+ *   crosses, so no node of those columns sits on it.
  * - Within a column, nodes are ordered by the barycenter of their
  *   predecessors (a few sweeps), which removes most crossings.
  * - Sub-nodes — nodes whose only connections go into a top/bottom socket of
@@ -40,6 +42,9 @@ interface Box {
  * so the view does not jump. Pure: reads the model, returns positions.
  */
 export class WorkflowLayout {
+
+    /** Slot height an edge claims in each column it crosses. */
+    public static VIRTUAL_HEIGHT = 24;
 
     public static compute(model: WorkflowModel, options: WorkflowLayoutOptions = {}): Map<string, RectPoint> {
         const gapX = options.gapX ?? 100;
@@ -232,6 +237,32 @@ export class WorkflowLayout {
             (columns[rank.get(id)!] ??= []).push(id);
         }
 
+        // Segments between neighbouring columns. An edge spanning several columns gets a virtual
+        // node in each column it crosses: it takes part in the ordering and claims a slot, so the
+        // nodes of those columns move aside instead of sitting on the edge.
+        const segments: {from: string; to: string; offset: number}[] = [];
+        const portOffset = (c: WorkflowConnection): number => {
+            const n = Math.max(1, model.ports(c.from.node, 'out').length);
+            return (outPortIndex(c) + 1) / (n + 1) - 0.5;
+        };
+        let virtuals = 0;
+
+        for (const c of dag) {
+            const r1 = rank.get(c.to.node)!;
+            let from = c.from.node;
+            let offset = portOffset(c);
+
+            for (let r = rank.get(c.from.node)! + 1; r < r1; r++) {
+                const v = `\u0000virtual:${virtuals++}`;
+                boxes.set(v, {id: v, w: 0, h: WorkflowLayout.VIRTUAL_HEIGHT, x: 0, y: 0});
+                (columns[r] ??= []).push(v);
+                segments.push({from, to: v, offset});
+                from = v;
+                offset = 0;
+            }
+            segments.push({from, to: c.to.node, offset});
+        }
+
         // Barycenter sweeps: order each column by where its predecessors sit
         // (their index plus the fraction of the output port used).
         const index = new Map<string, number>();
@@ -244,17 +275,14 @@ export class WorkflowLayout {
                 const key = new Map<string, number>();
 
                 for (const id of col) {
-                    const preds = dag.filter((c) => c.to.node === id);
+                    const preds = segments.filter((s) => s.to === id);
 
                     if (preds.length === 0) {
                         key.set(id, index.get(id)!);
                         continue;
                     }
 
-                    const sum = preds.reduce((acc, c) => {
-                        const n = Math.max(1, model.ports(c.from.node, 'out').length);
-                        return acc + index.get(c.from.node)! + (outPortIndex(c) + 1) / (n + 1) - 0.5;
-                    }, 0);
+                    const sum = preds.reduce((acc, s) => acc + index.get(s.from)! + s.offset, 0);
                     key.set(id, sum / preds.length);
                 }
 
@@ -281,7 +309,10 @@ export class WorkflowLayout {
             for (const id of col) {
                 const b = boxes.get(id)!;
                 const yy = col.length === 1 ? -b.h / 2 : y;
-                placed.set(id, {x: x + (colW - b.w) / 2, y: yy});
+
+                if (!id.startsWith('\u0000virtual:')) {
+                    placed.set(id, {x: x + (colW - b.w) / 2, y: yy});
+                }
                 y += slot(id) + gaps.gapY;
             }
 
