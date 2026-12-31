@@ -86,6 +86,9 @@ export class WorkflowStyles {
             'background:color-mix(in srgb,var(--wf-node-color,var(--wf-accent)) 16%,transparent)}',
             ':where(.wf-node-text){min-width:0}',
             ':where(.wf-node-label){font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            ':where(.wf-node-note){position:absolute;top:-8px;left:-8px;width:18px;height:18px;border-radius:50%;' +
+                'display:grid;place-items:center;font-size:11px;line-height:1;background:var(--wf-note-color,#fde68a);' +
+                'color:#713f12;box-shadow:0 1px 2px rgba(0,0,0,.25);pointer-events:none}',
             ':where(.wf-node-sub){font-size:11.5px;color:var(--wf-subtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 
             // Ports

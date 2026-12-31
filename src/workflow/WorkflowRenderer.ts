@@ -464,6 +464,15 @@ export class WorkflowRenderer {
         }
         el.appendChild(body);
 
+        if (node.note !== undefined && node.note.trim() !== '') {
+            const mark = document.createElement('div');
+
+            mark.className = 'wf-node-note';
+            mark.textContent = '\u270E';
+            el.title = node.note;
+            el.appendChild(mark);
+        }
+
         const view: WorkflowNodeView = {el, rect, type, ports: new Map()};
 
         for (const [key, place] of WorkflowGeometry.placePorts(type, rect)) {

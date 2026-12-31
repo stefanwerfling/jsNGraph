@@ -70,6 +70,8 @@ export interface WorkflowNodeData {
     label?: string;
     sublabel?: string;
     disabled?: boolean;
+    /** Note of the author: a marker on the node, the text as its tooltip. */
+    note?: string;
     /** Drawn small (type.collapsedHeight); a custom body reads it to show its header only. */
     collapsed?: boolean;
     /** Free slot for the host (parameters etc.); the editor copies it along. */
