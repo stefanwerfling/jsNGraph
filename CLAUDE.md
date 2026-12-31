@@ -232,6 +232,15 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   scrolls sideways. `--hl-*` vars, `:where()` sheet (`HandoffStyles`). `test/Handoff.test.ts`. Example:
   `examples/handoff.html` (invented release / onboarding / incident runs, step panel, busy time per lane, run log;
   `?flow=&t=&auto=1&theme=dark`).
+  Example: `examples/salesdesk.html` (after a reel of an "AI sales department", own design + invented data: agency-style
+  outbound desk for "Ashgrove" — lead finder / search / ads / email / calling agents + a team review step as an NGraph layered
+  graph (edge colour = source, traffic kicked per event, badge = queue, click = agent panel with pause; on phones `direction:
+  'down'`), approval queue with the personalised draft (approve / edit / skip, ≥ 80 bulk, auto ≥ 90), a lead's handoffs as
+  HandoffLanes driven by `setStepState` (its Approve button approves the lead), TrendStat KPIs, funnel, LineChart, DonutChart,
+  BarChart, activity feed, leads table, meetings; flow lines from the department card into every card (`ArchRouter` on the
+  cards' page rects, grid 5 / clearance 4 — grid 6 / clearance 6 found no way through the 30 px gaps and fell back to
+  straight Z routes across cards), a dot per event in the agent's colour, the card glows on arrival; seeded per-minute simulation; `?t=HH:MM&live=0&lead=&agent=&auto=1&theme=light`,
+  `window.desk`).
   `StepDiagram` (same subpath, DOM + one SVG): a step-through architecture diagram on a fixed-size board scaled to the width —
   `{width, height, nodes (x/y/w/h, kicker, label, sub, group, color, cells + cellLabel, plain), groups (frame around members
   or fixed rect, dashed, label), edges (from/to, sides + `fromAt`/`toAt`, `via` corners, label, arrow end|both|none), steps

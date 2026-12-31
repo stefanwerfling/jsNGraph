@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — outbound desk</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    body {
+        --page: #0b0d12; --card: #12151c; --card2: #181c25; --card3: #1f2430; --line: rgba(255, 255, 255, .07); --line2: rgba(255, 255, 255, .13);
+        --ink: #eef1f7; --sub: #98a1b3; --faint: #5f6878; --accent: #7c9cff; --ok: #4fd18b; --warn: #f5c542; --bad: #ff6b6b;
+        --c-lead: #7c9cff; --c-seo: #3fd0b6; --c-ads: #ff8a5c; --c-team: #f5c542; --c-mail: #b18cff; --c-call: #4cc2ff; --c-win: #4fd18b;
+        --shadow: 0 12px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    body.light {
+        --page: #f2f3f6; --card: #ffffff; --card2: #f6f7fa; --card3: #eceef3; --line: rgba(20, 30, 60, .08); --line2: rgba(20, 30, 60, .15);
+        --ink: #161a24; --sub: #5d6575; --faint: #9aa1ae; --accent: #4361ee; --ok: #1f9d5c; --warn: #c58a00; --bad: #d64545;
+        --c-lead: #4361ee; --c-seo: #0f9e86; --c-ads: #e2622f; --c-team: #c58a00; --c-mail: #8253e0; --c-call: #1a8fd0; --c-win: #1f9d5c;
+        --shadow: 0 10px 30px rgba(20, 30, 60, .10); color-scheme: light;
+    }
+    html, body { background: var(--page); color: var(--ink); }
+    html:has(body.light) { background: #f2f3f6; }
+    #nav { background: var(--card); border-bottom: 1px solid var(--line); }
+    #nav .brand { color: var(--ink); }
+
+    main { max-width: 1480px; margin: 0 auto; padding: 16px 20px 60px; }
+    .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .mark { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, var(--c-lead), var(--c-mail)); display: grid;
+        place-items: center; flex: none; }
+    .mark svg { width: 20px; height: 20px; color: #fff; }
+    .top h1 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+    .top h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); letter-spacing: 0; margin-top: 2px; }
+    .top .grow { flex: 1; }
+    .clock { font: 600 13px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--sub); background: var(--card); border: 1px solid var(--line);
+        border-radius: 10px; padding: 7px 11px; display: flex; gap: 8px; align-items: center; }
+    .clock .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: beat 1.6s infinite; }
+    .clock.off .live { background: var(--faint); animation: none; }
+    @keyframes beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+    .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+    .seg button, .btn { font: 500 12.5px inherit; font-family: inherit; color: var(--sub); background: none; border: 0; border-radius: 7px; padding: 5px 10px;
+        cursor: pointer; }
+    .seg button.on { background: var(--card3); color: var(--ink); }
+    .btn { background: var(--card); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 7px 12px; }
+    .btn:hover { border-color: var(--line2); }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+    .btn.ghost { background: none; }
+    .btn:disabled { opacity: .45; cursor: default; }
+
+    main { position: relative; }
+    .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 30px 30px; position: relative; }
+    /* flow lines from the department into every card: drawn in the gaps, over the page, never catching the pointer */
+    #wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 2; }
+    #wires .base { fill: none; stroke-width: 1.4; opacity: .32; }
+    #wires .run { fill: none; stroke-width: 1.6; stroke-dasharray: 2 11; stroke-linecap: round; opacity: .75; animation: run 1.1s linear infinite; }
+    #wires .port { stroke-width: 1.6; fill: var(--card); }
+    #wires .dot { filter: drop-shadow(0 0 4px currentColor); }
+    @keyframes run { to { stroke-dashoffset: -13; } }
+    @media (prefers-reduced-motion: reduce) { #wires .run { animation: none; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; min-width: 0; position: relative; }
+    .card h2 { margin: 0 0 2px; font-size: 13.5px; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+    .card h2 .grow { flex: 1; }
+    .card .sub { font-size: 12px; color: var(--sub); margin: 0 0 10px; }
+    .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s5 { grid-column: span 5; } .s7 { grid-column: span 7; }
+    .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+    .pill { font-size: 10.5px; font-weight: 600; border-radius: 20px; padding: 2px 8px; background: var(--card3); color: var(--sub); white-space: nowrap; }
+
+    /* KPI tiles */
+    .kpi { padding-bottom: 8px; }
+    .kpi .lab { font-size: 12px; color: var(--sub); display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+    .kpi .lab i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+
+    /* department graph */
+    .deptcard { display: flex; flex-direction: column; }
+    #dept { height: 430px; flex: 1 1 430px; margin: 0 -6px; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--sub); }
+    .legend span { display: inline-flex; gap: 6px; align-items: center; }
+    .legend i { width: 9px; height: 9px; border-radius: 50%; }
+
+    /* agent panel (over the graph) */
+    #agent { position: absolute; top: 52px; right: 14px; width: 300px; background: var(--card2); border: 1px solid var(--line2); border-radius: 14px;
+        padding: 14px; box-shadow: var(--shadow); display: none; z-index: 5; }
+    #agent.open { display: block; }
+    #agent header { display: flex; gap: 10px; align-items: flex-start; }
+    #agent header .dot { width: 30px; height: 30px; border-radius: 9px; flex: none; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
+    #agent header b { font-size: 14px; display: block; }
+    #agent header small { color: var(--sub); font-size: 11.5px; }
+    #agent header button { margin-left: auto; background: none; border: 0; color: var(--sub); font-size: 18px; cursor: pointer; line-height: 1; }
+    #agent p { font-size: 12.5px; color: var(--sub); line-height: 1.5; margin: 10px 0; }
+    #agent .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
+    #agent .nums div { background: var(--card3); border-radius: 9px; padding: 7px 8px; }
+    #agent .nums b { display: block; font-size: 16px; }
+    #agent .nums small { font-size: 10.5px; color: var(--sub); }
+    #agent ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; max-height: 150px; overflow: auto; }
+    #agent li { padding: 5px 0; border-top: 1px solid var(--line); color: var(--sub); }
+    #agent li time { color: var(--faint); font-family: ui-monospace, monospace; font-size: 11px; margin-right: 6px; }
+    #agent .row { display: flex; gap: 8px; align-items: center; }
+    #agentSpark { margin-top: 4px; }
+
+    /* approval queue */
+    .queue { display: flex; flex-direction: column; gap: 6px; max-height: 170px; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+    .qi { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 11px; padding: 8px 10px; cursor: pointer; background: var(--card2); }
+    .qi:hover { border-color: var(--line2); }
+    .qi.on { border-color: var(--c-team); box-shadow: inset 3px 0 0 var(--c-team); }
+    .qi .who { flex: 1; min-width: 0; }
+    .qi b { font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qi small { font-size: 11px; color: var(--sub); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .score { font: 700 12px ui-monospace, monospace; border-radius: 8px; padding: 3px 6px; flex: none; }
+    .score.hi { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+    .score.mid { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+    .score.lo { background: var(--card3); color: var(--sub); }
+    .draft { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); padding: 10px 12px; font-size: 12.5px; }
+    .draft .meta { display: grid; grid-template-columns: 52px 1fr; gap: 3px 8px; color: var(--sub); font-size: 11.5px; margin-bottom: 8px; }
+    .draft .meta b { color: var(--ink); font-weight: 500; }
+    .draft .body { line-height: 1.55; white-space: pre-wrap; outline: none; border-radius: 8px; padding: 2px 4px; margin: 0 -4px; max-height: 150px; overflow: auto; }
+    .draft .body[contenteditable=true] { background: var(--card3); box-shadow: 0 0 0 1px var(--line2); }
+    .draft mark { background: color-mix(in srgb, var(--c-mail) 22%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
+    .draft .why { font-size: 11px; color: var(--faint); margin-top: 8px; }
+    .draft .acts { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .empty { font-size: 12.5px; color: var(--faint); text-align: center; padding: 24px 0; }
+    .auto { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); margin-top: 10px; cursor: pointer; }
+    .auto input { accent-color: var(--c-team); }
+
+    /* funnel */
+    .funnel { display: flex; flex-direction: column; gap: 7px; }
+    .fs { display: grid; grid-template-columns: 82px 1fr 54px; gap: 10px; align-items: center; font-size: 12px; }
+    .fs span { color: var(--sub); }
+    .fs .bar { height: 22px; border-radius: 7px; background: var(--card3); position: relative; overflow: hidden; }
+    .fs .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+    .fs .bar em { position: absolute; left: 8px; top: 3px; font: 600 11.5px ui-monospace, monospace; font-style: normal; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+    .fs .bar em.out { color: var(--ink); text-shadow: none; }
+    .fs b { text-align: right; font: 600 11.5px ui-monospace, monospace; color: var(--sub); }
+    .chart { height: 220px; }
+
+    /* journey lanes */
+    #lanes { min-height: 300px; }
+    .jhead { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .jhead .who b { font-size: 14px; } .jhead .who small { display: block; color: var(--sub); font-size: 12px; }
+    .jhead .grow { flex: 1; }
+
+    /* feed */
+    .feed { list-style: none; margin: 0; padding: 0; max-height: 370px; overflow: auto; font-size: 12.5px; }
+    .feed li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+    .feed li.new { animation: fadein .5s; }
+    .feed li:first-child { border-top: 0; }
+    .feed .ic { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; }
+    .feed time { color: var(--faint); font: 11px ui-monospace, monospace; margin-right: 4px; }
+    .feed .t { color: var(--sub); line-height: 1.45; }
+    .feed .t b { color: var(--ink); font-weight: 600; cursor: pointer; }
+    @keyframes fadein { from { opacity: 0; transform: translateY(-4px); } }
+
+    /* leads table */
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    .filters input { font: 12.5px inherit; font-family: inherit; background: var(--card2); border: 1px solid var(--line); color: var(--ink); border-radius: 9px;
+        padding: 6px 10px; outline: none; margin-left: auto; width: 180px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; font-weight: 500; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 8px; }
+    td { padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
+    tr.row { cursor: pointer; }
+    tr.row:hover td { background: var(--card2); }
+    tr.row.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+    td small { display: block; color: var(--sub); font-size: 11px; }
+    .src { display: inline-flex; gap: 5px; align-items: center; font-size: 11.5px; color: var(--sub); }
+    .src i { width: 7px; height: 7px; border-radius: 50%; }
+    .stage { font-size: 11px; font-weight: 600; border-radius: 20px; padding: 2px 8px; white-space: nowrap; }
+    .tablewrap { max-height: 380px; overflow: auto; }
+    td.when { color: var(--faint); font: 11.5px ui-monospace, monospace; white-space: nowrap; }
+
+    /* meetings */
+    .meet { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px; cursor: pointer; }
+    .meet:first-child { border-top: 0; }
+    .meet .day { width: 42px; flex: none; text-align: center; border-radius: 9px; background: var(--card3); padding: 4px 0; }
+    .meet .day b { display: block; font-size: 15px; } .meet .day small { font-size: 10px; color: var(--sub); text-transform: uppercase; }
+    .meet .w { flex: 1; min-width: 0; } .meet .w small { display: block; color: var(--sub); font-size: 11px; }
+    .meet.new { animation: glowin 1.6s; }
+    @keyframes glowin { 0% { background: color-mix(in srgb, var(--c-win) 25%, transparent); } 100% { background: transparent; } }
+    .note { font-size: 11.5px; color: var(--faint); margin-top: 18px; line-height: 1.5; }
+
+    @media (max-width: 640px) { .grid { gap: 22px; } }
+    @media (max-width: 1100px) {
+        .s3 { grid-column: span 6; } .s4, .s5, .s7, .s8 { grid-column: span 12; }
+    }
+    @media (max-width: 640px) {
+        main { padding: 12px 16px 40px; }
+        .s3 { grid-column: span 12; }
+        #dept { height: 760px; flex-basis: 760px; }
+        #agent { left: 10px; right: 10px; width: auto; }
+        .hide-sm { display: none; }
+        .filters input { width: 100%; margin-left: 0; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="salesdesk.html" class="active">Outbound desk</a>
+</nav>
+
+<main id="page">
+    <div class="top">
+        <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></div>
+        <h1>Outbound desk<small>Ashgrove · dispatch software for field-service teams · five agents, two people</small></h1>
+        <div class="grow"></div>
+        <div class="clock" id="clock"><span class="live"></span><span id="clockText">Tue 09:00</span></div>
+        <div class="seg" id="speed"><button data-s="0">Pause</button><button data-s="1" class="on">1×</button><button data-s="4">4×</button><button data-s="15">15×</button></div>
+        <button class="btn" id="theme">Light</button>
+    </div>
+
+    <svg id="wires" aria-hidden="true"></svg>
+    <div class="grid">
+        <div class="card kpi s3" data-wire="kLeads"><div class="lab"><i style="background:var(--c-lead)"></i>New leads · 30 days</div><div id="kLeads"></div></div>
+        <div class="card kpi s3" data-wire="kReplies"><div class="lab"><i style="background:var(--c-mail)"></i>Replies · 30 days</div><div id="kReplies"></div></div>
+        <div class="card kpi s3" data-wire="kMeetings"><div class="lab"><i style="background:var(--c-call)"></i>Meetings booked · 30 days</div><div id="kMeetings"></div></div>
+        <div class="card kpi s3" data-wire="kPipe"><div class="lab"><i style="background:var(--c-win)"></i>Open pipeline</div><div id="kPipe"></div></div>
+
+        <div class="card s8 deptcard" data-wire="dept">
+            <h2>The department <span class="pill" id="deptPill">5 agents running</span><span class="grow"></span>
+                <span class="legend hide-sm"><span><i style="background:var(--c-team)"></i>people approve</span><span><i style="background:var(--c-win)"></i>outcome</span></span></h2>
+            <p class="sub" id="deptSub">Leads travel left to right. Click an agent to see what it did today or to pause it.</p>
+            <div id="dept"></div>
+            <div id="agent"></div>
+        </div>
+
+        <div class="card s4" data-wire="queue">
+            <h2>Waiting for your approval <span class="pill" id="qCount">0</span><span class="grow"></span>
+                <button class="btn ghost" id="approveHigh" title="Approve every draft scored 80 or more">Approve ≥ 80</button></h2>
+            <p class="sub">Nothing goes out until someone on the team says yes.</p>
+            <div class="queue" id="queue"></div>
+            <div id="draft"></div>
+            <label class="auto"><input type="checkbox" id="auto"> Auto-approve drafts scored 90 or more</label>
+        </div>
+
+        <div class="card s4" data-wire="funnel">
+            <h2>Funnel · 30 days</h2>
+            <p class="sub">From a found contact to a booked meeting.</p>
+            <div class="funnel" id="funnel"></div>
+        </div>
+        <div class="card s5" data-wire="daily">
+            <h2>Replies and meetings per day</h2>
+            <p class="sub">Last 30 days, today still counting.</p>
+            <div class="chart" id="cDaily"></div>
+        </div>
+        <div class="card s3" data-wire="pipe">
+            <h2>Pipeline by stage</h2>
+            <p class="sub">Yearly contract value, €.</p>
+            <div id="cPipe"></div>
+        </div>
+
+        <div class="card s8" data-wire="lanes">
+            <div class="jhead">
+                <div class="who"><b id="jName">—</b><small id="jSub"></small></div>
+                <div class="grow"></div>
+                <span class="pill" id="jStage"></span>
+            </div>
+            <div id="lanes"></div>
+        </div>
+        <div class="card s4" data-wire="feed">
+            <h2>Activity <span class="grow"></span><span class="pill" id="feedCount"></span></h2>
+            <p class="sub">What the agents and the team did, newest first.</p>
+            <ul class="feed" id="feed"></ul>
+        </div>
+
+        <div class="card s8" data-wire="table">
+            <h2>Leads</h2>
+            <div class="filters" id="filters"></div>
+            <div class="tablewrap"><table><thead><tr><th>Contact</th><th class="hide-sm">Source</th><th>Score</th><th>Stage</th><th class="hide-sm">Last touch</th></tr></thead>
+                <tbody id="rows"></tbody></table></div>
+        </div>
+        <div class="card s4" data-wire="meetings">
+            <h2>Upcoming meetings <span class="grow"></span><span class="pill" id="meetCount"></span></h2>
+            <p class="sub">Booked into Mara's and Tom's calendars by the calling agent.</p>
+            <div id="meetings"></div>
+            <h2 style="margin-top:18px">New leads per week</h2>
+            <div class="chart" id="cWeeks" style="height:190px"></div>
+        </div>
+    </div>
+    <p class="note">Invented company, people and numbers; nothing is sent anywhere. The agents are a seeded simulation that runs in this page —
+        the point is the dashboard: a department graph (NGraph layered), a lead's handoffs (HandoffLanes), TrendStat, LineChart, BarChart,
+        DonutChart. <code>?theme=light&amp;live=0&amp;lead=&amp;agent=&amp;auto=1&amp;t=HH:MM</code></p>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+    const J = window.JSNGraph;
+    const {NGraph, Theme, TrendStat, LineChart, BarChart, DonutChart, HandoffLanes, ChartTheme, Random} = J;
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+    let light = params.get('theme') === 'light';
+    document.body.classList.toggle('light', light);
+
+    // ==== the department ==============================================================================================
+    const AGENTS = {
+        leadgen: {label: 'Lead finder', role: 'Lead generation agent', col: '--c-lead', glyph: 'L',
+            text: 'Searches company registers, job boards and LinkedIn for field-service firms with 10–250 technicians, finds the person who runs dispatch and checks the address.'},
+        seo: {label: 'Search agent', role: 'SEO · AEO · GEO agent', col: '--c-seo', glyph: 'S',
+            text: 'Writes and updates articles, checks which questions people ask Google and chat assistants about scheduling, and watches whether Ashgrove gets cited in the answers.'},
+        ads: {label: 'Ads agent', role: 'Meta Ads agent', col: '--c-ads', glyph: 'A',
+            text: 'Runs the paid campaigns: tries new creatives, moves budget to the ad sets that bring demo requests, pauses what only brings clicks.'},
+        team: {label: 'Team review', role: 'Mara Lind · Tom Okafor', col: '--c-team', glyph: '✓',
+            text: 'Every first email is drafted by the agents and read by a person before it goes out. Approve, edit or skip it in the queue on the right.'},
+        mail: {label: 'Email agent', role: 'Cold email agent', col: '--c-mail', glyph: 'E',
+            text: 'Sends the approved first email from Mara\'s mailbox, writes two short follow-ups if there is no answer, and sorts the replies (interested / later / no).'},
+        call: {label: 'Calling agent', role: 'AI calling agent', col: '--c-call', glyph: 'C',
+            text: 'Calls people who replied or asked for a demo, asks the four qualifying questions (team size, current tool, timing, who decides) and books a meeting into a free slot.'}
+    };
+    const OUTCOMES = {
+        replied: {label: 'Replied', col: '--c-mail'},
+        qualified: {label: 'Qualified', col: '--c-call'},
+        meeting: {label: 'Meeting', col: '--c-win'},
+        pipeline: {label: 'Pipeline', col: '--c-win'}
+    };
+    const WIRES = [
+        ['leadgen', 'team'], ['team', 'mail'], ['mail', 'replied'], ['seo', 'replied'], ['ads', 'replied'],
+        ['replied', 'call'], ['call', 'qualified'], ['qualified', 'meeting'], ['meeting', 'pipeline']
+    ];
+    const COLUMN = {leadgen: 0, seo: 0, ads: 0, team: 1, mail: 2, replied: 3, call: 4, qualified: 5, meeting: 6, pipeline: 7};
+
+    // ---- glyphs, drawn centred at 0,0 in `s` --------------------------------------------------------------------
+    const ICONS = {
+        leadgen: (c, s) => { c.beginPath(); c.arc(-s * .08, -s * .08, s * .26, 0, 7); c.stroke(); c.beginPath(); c.moveTo(s * .12, s * .12); c.lineTo(s * .34, s * .34); c.stroke(); },
+        seo: (c, s) => { c.beginPath(); c.arc(0, 0, s * .32, 0, 7); c.stroke(); c.beginPath(); c.ellipse(0, 0, s * .14, s * .32, 0, 0, 7); c.stroke();
+            c.beginPath(); c.moveTo(-s * .32, 0); c.lineTo(s * .32, 0); c.stroke(); },
+        ads: (c, s) => { c.beginPath(); c.moveTo(-s * .3, -s * .1); c.lineTo(-s * .08, -s * .1); c.lineTo(s * .26, -s * .3); c.lineTo(s * .26, s * .3);
+            c.lineTo(-s * .08, s * .1); c.lineTo(-s * .3, s * .1); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(-s * .16, s * .1); c.lineTo(-s * .1, s * .32); c.stroke(); },
+        team: (c, s) => { c.beginPath(); c.arc(-s * .12, -s * .12, s * .12, 0, 7); c.stroke(); c.beginPath(); c.arc(s * .16, -s * .08, s * .1, 0, 7); c.stroke();
+            c.beginPath(); c.arc(-s * .12, s * .28, s * .22, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); c.beginPath(); c.arc(s * .18, s * .28, s * .17, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); },
+        mail: (c, s) => { c.strokeRect(-s * .32, -s * .22, s * .64, s * .44); c.beginPath(); c.moveTo(-s * .32, -s * .2); c.lineTo(0, s * .06); c.lineTo(s * .32, -s * .2); c.stroke(); },
+        call: 'phone',
+        replied: (c, s) => { c.beginPath(); c.moveTo(-s * .3, -s * .24); c.lineTo(s * .3, -s * .24); c.lineTo(s * .3, s * .12); c.lineTo(-s * .02, s * .12); c.lineTo(-s * .18, s * .3);
+            c.lineTo(-s * .16, s * .12); c.lineTo(-s * .3, s * .12); c.closePath(); c.stroke(); },
+        qualified: (c, s) => { c.beginPath(); c.arc(0, 0, s * .32, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-s * .14, 0); c.lineTo(-s * .03, s * .12); c.lineTo(s * .16, -s * .1); c.stroke(); },
+        meeting: (c, s) => { c.strokeRect(-s * .3, -s * .22, s * .6, s * .52); c.beginPath(); c.moveTo(-s * .3, -s * .06); c.lineTo(s * .3, -s * .06);
+            c.moveTo(-s * .14, -s * .32); c.lineTo(-s * .14, -s * .14); c.moveTo(s * .14, -s * .32); c.lineTo(s * .14, -s * .14); c.stroke();
+            c.fillRect(-s * .06, s * .04, s * .12, s * .12); },
+        pipeline: (c, s) => { c.fillRect(-s * .3, s * .04, s * .14, s * .26); c.fillRect(-s * .07, -s * .1, s * .14, s * .4); c.fillRect(s * .16, -s * .3, s * .14, s * .6); }
+    };
+
+    // ==== seeded data ================================================================================================
+    const R = new Random(20270112);
+    const FIRST = ['Hanna', 'Jonas', 'Leila', 'Marek', 'Sofia', 'Daniel', 'Ines', 'Pavel', 'Greta', 'Omar', 'Clara', 'Felix', 'Nadia', 'Ruben', 'Elif', 'Jakob',
+        'Marta', 'Theo', 'Yara', 'Lukas', 'Amira', 'Viktor', 'Paula', 'Emre', 'Lena', 'Mats', 'Zoe', 'Karim', 'Ida', 'Bastian', 'Noor', 'Simon'];
+    const LAST = ['Brandt', 'Kovač', 'Moreau', 'Lindqvist', 'Haddad', 'Novak', 'Petersen', 'Ruiz', 'Okonkwo', 'Schäfer', 'Varga', 'Berg', 'Duarte', 'Falk',
+        'Yilmaz', 'Hartmann', 'Costa', 'Nyberg', 'Ahmadi', 'Weiss', 'Lambert', 'Kraus', 'Sørensen', 'Marini'];
+    const FIRMS = [['Nordkamp', 'Heating & Cooling'], ['Riverside', 'Plumbing'], ['Alpenlift', 'Elevator Service'], ['Sunfield', 'Solar Installations'],
+        ['Brightwell', 'Facility Services'], ['Kessel & Sohn', 'HVAC'], ['Greenline', 'Pest Control'], ['Harbour', 'Fire Safety'], ['Oakridge', 'Roofing'],
+        ['Meridian', 'Electrical'], ['Clearwater', 'Water Treatment'], ['Stonegate', 'Security Systems'], ['Lindenhof', 'Garden Care'], ['Voltwerk', 'EV Chargers'],
+        ['Fjordline', 'Heat Pumps'], ['Copperleaf', 'Plumbing & Gas'], ['Hillcrest', 'Window Cleaning'], ['Tidemark', 'Marine Service'], ['Ironbridge', 'Lift Maintenance'],
+        ['Westwind', 'Ventilation'], ['Bluepeak', 'Refrigeration'], ['Amberfield', 'Building Automation'], ['Northgate', 'Cleaning'], ['Silverton', 'Boiler Service']];
+    const TITLES = ['Head of Operations', 'Dispatch Manager', 'Service Director', 'COO', 'Managing Director', 'Field Service Lead', 'Operations Manager'];
+    const TOOLS = ['spreadsheets', 'a whiteboard and WhatsApp', 'an old ERP module', 'paper job cards', 'a calendar shared in Outlook'];
+    const HOOKS = [
+        (l) => `saw you are hiring ${l.hiring} more technicians in ${l.city}`,
+        (l) => `noticed ${l.company} now covers ${l.city} as well`,
+        (l) => `read your post about same-day call-outs`,
+        (l) => `saw your team still books jobs over ${l.tool}`,
+        (l) => `came across your new maintenance contracts page`
+    ];
+    const CITIES = ['Leipzig', 'Graz', 'Malmö', 'Utrecht', 'Lyon', 'Aarhus', 'Brno', 'Bremen', 'Ghent', 'Porto', 'Basel', 'Gdańsk'];
+    const STAGES = {
+        review: {label: 'In review', col: '--c-team'}, contacted: {label: 'Contacted', col: '--c-mail'}, replied: {label: 'Replied', col: '--c-mail'},
+        qualified: {label: 'Qualified', col: '--c-call'}, meeting: {label: 'Meeting', col: '--c-win'}, lost: {label: 'Not now', col: '--faint'},
+        skipped: {label: 'Skipped', col: '--faint'}
+    };
+    const SOURCES = {outbound: {label: 'Outbound', col: '--c-lead'}, seo: {label: 'Search', col: '--c-seo'}, ads: {label: 'Meta Ads', col: '--c-ads'}};
+    const DEAL = 9600;
+
+    const S = {
+        minute: 9 * 60, leads: new Map(), feed: [], meetings: [], paused: new Set(), auto: params.get('auto') === '1',
+        selDraft: null, selLead: null, editing: false, filter: 'all', search: '', seq: 0, pulse: new Map(),
+        today: {leads: 0, replies: 0, meetings: 0, sent: 0, calls: 0, byAgent: {}}
+    };
+    const DAYS = 30;
+    const dayNames = [];
+    const BASE = new Date(Date.UTC(2027, 0, 12));
+    for (let i = DAYS - 1; i >= 0; i--) {
+        const d = new Date(BASE.getTime() - i * 864e5);
+        dayNames.push(d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'}));
+    }
+    const weekday = (i) => new Date(BASE.getTime() - (DAYS - 1 - i) * 864e5).getUTCDay();
+
+    // daily history; index DAYS - 1 = today (counted live)
+    const H = {leads: [], replies: [], meetings: [], src: {outbound: [], seo: [], ads: []}, prev: {}};
+    for (let i = 0; i < DAYS; i++) {
+        const wk = weekday(i), workday = wk !== 0 && wk !== 6, ramp = 0.8 + 0.4 * (i / DAYS);
+        const out = i === DAYS - 1 ? 0 : workday ? Math.round(R.range(30, 44) * ramp) : R.int(0, 3);
+        const seo = i === DAYS - 1 ? 0 : Math.round(R.range(workday ? 3 : 1, workday ? 8 : 4) * ramp);
+        const ads = i === DAYS - 1 ? 0 : Math.round(R.range(workday ? 4 : 2, workday ? 10 : 6) * ramp);
+        H.src.outbound.push(out); H.src.seo.push(seo); H.src.ads.push(ads);
+        H.leads.push(out + seo + ads);
+        H.replies.push(i === DAYS - 1 ? 0 : Math.round((workday ? R.range(2.5, 6.5) : R.range(0, 2)) * ramp + (seo + ads) * 0.18));
+        H.meetings.push(i === DAYS - 1 ? 0 : Math.round((workday ? R.range(0, 2.6) : R.range(0, .7)) * ramp));
+    }
+    const sum = (a) => a.reduce((x, y) => x + y, 0);
+    H.prev = {leads: Math.round(sum(H.leads) * 1.02), replies: Math.round(sum(H.replies) * .86), meetings: Math.round(sum(H.meetings) * .8)};
+    const HIST_CONTACTED = Math.round(sum(H.src.outbound) * 0.86), HIST_QUAL = Math.round(sum(H.replies) * 0.45);
+
+    // ---- leads ------------------------------------------------------------------------------------------------------
+    function makeLead(source, stage, minute) {
+        const [firm, trade] = R.pick(FIRMS), first = R.pick(FIRST), last = R.pick(LAST);
+        const l = {
+            id: `L${++S.seq}`, first, last, name: `${first} ${last}`, title: R.pick(TITLES), company: `${firm} ${trade}`, firm, trade,
+            city: R.pick(CITIES), techs: R.int(12, 180), hiring: R.int(2, 9), tool: R.pick(TOOLS), source, stage,
+            score: Math.round(Math.max(38, Math.min(98, R.normal(source === 'outbound' ? 72 : 80, 13)))), found: minute, touched: minute,
+            history: [], meetingAt: null, value: Math.round((DEAL * R.range(.6, 1.9)) / 100) * 100, followups: 0
+        };
+        l.email = `${first.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}@${firm.toLowerCase().replace(/[^a-z]/g, '')}.example`;
+        l.hook = R.pick(HOOKS)(l);
+        l.draft = draftFor(l);
+        S.leads.set(l.id, l);
+        return l;
+    }
+    function draftFor(l) {
+        return {
+            subject: `${l.firm}: fewer phone calls per job?`,
+            body: `Hi ${l.first},\n\nI ${l.hook}. Teams of around ${l.techs} technicians usually lose an hour a day per dispatcher re-planning by phone.\n\n` +
+                `Ashgrove plans the day from the jobs and the people on shift and tells each technician the next stop on their phone. ` +
+                `Companies in ${l.trade.toLowerCase()} cut their re-planning by about half in the first month.\n\nWorth 20 minutes next week?\n\nMara Lind\nAshgrove`,
+            marks: [l.hook, `${l.techs} technicians`, l.trade.toLowerCase()]
+        };
+    }
+    function log(agent, text, lead = null, at = S.minute) {
+        S.feed.unshift({agent, text, lead: lead?.id ?? null, at});
+        if (S.feed.length > 160) S.feed.length = 160;
+        if (lead) { lead.history.push({agent, text, at}); lead.touched = at; }
+        S.today.byAgent[agent] = (S.today.byAgent[agent] ?? 0) + 1;
+        dirty.feed = true;
+        flow(lead && lead.id === S.selLead ? ['feed', 'lanes'] : ['feed'], AGENTS[agent].col);
+    }
+
+    // a morning's state: earlier leads in every stage, a few drafts already waiting
+    const START = S.minute;
+    for (let i = 0; i < 46; i++) {
+        const src = R.chance(.62) ? 'outbound' : R.chance(.5) ? 'seo' : 'ads';
+        const t = START - R.int(60 * 24, 60 * 24 * 12);
+        const roll = R.next();
+        let stage = src === 'outbound'
+            ? roll < .5 ? 'contacted' : roll < .64 ? 'replied' : roll < .78 ? 'qualified' : roll < .88 ? 'meeting' : 'lost'
+            : roll < .25 ? 'replied' : roll < .55 ? 'qualified' : roll < .75 ? 'meeting' : 'lost';
+        const l = makeLead(src, stage, t);
+        backfill(l, t);
+    }
+    for (let i = 0; i < 6; i++) {
+        const l = makeLead('outbound', 'review', START - R.int(5, 90));
+        l.history.push({agent: 'leadgen', text: `found ${l.name}, ${l.title} at ${l.company} (${l.techs} technicians)`, at: l.found});
+        l.history.push({agent: 'mail', text: 'drafted a first email · waiting for review', at: l.found + 2});
+        S.feed.push({agent: 'leadgen', text: `found <b data-lead="${l.id}">${esc(l.name)}</b>, ${esc(l.title)} at ${esc(l.company)}`, lead: l.id, at: l.found});
+    }
+    S.feed.sort((a, b) => b.at - a.at);
+    function backfill(l, t) {
+        const order = ['found', 'contacted', 'replied', 'qualified', 'meeting'];
+        const reach = l.stage === 'lost' ? 'replied' : l.stage;
+        let at = t;
+        const push = (agent, text) => { l.history.push({agent, text, at}); at += R.int(30, 60 * 20); };
+        if (l.source === 'outbound') {
+            push('leadgen', `found ${l.name}, ${l.title} at ${l.company} (${l.techs} technicians)`);
+            push('team', 'Mara approved the first email');
+            push('mail', 'sent the first email');
+        } else if (l.source === 'seo') {
+            push('seo', `${l.name} asked for a demo after reading "Scheduling 40 technicians without a whiteboard"`);
+        } else {
+            push('ads', `${l.name} filled in the demo form from the "Same-day call-outs" ad`);
+        }
+        if (order.indexOf(reach) >= 2 && l.source === 'outbound') push('mail', 'got a reply: "Interested, call me Thursday"');
+        if (order.indexOf(reach) >= 3) push('call', `qualified on the phone: ${l.techs} technicians, uses ${l.tool}, wants to decide this quarter`);
+        if (reach === 'meeting') {
+            const slot = upcomingSlot();
+            l.meetingAt = slot;
+            S.meetings.push({lead: l.id, at: slot, isNew: false});
+            push('call', `booked a meeting with ${['Mara', 'Tom'][slot.who]} for ${slotText(slot)}`);
+        }
+        if (l.stage === 'lost') push('call', 'called: "not before summer" · back in the nurture list');
+        // squeeze the story between finding and a last touch before this morning
+        const end = START - R.int(20, 60 * 24 * 3), span = Math.max(1, at - t);
+        for (const h of l.history) h.at = Math.round(t + ((h.at - t) / span) * Math.max(10, end - t));
+        l.touched = l.history[l.history.length - 1].at;
+        for (const h of l.history) if (h.at > START - 60 * 24) S.feed.push({agent: h.agent, text: h.text, lead: l.id, at: h.at});
+    }
+    function upcomingSlot() {
+        const day = R.pick([0, 1, 2, 5, 6, 7]), h = R.pick([9, 10, 11, 13, 14, 15, 16]), m = R.pick([0, 30]);
+        return {day, h, m, who: R.int(0, 1)};
+    }
+    function slotText(s) {
+        const d = new Date(BASE.getTime() + (s.day + 1) * 864e5);
+        return `${d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'})}, ${String(s.h).padStart(2, '0')}:${String(s.m).padStart(2, '0')}`;
+    }
+
+    // ==== widgets ====================================================================================================
+    const wTheme = () => (light ? 'light' : 'dark');
+    const chartTheme = () => ({...(light ? ChartTheme.light : ChartTheme.dark), background: css('--card')});
+    const graphTheme = () => ({...(light ? Theme.light : Theme.dark), background: css('--card')});
+
+    const kpis = {
+        leads: new TrendStat($('kLeads'), {theme: wTheme(), deltaText: 'vs. previous 30 days', deltaMode: 'percent', color: css('--c-lead'), size: 30}),
+        replies: new TrendStat($('kReplies'), {theme: wTheme(), deltaText: 'vs. previous 30 days', deltaMode: 'percent', color: css('--c-mail'), size: 30}),
+        meetings: new TrendStat($('kMeetings'), {theme: wTheme(), deltaText: 'vs. previous 30 days', color: css('--c-call'), size: 30}),
+        pipe: new TrendStat($('kPipe'), {theme: wTheme(), deltaText: 'since Monday', deltaMode: 'percent', color: css('--c-win'), size: 30,
+            format: (v) => `€${(v / 1000).toFixed(v >= 1e5 ? 0 : 1)}k`})
+    };
+    const daily = new LineChart($('cDaily'), {theme: chartTheme(), xLabels: dayNames, legend: true, yFormat: (v) => String(Math.round(v))});
+    const weeks = new BarChart($('cWeeks'), {theme: chartTheme(), mode: 'stacked', legend: true, rotateLabels: 0, yFormat: (v) => String(Math.round(v))});
+    const pipe = new DonutChart($('cPipe'), {theme: wTheme(), legend: 'below', centerLabel: 'open', size: 170,
+        format: (v) => `€${Math.round(v / 1000)}k`});
+    const lanes = new HandoffLanes($('lanes'), {theme: wTheme(), cardWidth: 118, columnWidth: 136, labelWidth: 176, ariaLabel: 'Handoffs of one lead',
+        statusText: {idle: 'Not started', running: 'In progress', waiting: 'Waiting for a person', done: 'Meeting booked', failed: 'Stopped'}});
+
+    // ---- department graph ------------------------------------------------------------------------------------------
+    const ids = [...Object.keys(AGENTS), ...Object.keys(OUTCOMES)];
+    const nodeLabel = (id) => (AGENTS[id] ?? OUTCOMES[id]).label;
+    const nodeColor = (id) => css((AGENTS[id] ?? OUTCOMES[id]).col);
+    const phone = matchMedia('(max-width: 640px)').matches;   // columns become rows on a phone
+    if (phone) $('deptSub').textContent = 'Leads travel top to bottom. Tap an agent to see what it did today or to pause it.';
+    const graph = new NGraph($('dept'), {
+        theme: graphTheme(), layoutMode: 'layered', edgeStyle: phone ? 'line' : 'curve', grid: false, detailPanel: false, draggable: false,
+        labelCollision: false, glow: {nodes: 10, edges: 3}, edgeColor: 'source', labelStyle: 'pill',
+        layeredLayout: phone ? {direction: 'down', marginX: 50, marginY: 40, maxSpacing: 120} : {marginX: 60, marginY: 50, maxSpacing: 130},
+        tooltip: (n) => tooltipFor(n.id), edgeTooltip: false,
+        styleNode: (n) => {
+            const id = n.id, isAgent = !!AGENTS[id], paused = S.paused.has(id), on = (S.pulse.get(id) ?? 0) > 0;
+            return {
+                shape: 'circle', radius: isAgent ? 25 : 19, color: nodeColor(id), icon: ICONS[id],
+                fill: isAgent ? undefined : css('--card2'), iconColor: nodeColor(id),
+                opacity: paused ? .38 : 1, glow: on ? 22 : isAgent ? 10 : 4,
+                badge: id === 'team' ? queue().length || null : null, badgeColor: css('--bad'),
+                ring: id === S.agentOpen ? {color: nodeColor(id), width: 2.5, gap: 3} : null
+            };
+        },
+        styleEdge: (e) => ({color: nodeColor(e.source.id), width: 1.4 + 3.2 * (edgeBase[e.id] ?? .2), opacity: S.paused.has(e.source.id) ? .25 : .9})
+    });
+    const edgeBase = {}, edgeKick = {};
+    graph.setData(
+        ids.map((id) => ({id, label: nodeLabel(id), ring: COLUMN[id], status: 'ok', sublabel: ''})),
+        WIRES.map(([a, b]) => ({id: `${a}>${b}`, source: a, target: b, directed: true, animated: true, load: .2}))
+    );
+    function tooltipFor(id) {
+        if (AGENTS[id]) return `${AGENTS[id].label} — ${AGENTS[id].role}${S.paused.has(id) ? ' · paused' : ''}\nClick for details`;
+        const n = {replied: S.today.replies, qualified: countStage('qualified'), meeting: S.today.meetings, pipeline: null}[id];
+        return id === 'pipeline' ? `Open pipeline €${Math.round(pipelineValue() / 1000)}k` : `${nodeLabel(id)} · ${n} ${id === 'qualified' ? 'open' : 'today'}`;
+    }
+    const fitGraph = () => graph.fit({padding: 34, maxScale: 1.3});
+    graph.on('layoutSettle', fitGraph);
+    new ResizeObserver(() => requestAnimationFrame(fitGraph)).observe($('dept'));
+    graph.on('nodeClick', (n) => openAgent(n && AGENTS[n.id] ? n.id : null));
+    const kick = (...edgeIds) => { for (const e of edgeIds) edgeKick[e] = 1; };
+    const pulse = (id) => S.pulse.set(id, 3);
+
+    // ==== the simulation =============================================================================================
+    const dirty = {feed: true, queue: true, table: true, kpi: true, journey: true, meetings: true, graph: true};
+    const P = {leadgen: .075, seo: .009, ads: .013, reply: .0016, call: .035, follow: .006};
+
+    function step() {
+        S.minute++;
+        const m = S.minute, hour = Math.floor(m / 60) % 24, workHours = hour >= 8 && hour < 18;
+        if (!S.paused.has('leadgen') && R.chance(workHours ? P.leadgen : P.leadgen * .15)) {
+            const l = makeLead('outbound', 'review', m);
+            log('leadgen', `found <b data-lead="${l.id}">${esc(l.name)}</b>, ${esc(l.title)} at ${esc(l.company)}`, l);
+            S.today.leads++; H.src.outbound[DAYS - 1]++; H.leads[DAYS - 1]++;
+            kick('leadgen>team'); pulse('leadgen'); flow(['kLeads', 'queue', 'table', 'funnel'], '--c-lead');
+            l.history.push({agent: 'mail', text: 'drafted a first email · waiting for review', at: m});
+            if (S.auto && l.score >= 90) approve(l, 'auto');
+            dirty.queue = dirty.table = dirty.kpi = true;
+        }
+        // the people on the team clear the queue between other work; the page visitor is the third pair of eyes
+        const waiting = queue();
+        if (workHours && waiting.length > 4 && R.chance(.02 + waiting.length * .004)) {
+            const pickL = waiting.find((x) => x.id !== S.selDraft);
+            if (pickL) approve(pickL, R.pick(['Mara', 'Tom']));
+        }
+        for (const src of ['seo', 'ads']) {
+            if (!S.paused.has(src) && R.chance(workHours ? P[src] : P[src] * .4)) {
+                const l = makeLead(src, 'replied', m);
+                log(src, src === 'seo'
+                    ? `<b data-lead="${l.id}">${esc(l.name)}</b> (${esc(l.company)}) asked for a demo after ${R.pick(['a ChatGPT answer cited the pricing guide', 'reading "Scheduling 40 technicians without a whiteboard"', 'a Google search for "dispatch software HVAC"'])}`
+                    : `<b data-lead="${l.id}">${esc(l.name)}</b> (${esc(l.company)}) filled in the demo form from the "${R.pick(['Same-day call-outs', 'No more whiteboard', 'Route in one tap'])}" ad`, l);
+                S.today.leads++; S.today.replies++; H.src[src][DAYS - 1]++; H.leads[DAYS - 1]++; H.replies[DAYS - 1]++;
+                kick(`${src}>replied`); pulse(src); pulse('replied'); flow(['kLeads', 'kReplies', 'table', 'funnel', 'daily'], AGENTS[src].col);
+                dirty.table = dirty.kpi = true;
+            }
+        }
+        if (!S.paused.has('seo') && R.chance(.003)) {
+            log('seo', R.pick(['published "What a dispatcher really does all day" · 1,840 words', 'Ashgrove now cited in 3 of 10 AI answers for "field service scheduling"',
+                'updated the pricing page FAQ for answer engines', 'ranked #4 for "technician scheduling app" (was #9)']));
+            pulse('seo');
+        }
+        if (!S.paused.has('ads') && R.chance(.004)) {
+            log('ads', R.pick(['moved €40/day from ad set "Plumbers DE" to "HVAC AT" (cost per demo €61 → €44)', 'paused creative B: many clicks, no forms',
+                'started a test: video vs. carousel for "Route in one tap"', 'lowered the bid cap on weekends']));
+            pulse('ads');
+        }
+        if (!S.paused.has('mail')) {
+            for (const l of S.leads.values()) {
+                if (l.stage !== 'contacted') continue;
+                const age = m - l.touched;
+                if (R.chance(P.reply * (workHours ? 1 : .3))) {
+                    l.stage = 'replied';
+                    log('mail', `<b data-lead="${l.id}">${esc(l.name)}</b> replied: "${R.pick(['Sounds interesting, call me', 'Can you send pricing? Happy to talk', 'We are looking at tools right now', 'Tomorrow after 2 works'])}"`, l);
+                    S.today.replies++; H.replies[DAYS - 1]++;
+                    kick('mail>replied'); pulse('mail'); pulse('replied'); flow(['kReplies', 'daily', 'table', 'funnel'], '--c-mail');
+                    dirty.table = dirty.kpi = true;
+                } else if (age > 240 && l.followups < 2 && R.chance(P.follow)) {
+                    l.followups++;
+                    log('mail', `sent follow-up ${l.followups} of 2 to <b data-lead="${l.id}">${esc(l.name)}</b>`, l);
+                    pulse('mail');
+                }
+            }
+        }
+        if (!S.paused.has('call') && workHours) {
+            const callable = R.chance(P.call) ? [...S.leads.values()].filter((l) => l.stage === 'replied' && m - l.touched >= 12).sort((a, b) => a.touched - b.touched) : [];
+            for (const l of callable) {
+                S.today.calls++;
+                flow(['table'], '--c-call');
+                kick('replied>call'); pulse('call');
+                if (R.chance(.55)) {
+                    l.stage = 'qualified';
+                    log('call', `called <b data-lead="${l.id}">${esc(l.name)}</b> (${R.int(3, 9)} min): ${l.techs} technicians, uses ${esc(l.tool)}, decides with ${R.pick(['the owner', 'the COO', 'their finance lead'])}`, l);
+                    kick('call>qualified'); pulse('qualified');
+                    if (R.chance(.4)) book(l);
+                } else {
+                    l.stage = 'lost';
+                    log('call', `called <b data-lead="${l.id}">${esc(l.name)}</b>: "${R.pick(['not before summer', 'just signed with someone else', 'too small for this yet'])}" · moved to nurture`, l);
+                }
+                dirty.table = dirty.kpi = true;
+                break;
+            }
+            if (R.chance(.004)) {
+                const l = [...S.leads.values()].find((x) => x.stage === 'qualified' && m - x.touched > 45);
+                if (l) book(l);
+            }
+        }
+        for (const [k, v] of S.pulse) S.pulse.set(k, Math.max(0, v - 1));
+        if (S.selLead && S.leads.get(S.selLead)?.touched === m) dirty.journey = true;
+    }
+    function book(l) {
+        const slot = upcomingSlot();
+        l.stage = 'meeting'; l.meetingAt = slot;
+        S.meetings.push({lead: l.id, at: slot, isNew: true});
+        log('call', `booked <b data-lead="${l.id}">${esc(l.name)}</b> with ${['Mara', 'Tom'][slot.who]} for ${slotText(slot)} · invite sent`, l);
+        S.today.meetings++; H.meetings[DAYS - 1]++;
+        kick('qualified>meeting', 'meeting>pipeline'); pulse('meeting'); pulse('pipeline'); flow(['kMeetings', 'kPipe', 'pipe', 'meetings', 'daily', 'funnel'], '--c-win');
+        dirty.meetings = dirty.kpi = true;
+    }
+    function approve(l, by = 'you') {
+        if (l.stage !== 'review') return;
+        if (S.editing && S.selDraft === l.id) saveEdit(l);
+        l.stage = 'contacted';
+        S.today.sent++;
+        const who = by === 'you' ? 'You' : by;
+        log('team', by === 'auto' ? `The auto rule approved the draft to <b data-lead="${l.id}">${esc(l.name)}</b> (score ${l.score})`
+            : `${who} ${l.edited ? 'edited and approved' : 'approved'} the first email to <b data-lead="${l.id}">${esc(l.name)}</b>`, l);
+        log('mail', `sent "${esc(l.draft.subject)}" to ${esc(l.email)}`, l);
+        kick('team>mail'); pulse('team'); pulse('mail'); flow(['table', 'funnel'], '--c-team');
+        if (S.selDraft === l.id) S.selDraft = null;
+        dirty.queue = dirty.table = dirty.journey = dirty.graph = true;
+    }
+    function skip(l) {
+        if (l.stage !== 'review') return;
+        l.stage = 'skipped';
+        log('team', `You skipped <b data-lead="${l.id}">${esc(l.name)}</b> — ${R.pick(['already a customer of a partner', 'wrong person', 'company too small'])}`, l);
+        if (S.selDraft === l.id) S.selDraft = null;
+        dirty.queue = dirty.table = dirty.journey = dirty.graph = true;
+    }
+
+    // ==== derived numbers ============================================================================================
+    const queue = () => [...S.leads.values()].filter((l) => l.stage === 'review').sort((a, b) => b.score - a.score);
+    const countStage = (st) => [...S.leads.values()].filter((l) => l.stage === st).length;
+    const PIPE_STAGES = [['Meeting booked', 1], ['Discovery done', 1.4], ['Proposal sent', 1.1], ['Negotiation', .6]];
+    const PIPE_BASE = [0, 162000, 118000, 74000];
+    function pipelineValue() { return pipeSlices().reduce((a, s) => a + s.value, 0); }
+    function pipeSlices() {
+        const booked = [...S.leads.values()].filter((l) => l.stage === 'meeting').reduce((a, l) => a + l.value, 0);
+        const colors = [css('--c-call'), css('--c-mail'), css('--c-lead'), css('--c-win')];
+        return PIPE_STAGES.map(([label], i) => ({label, value: i === 0 ? booked : PIPE_BASE[i], color: colors[i]}));
+    }
+    let PIPE_MONDAY = 0;
+
+    // ==== rendering ==================================================================================================
+    const fmtTime = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const fmtWhen = (m) => {
+        const d = Math.floor(m / 1440) - Math.floor(S.minute / 1440);
+        return d === 0 ? fmtTime(((m % 1440) + 1440) % 1440) : d === -1 ? 'yesterday' : `${-d} days ago`;
+    };
+    const stagePill = (st) => {
+        const c = css(STAGES[st].col);
+        return `<span class="stage" style="background:color-mix(in srgb, ${c} 18%, transparent);color:${c}">${STAGES[st].label}</span>`;
+    };
+    const scoreCls = (s) => (s >= 80 ? 'hi' : s >= 65 ? 'mid' : 'lo');
+
+    function renderKpis() {
+        const meetings30 = sum(H.meetings), replies30 = sum(H.replies), leads30 = sum(H.leads);
+        kpis.leads.setValue(leads30, H.prev.leads, H.leads);
+        kpis.replies.setValue(replies30, H.prev.replies, H.replies);
+        kpis.meetings.setValue(meetings30, H.prev.meetings, H.meetings);
+        const pv = pipelineValue();
+        kpis.pipe.setValue(pv, PIPE_MONDAY, [PIPE_MONDAY * .97, PIPE_MONDAY, PIPE_MONDAY * 1.01, pv * .99, pv]);
+        daily.setSeries([
+            {name: 'Replies', y: H.replies, color: css('--c-mail'), width: 2, fill: [`${css('--c-mail')}44`, `${css('--c-mail')}00`], highlight: DAYS - 1},
+            {name: 'Meetings', y: H.meetings, color: css('--c-win'), width: 2, markers: 2, highlight: DAYS - 1}
+        ]);
+        pipe.setSlices(pipeSlices());
+        // weeks: 5 buckets of 6 days, the last one ends today
+        const wk = (a) => [0, 1, 2, 3, 4].map((w) => sum(a.slice(w * 6, w * 6 + 6)));
+        weeks.setData([{series: [
+            {name: 'Outbound', values: wk(H.src.outbound), color: css('--c-lead')},
+            {name: 'Search', values: wk(H.src.seo), color: css('--c-seo')},
+            {name: 'Ads', values: wk(H.src.ads), color: css('--c-ads')}
+        ]}], ['5 wk', '4 wk', '3 wk', '2 wk', 'this']);
+        const found = leads30, contacted = HIST_CONTACTED + S.today.sent, replied = replies30;
+        const qual = HIST_QUAL + countStage('qualified') + S.today.meetings, met = meetings30;
+        const F = [['Found', found, '--c-lead'], ['Contacted', contacted, '--c-mail'], ['Replied', replied, '--c-mail'], ['Qualified', qual, '--c-call'], ['Meeting', met, '--c-win']];
+        $('funnel').innerHTML = F.map(([label, v, col], i) => {
+            const w = Math.max(4, (v / found) * 100), conv = i === 0 ? '' : `${((v / F[i - 1][1]) * 100).toFixed(v / F[i - 1][1] < .1 ? 1 : 0)}%`;
+            return `<div class="fs"><span>${label}</span><div class="bar"><i style="width:${w}%;background:${css(col)}"></i><em${w < 18 ? ` class="out" style="left:calc(${w}% + 6px)"` : ''}>${v.toLocaleString('en')}</em></div><b>${conv}</b></div>`;
+        }).join('');
+    }
+
+    function renderQueue() {
+        const q = queue();
+        $('qCount').textContent = String(q.length);
+        $('approveHigh').disabled = !q.some((l) => l.score >= 80);
+        if (S.selDraft && !q.find((l) => l.id === S.selDraft)) S.selDraft = null;
+        if (!S.selDraft && q.length) S.selDraft = q[0].id;
+        $('queue').innerHTML = q.length ? q.map((l) => `<div class="qi${l.id === S.selDraft ? ' on' : ''}" data-q="${l.id}">
+            <div class="who"><b>${esc(l.name)} · ${esc(l.company)}</b><small>${esc(l.title)} · found ${fmtWhen(l.found)}</small></div>
+            <span class="score ${scoreCls(l.score)}">${l.score}</span></div>`).join('')
+            : '<div class="empty">All caught up — the lead finder is looking for more.</div>';
+        const l = S.selDraft ? S.leads.get(S.selDraft) : null;
+        if (!l) { $('draft').innerHTML = ''; S.editing = false; return; }
+        if (S.editing) return;
+        let body = esc(l.draft.body);
+        for (const mk of l.draft.marks) body = body.replace(esc(mk), `<mark>${esc(mk)}</mark>`);
+        $('draft').innerHTML = `<div class="draft">
+            <div class="meta"><span>To</span><b>${esc(l.name)} &lt;${esc(l.email)}&gt;</b><span>Subject</span><b>${esc(l.draft.subject)}</b></div>
+            <div class="body" id="draftBody">${body}</div>
+            <div class="why">Score ${l.score}: ${l.techs} technicians · ${esc(l.trade)} · ${esc(l.city)} · highlighted = what the agent personalised</div>
+            <div class="acts"><button class="btn primary" data-act="approve">Approve &amp; send</button><button class="btn" data-act="edit">Edit</button>
+                <button class="btn ghost" data-act="skip">Skip</button><span class="grow"></span><button class="btn ghost" data-act="follow">Follow lead →</button></div></div>`;
+    }
+    function saveEdit(l) {
+        const el = $('draftBody');
+        if (!el) return;
+        l.draft.body = el.innerText.replace(/\n{3,}/g, '\n\n');
+        l.draft.marks = [];
+        l.edited = true;
+        S.editing = false;
+    }
+    $('queue').addEventListener('click', (e) => {
+        const q = e.target.closest('[data-q]');
+        if (!q) return;
+        if (S.editing) { const l = S.leads.get(S.selDraft); if (l) saveEdit(l); }
+        S.selDraft = q.dataset.q; renderQueue();
+    });
+    $('draft').addEventListener('click', (e) => {
+        const act = e.target.closest('[data-act]')?.dataset.act, l = S.leads.get(S.selDraft);
+        if (!act || !l) return;
+        if (act === 'approve') approve(l);
+        if (act === 'skip') skip(l);
+        if (act === 'follow') followLead(l.id, true);
+        if (act === 'edit') {
+            if (S.editing) { saveEdit(l); renderQueue(); return; }
+            S.editing = true;
+            const b = $('draftBody');
+            b.textContent = l.draft.body; b.contentEditable = 'true'; b.focus();
+            e.target.textContent = 'Done';
+        }
+        flush();
+    });
+    $('approveHigh').onclick = () => { for (const l of queue()) if (l.score >= 80) approve(l); flush(); };
+    $('auto').checked = S.auto;
+    $('auto').onchange = (e) => {
+        S.auto = e.target.checked;
+        if (S.auto) for (const l of queue()) if (l.score >= 90) approve(l, 'auto');
+        flush();
+    };
+
+    let feedSeen;
+    function renderFeed() {
+        $('feedCount').textContent = `${S.feed.filter((f) => Math.floor(f.at / 1440) === Math.floor(S.minute / 1440)).length} today`;
+        const seen = feedSeen;
+        feedSeen = S.feed[0];
+        let fresh = seen !== undefined;
+        $('feed').innerHTML = S.feed.slice(0, 60).map((f) => { if (f === seen) fresh = false; return `<li${fresh ? ' class="new"' : ''}><span class="ic" style="background:${css(AGENTS[f.agent].col)}">${AGENTS[f.agent].glyph}</span>
+            <div class="t"><time>${fmtTime(((f.at % 1440) + 1440) % 1440)}</time>${f.agent === 'team' ? '' : `<span style="color:var(--ink)">${AGENTS[f.agent].label}</span> `}${f.text}</div></li>`; }).join('');
+        if (S.agentOpen) renderAgent();
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-lead]');
+        if (b) followLead(b.dataset.lead, true);
+    });
+
+    const FILTERS = [['all', 'All'], ['review', 'In review'], ['contacted', 'Contacted'], ['replied', 'Replied'], ['qualified', 'Qualified'], ['meeting', 'Meeting'], ['lost', 'Not now']];
+    function renderTable() {
+        const counts = {all: 0};
+        for (const l of S.leads.values()) { if (l.stage === 'skipped') continue; counts.all++; counts[l.stage] = (counts[l.stage] ?? 0) + 1; }
+        $('filters').querySelector('.seg').innerHTML = FILTERS.map(([k, label]) => `<button data-f="${k}" class="${S.filter === k ? 'on' : ''}">${label} <span style="color:var(--faint)">${counts[k] ?? 0}</span></button>`).join('');
+        const q = S.search.toLowerCase();
+        const list = [...S.leads.values()].filter((l) => l.stage !== 'skipped' && (S.filter === 'all' || l.stage === S.filter)
+            && (!q || `${l.name} ${l.company} ${l.city}`.toLowerCase().includes(q))).sort((a, b) => b.touched - a.touched).slice(0, 80);
+        $('rows').innerHTML = list.map((l) => `<tr class="row${l.id === S.selLead ? ' on' : ''}" data-row="${l.id}">
+            <td><b>${esc(l.name)}</b><small>${esc(l.title)} · ${esc(l.company)}</small></td>
+            <td class="hide-sm"><span class="src"><i style="background:${css(SOURCES[l.source].col)}"></i>${SOURCES[l.source].label}</span></td>
+            <td><span class="score ${scoreCls(l.score)}">${l.score}</span></td><td>${stagePill(l.stage)}</td>
+            <td class="when hide-sm">${fmtWhen(l.touched)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No leads match.</td></tr>';
+    }
+    $('filters').innerHTML = '<div class="seg"></div><input type="search" id="search" placeholder="Search name, company, city">';
+    $('filters').addEventListener('click', (e) => { const f = e.target.closest('[data-f]'); if (f) { S.filter = f.dataset.f; renderTable(); } });
+    $('search').addEventListener('input', (e) => { S.search = e.target.value; renderTable(); });
+    $('rows').addEventListener('click', (e) => { const r = e.target.closest('[data-row]'); if (r) followLead(r.dataset.row, false); });
+
+    function renderMeetings() {
+        const list = [...S.meetings].sort((a, b) => (a.at.day - b.at.day) || (a.at.h * 60 + a.at.m - b.at.h * 60 - b.at.m)).slice(0, 6);
+        $('meetCount').textContent = `${S.meetings.length} this week`;
+        $('meetings').innerHTML = list.map((mt) => {
+            const l = S.leads.get(mt.lead), d = new Date(BASE.getTime() + (mt.at.day + 1) * 864e5);
+            return `<div class="meet${mt.isNew ? ' new' : ''}" data-lead="${l.id}"><div class="day"><small>${d.toLocaleDateString('en-GB', {weekday: 'short', timeZone: 'UTC'})}</small>
+                <b>${d.getUTCDate()}</b></div><div class="w"><b>${esc(l.name)}</b> · ${esc(l.company)}<small>${String(mt.at.h).padStart(2, '0')}:${String(mt.at.m).padStart(2, '0')} with
+                ${['Mara', 'Tom'][mt.at.who]} · ${SOURCES[l.source].label} · €${(l.value / 1000).toFixed(1)}k/yr</small></div></div>`;
+        }).join('') || '<div class="empty">No meetings yet.</div>';
+        for (const mt of S.meetings) mt.isNew = false;
+    }
+
+    // ---- a lead's handoffs --------------------------------------------------------------------------------------
+    const LANE = (id, kind) => ({id, label: AGENTS[id].label, role: AGENTS[id].role, kind, color: css(AGENTS[id].col)});
+    let laneLead = null, settingLanes = false;
+    function flowFor(l) {
+        const cal = {id: 'cal', label: 'Calendar', role: 'Mara & Tom', kind: 'tool', color: css('--c-win')};
+        const d = (agent) => l.history.filter((h) => h.agent === agent).map((h) => h.text.replace(/<[^>]+>/g, '')).join(' · ') || undefined;
+        if (l.source === 'outbound') {
+            return {lanes: [LANE('leadgen', 'agent'), LANE('team', 'person'), LANE('mail', 'agent'), LANE('call', 'agent'), cal], steps: [
+                {id: 'find', lane: 'leadgen', label: 'Find decision-maker', kind: 'start'},
+                {id: 'research', lane: 'leadgen', label: `Check ${l.firm}`, after: ['find'], detail: `${l.techs} technicians, ${l.city}; ${l.hook}.`},
+                {id: 'draft', lane: 'mail', label: 'Draft first email', after: ['research'], detail: l.draft.subject},
+                {id: 'ok', lane: 'team', label: 'Approve email', kind: 'approval', after: ['draft'], detail: d('team')},
+                {id: 'send', lane: 'mail', label: 'Send + follow up', after: ['ok'], detail: d('mail')},
+                {id: 'reply', lane: 'mail', label: 'Reply sorted', after: ['send']},
+                {id: 'qual', lane: 'call', label: 'Qualifying call', after: ['reply'], fails: l.stage === 'lost', detail: d('call')},
+                {id: 'book', lane: 'cal', label: 'Meeting booked', kind: 'end', after: ['qual'], detail: l.meetingAt ? slotText(l.meetingAt) : undefined}
+            ]};
+        }
+        const src = l.source;
+        return {lanes: [LANE(src, 'agent'), LANE('call', 'agent'), cal], steps: [
+            {id: 'find', lane: src, label: src === 'seo' ? 'Found via search' : 'Clicked an ad', kind: 'start'},
+            {id: 'form', lane: src, label: 'Demo request', after: ['find'], detail: d(src)},
+            {id: 'qual', lane: 'call', label: 'Qualifying call', after: ['form'], fails: l.stage === 'lost', detail: d('call')},
+            {id: 'book', lane: 'cal', label: 'Meeting booked', kind: 'end', after: ['qual'], detail: l.meetingAt ? slotText(l.meetingAt) : undefined}
+        ]};
+    }
+    function statesFor(l) {
+        const st = l.stage, out = {};
+        const order = l.source === 'outbound' ? ['find', 'research', 'draft', 'ok', 'send', 'reply', 'qual', 'book'] : ['find', 'form', 'qual', 'book'];
+        const reached = {review: 'ok', contacted: 'reply', replied: 'qual', qualified: 'book', meeting: null, lost: 'qual', skipped: 'ok'}[st];
+        const at = reached === null ? order.length : order.indexOf(reached);
+        order.forEach((id, i) => { out[id] = i < at ? 'done' : 'idle'; });
+        if (reached) {
+            out[reached] = st === 'review' ? 'waiting' : st === 'lost' || st === 'skipped' ? 'failed' : 'running';
+            if (st === 'contacted') { out.send = 'done'; out.reply = 'running'; }
+            if (st === 'lost' || st === 'skipped') order.slice(at + 1).forEach((id) => { out[id] = 'skipped'; });
+        }
+        return out;
+    }
+    function renderJourney() {
+        const l = S.leads.get(S.selLead);
+        if (!l) return;
+        if (laneLead !== `${l.id}:${l.stage}:${l.history.length}`) {
+            settingLanes = true;
+            lanes.setFlow(flowFor(l));
+            const st = statesFor(l);
+            for (const [id, s] of Object.entries(st)) lanes.setStepState(id, s, s === 'running' ? .55 : 0);
+            const now = Object.keys(st).find((id) => st[id] === 'running' || st[id] === 'waiting' || st[id] === 'failed');
+            if (now) lanes.reveal(now);
+            settingLanes = false;
+            laneLead = `${l.id}:${l.stage}:${l.history.length}`;
+        }
+        $('jName').textContent = `${l.name} · ${l.company}`;
+        $('jSub').textContent = `${l.title} · ${l.city} · ${l.techs} technicians · ${SOURCES[l.source].label} · score ${l.score}`;
+        $('jStage').outerHTML = `<span class="pill" id="jStage">${STAGES[l.stage].label}</span>`;
+    }
+    lanes.on('stateChange', ({id, state}) => {
+        if (settingLanes || id !== 'ok') return;
+        const l = S.leads.get(S.selLead);
+        if (!l || l.stage !== 'review') return;
+        if (state === 'done') approve(l); else if (state === 'failed') skip(l);
+        flush();
+    });
+    function followLead(id, scroll) {
+        if (!S.leads.has(id)) return;
+        S.selLead = id; laneLead = null;
+        dirty.journey = dirty.table = true; flush();
+        if (scroll) $('lanes').closest('.card').scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
+
+    // ---- agent panel --------------------------------------------------------------------------------------------
+    function openAgent(id) {
+        S.agentOpen = id;
+        $('agent').classList.toggle('open', !!id);
+        graph.repaint();
+        if (id) renderAgent();
+    }
+    function renderAgent() {
+        const id = S.agentOpen, a = AGENTS[id], c = css(a.col);
+        const mine = S.feed.filter((f) => f.agent === id);
+        const leadsOf = [...S.leads.values()];
+        const nums = {
+            leadgen: [[S.today.leads - countToday(['seo', 'ads']), 'found today'], [queue().length, 'in review'], [`${Math.round(sum(H.src.outbound) / 30)}`, 'per day avg']],
+            seo: [[countToday(['seo']), 'demos today'], ['3 / 10', 'AI answers cite us'], ['#4', 'main keyword']],
+            ads: [[countToday(['ads']), 'demos today'], ['€44', 'cost per demo'], ['€310', 'spend today']],
+            team: [[queue().length, 'waiting'], [S.today.sent, 'approved today'], [leadsOf.filter((l) => l.stage === 'skipped').length, 'skipped']],
+            mail: [[S.today.sent, 'sent today'], [leadsOf.filter((l) => l.stage === 'contacted').length, 'awaiting reply'], ['7.4%', 'reply rate']],
+            call: [[S.today.calls, 'calls today'], [S.today.meetings, 'booked today'], [leadsOf.filter((l) => l.stage === 'replied').length, 'to call']]
+        }[id];
+        const paused = S.paused.has(id), canPause = id !== 'team';
+        $('agent').innerHTML = `<header><span class="dot" style="background:${c}">${a.glyph}</span><div><b>${a.label}</b><small>${a.role}</small></div>
+            <button data-close aria-label="Close">×</button></header><p>${a.text}</p>
+            <div class="nums">${nums.map(([v, k]) => `<div><b>${v}</b><small>${k}</small></div>`).join('')}</div>
+            <div class="row">${canPause ? `<button class="btn" data-pause>${paused ? '▶ Resume' : '❚❚ Pause agent'}</button>` : ''}
+                <span class="pill" style="${paused ? '' : `color:${css('--ok')}`}">${paused ? 'paused' : id === 'team' ? 'people' : 'running'}</span></div>
+            <ul>${mine.slice(0, 12).map((f) => `<li><time>${fmtTime(((f.at % 1440) + 1440) % 1440)}</time>${f.text}</li>`).join('') || '<li>Nothing yet today.</li>'}</ul>`;
+    }
+    const countToday = (srcs) => [...S.leads.values()].filter((l) => srcs.includes(l.source) && Math.floor(l.found / 1440) === Math.floor(S.minute / 1440) && l.found >= START).length;
+    $('agent').addEventListener('click', (e) => {
+        if (e.target.closest('[data-close]')) openAgent(null);
+        if (e.target.closest('[data-pause]')) {
+            const id = S.agentOpen;
+            if (S.paused.has(id)) { S.paused.delete(id); log('team', `You resumed the ${AGENTS[id].label.toLowerCase()}`); }
+            else { S.paused.add(id); log('team', `You paused the ${AGENTS[id].label.toLowerCase()}`); }
+            graph.updateNode(id, {status: S.paused.has(id) ? 'down' : 'ok'});
+            dirty.graph = true; flush();
+        }
+    });
+
+    // ---- graph numbers --------------------------------------------------------------------------------------------
+    function renderGraph() {
+        const sub = {
+            leadgen: `${S.today.leads - countToday(['seo', 'ads'])} found`, seo: `${countToday(['seo'])} demos`, ads: `${countToday(['ads'])} demos`,
+            team: `${queue().length} waiting`, mail: `${S.today.sent} sent`, call: `${S.today.calls} calls`,
+            replied: `${S.today.replies} today`, qualified: `${countStage('qualified')} open`, meeting: `${S.today.meetings} today`,
+            pipeline: `€${Math.round(pipelineValue() / 1000)}k`
+        };
+        for (const id of ids) graph.updateNode(id, {sublabel: S.paused.has(id) ? 'paused' : sub[id]});
+        const active = Object.keys(AGENTS).filter((id) => id !== 'team' && !S.paused.has(id)).length;
+        $('deptPill').textContent = `${active} of 5 agents running`;
+    }
+    const BASE_LOAD = {'leadgen>team': .55, 'team>mail': .5, 'mail>replied': .25, 'seo>replied': .2, 'ads>replied': .28, 'replied>call': .35,
+        'call>qualified': .25, 'qualified>meeting': .18, 'meeting>pipeline': .15};
+    function animateEdges() {
+        for (const [a, b] of WIRES) {
+            const id = `${a}>${b}`, k = edgeKick[id] ?? 0;
+            const off = S.paused.has(a) || (a === 'team' && queue().length === 0 && k === 0);
+            edgeBase[id] = BASE_LOAD[id];
+            const load = off ? 0 : Math.min(1, BASE_LOAD[id] * .5 + k * .9);
+            graph.updateEdge(id, {load});
+            edgeKick[id] = k * .82;
+        }
+    }
+
+    // ==== flow lines into every card ====================================================================================
+    // Every card is a box for ArchRouter (A* on a grid, cards are obstacles), all wires start at the department card, so
+    // they leave it as a bundle and run through the gaps. Ports spread along a side in the order of the far ends.
+    const WIRE_COL = {kLeads: '--c-lead', kReplies: '--c-mail', kMeetings: '--c-call', kPipe: '--c-win', queue: '--c-team', funnel: '--c-lead',
+        daily: '--c-mail', pipe: '--c-win', lanes: '--c-team', feed: '--c-seo', table: '--c-lead', meetings: '--c-win'};
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const wires = new Map();   // key → {path: SVGPathElement, length}
+    const dots = [];
+    let wiresQueued = false;
+    function svgEl(name, attrs, parent) {
+        const el = document.createElementNS(SVGNS, name);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+        parent.appendChild(el);
+        return el;
+    }
+    function layoutWires() {
+        wiresQueued = false;
+        const svg = $('wires'), base = $('page').getBoundingClientRect(), nodes = {};
+        for (const card of document.querySelectorAll('[data-wire]')) {
+            const r = card.getBoundingClientRect();
+            nodes[card.dataset.wire] = {x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height};
+        }
+        const edges = Object.keys(WIRE_COL).filter((k) => nodes[k]).map((k) => ({id: k, from: 'dept', to: k}));
+        const routes = J.ArchRouter.route({nodes, edges}, {grid: 5, clearance: 4, margin: 12, turn: 8, overlap: 16, cross: 3});
+        svg.setAttribute('width', String(base.width));
+        svg.setAttribute('height', String(base.height));
+        svg.replaceChildren();
+        wires.clear();
+        const under = svgEl('g', {}, svg), over = svgEl('g', {}, svg);
+        for (const r of routes) {
+            const col = css(WIRE_COL[r.id]), d = J.ArchRouter.path(r.points, 9);
+            svgEl('path', {d, class: 'base', stroke: col}, under);
+            svgEl('path', {d, class: 'run', stroke: col}, under);
+            const a = r.points[0], b = r.points[r.points.length - 1];
+            svgEl('circle', {cx: a.x, cy: a.y, r: 3.2, class: 'port', stroke: col}, over);
+            svgEl('circle', {cx: b.x, cy: b.y, r: 3.6, class: 'port', stroke: col}, over);
+            const path = svgEl('path', {d, fill: 'none', stroke: 'none'}, under);
+            wires.set(r.id, {path, length: path.getTotalLength()});
+        }
+        for (const dot of dots) dot.el.remove();
+        dots.length = 0;
+    }
+    const queueWires = () => { if (!wiresQueued) { wiresQueued = true; requestAnimationFrame(layoutWires); } };
+    new ResizeObserver(queueWires).observe($('page'));
+    for (const card of document.querySelectorAll('[data-wire]')) new ResizeObserver(queueWires).observe(card);
+
+    function flow(keys, colVar) {
+        if (!wiresLive || dots.length > 90) return;
+        const col = css(colVar), now = performance.now();
+        keys.forEach((k, i) => {
+            const w = wires.get(k);
+            if (!w) return;
+            const el = svgEl('circle', {r: 3.4, fill: col, class: 'dot', style: `color:${col}`, opacity: 0}, $('wires'));
+            dots.push({key: k, el, w, t0: now + i * 70, dur: Math.max(450, w.length / .75), col});
+        });
+    }
+    function moveDots(now) {
+        for (let i = dots.length - 1; i >= 0; i--) {
+            const d = dots[i], f = (now - d.t0) / d.dur;
+            if (f < 0) continue;
+            if (f >= 1) {
+                d.el.remove();
+                dots.splice(i, 1);
+                document.querySelector(`[data-wire="${d.key}"]`)?.animate(
+                    [{boxShadow: `0 0 0 1px ${d.col}, 0 0 26px ${d.col}66`}, {boxShadow: '0 0 0 1px transparent, 0 0 0 transparent'}],
+                    {duration: 900, easing: 'ease-out'});
+                continue;
+            }
+            const e = f < .5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2;
+            const p = d.w.path.getPointAtLength(e * d.w.length);
+            d.el.setAttribute('cx', String(p.x));
+            d.el.setAttribute('cy', String(p.y));
+            d.el.setAttribute('opacity', String(Math.min(1, f * 8, (1 - f) * 8)));
+        }
+    }
+    let wiresLive = false;
+
+    // ==== loop =======================================================================================================
+    function flush() {
+        if (dirty.kpi) { renderKpis(); dirty.kpi = false; dirty.graph = true; }
+        if (dirty.queue) { renderQueue(); dirty.queue = false; dirty.graph = true; }
+        if (dirty.feed) { renderFeed(); dirty.feed = false; }
+        if (dirty.table) { renderTable(); dirty.table = false; }
+        if (dirty.meetings) { renderMeetings(); dirty.meetings = false; }
+        if (dirty.journey) { renderJourney(); dirty.journey = false; }
+        if (dirty.graph) { renderGraph(); dirty.graph = false; }
+        const day = new Date(BASE.getTime() + Math.floor((S.minute - START) / 1440) * 864e5);
+        $('clockText').textContent = `${day.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'})} · ${fmtTime(((S.minute % 1440) + 1440) % 1440)}`;
+    }
+    let speed = params.get('live') === '0' ? 0 : 1, acc = 0, last = performance.now();
+    const MS_PER_MIN = 700;
+    function frame(now) {
+        const dt = Math.max(0, Math.min(250, now - last));
+        last = now;
+        acc += dt * speed;
+        let n = 0;
+        while (acc >= MS_PER_MIN && n < 30) { step(); acc -= MS_PER_MIN; n++; }
+        if (n) { animateEdges(); flush(); }
+        if (dots.length) moveDots(now);
+        requestAnimationFrame(frame);
+    }
+    $('speed').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-s]');
+        if (!b) return;
+        speed = Number(b.dataset.s);
+        for (const x of $('speed').children) x.classList.toggle('on', x === b);
+        $('clock').classList.toggle('off', speed === 0);
+    });
+    function syncSpeedButtons() {
+        for (const x of $('speed').children) x.classList.toggle('on', Number(x.dataset.s) === speed);
+        $('clock').classList.toggle('off', speed === 0);
+    }
+
+    $('theme').onclick = () => {
+        light = !light;
+        document.body.classList.toggle('light', light);
+        $('theme').textContent = light ? 'Dark' : 'Light';
+        for (const k of Object.values(kpis)) k.setTheme(wTheme());
+        pipe.setTheme(wTheme()); lanes.setTheme(wTheme());
+        daily.setTheme(chartTheme()); weeks.setTheme(chartTheme());
+        graph.setTheme(graphTheme());
+        queueWires();
+        laneLead = null;
+        Object.keys(dirty).forEach((k) => { dirty[k] = true; });
+        flush();
+    };
+    $('theme').textContent = light ? 'Dark' : 'Light';
+
+    // ---- start ----------------------------------------------------------------------------------------------------
+    PIPE_MONDAY = Math.round(pipelineValue() * .94);
+    const tParam = /^(\d{1,2}):(\d{2})$/.exec(params.get('t') ?? '');
+    if (tParam) {
+        const target = Number(tParam[1]) * 60 + Number(tParam[2]);
+        while (S.minute < target) step();
+        for (let i = 0; i < 8; i++) animateEdges();
+    }
+    const firstLead = params.get('lead') && S.leads.has(params.get('lead')) ? params.get('lead')
+        : [...S.leads.values()].find((l) => l.stage === 'review')?.id;
+    S.selLead = firstLead;
+    animateEdges();
+    flush();
+    syncSpeedButtons();
+    if (params.get('agent') && AGENTS[params.get('agent')]) openAgent(params.get('agent'));
+    layoutWires();
+    wiresLive = true;
+    requestAnimationFrame(frame);
+    window.desk = {state: S, graph, lanes, step, approve: (id) => { approve(S.leads.get(id)); flush(); }};
+})();
+</script>
+</body>
+</html>
