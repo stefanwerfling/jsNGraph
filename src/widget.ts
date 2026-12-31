@@ -1,7 +1,7 @@
 /**
  * jsngraph/widget — small standalone dashboard widgets (SVG/DOM, no canvas): DayClock, RingGauge,
  * SegmentGauge, SegmentBar, ProgressBars, MonthCalendar, StatList, WorldMap, ParliamentChart,
- * TileCalendar, MajorityBar, ChoroplethMap, CalendarSkyline, HandoffLanes.
+ * TileCalendar, MajorityBar, ChoroplethMap, CalendarSkyline, HandoffLanes, TrendStat.
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -25,6 +25,8 @@ export type { CalendarMark, MonthCalendarOptions, MonthCalendarEvents } from './
 export { CalendarGeometry } from './widget/CalendarGeometry';
 export type { CalendarCell, CalendarRun } from './widget/CalendarGeometry';
 export { StatList } from './widget/StatList';
+export { TrendStat } from './widget/TrendStat';
+export type { TrendStatOptions, TrendDelta } from './widget/TrendStat';
 export type { StatItem, StatListOptions } from './widget/StatList';
 export { WorldMap } from './widget/WorldMap';
 export type { MapMarker, MapLegendItem, WorldMapOptions, WorldMapEvents } from './widget/WorldMap';

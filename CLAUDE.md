@@ -142,6 +142,8 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   `WorkflowGroups.ts` (`proxies`, `frameOf`, `hidden`, `substitute` = the model as drawn, used by `tidyUp`); groups nest
   via `WorkflowGroup.parent` (`nodes` = direct members, the outermost collapsed group is drawn, ungroup = up one level);
   Ctrl+G / Ctrl+Shift+G; collapse is an undoable document change, also allowed read-only.
+  Status info `icon` ('person' | 'clock' | 'pause', fixed SVGs in `WorkflowRenderer.BADGE_ICONS`) replaces the badge
+  glyph, e.g. a person while a node waits for a human task; recorded and replayed with the status.
   Run replay: `startRecording`/`stopRecording` capture the status calls as timed `WorkflowRunEvent`s;
   `WorkflowReplay` (own file) plays them back through the status API with an optional control bar (scrubber, steps,
   speed); pure state-at-time in `WorkflowRun.ts` (`test/WorkflowRun.test.ts`).
@@ -204,6 +206,8 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   (`watchWidth`) so text keeps its size; the round ones scale like images. Pure parts: `WidgetGeometry` (polar, arcs,
   stacked segment owners, nice ticks), `CalendarGeometry` (grid, runs), `WorldMapGeometry` (decode, path, dots,
   isLand); `test/Widgets.test.ts`.
+  `TrendStat` (KPI tile content: big number with count tween, delta vs. `previous` abs / percent, green / red by
+  `good: 'up' | 'down'`, sparkline of `series`; pure `delta()` / `sparkPoints()`; `test/TrendStat.test.ts`).
   `CalendarSkyline` (plan + milestones S1–S4 in `docs/calendar-skyline.md`, done): a year of daily counts as an
   isometric skyline on a contribution-calendar grid (weeks × weekdays), height by linear/sqrt/log against a quantile cap,
   colour by season (hemisphere) / level / category / function, faces shaded, floor tiles for empty days, month names lying on

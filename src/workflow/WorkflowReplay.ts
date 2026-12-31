@@ -1,6 +1,7 @@
 import { EventEmitter } from '../util/EventEmitter';
 import { WorkflowEditor } from './WorkflowEditor';
 import { WorkflowRun } from './WorkflowRun';
+import { WorkflowRunState } from './WorkflowRunState';
 import { WorkflowRunEvent } from './WorkflowTypes';
 
 export interface WorkflowReplayOptions {
@@ -221,7 +222,7 @@ export class WorkflowReplay {
 
         this.editor.clearStatus();
         for (const [id, s] of state.nodes) {
-            this.editor.setNodeStatus(id, s.status, s.message === undefined ? {} : {message: s.message});
+            this.editor.setNodeStatus(id, s.status, WorkflowRunState.info(s));
         }
         for (const [id, s] of state.connections) {
             this.editor.setConnectionStatus(id, s);
@@ -241,7 +242,7 @@ export class WorkflowReplay {
         if ('clear' in e) {
             this.editor.clearStatus();
         } else if ('node' in e) {
-            this.editor.setNodeStatus(e.node, e.status, e.message === undefined ? {} : {message: e.message});
+            this.editor.setNodeStatus(e.node, e.status, WorkflowRunState.info(e));
         } else if ('connection' in e) {
             this.editor.setConnectionStatus(e.connection, e.state);
         } else {

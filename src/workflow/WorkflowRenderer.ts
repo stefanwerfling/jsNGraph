@@ -46,6 +46,14 @@ export interface WorkflowRendererHost {
  */
 export class WorkflowRenderer {
 
+    /** SVG content (16 × 16, currentColor) of the badge icons; fixed markup, never user data. */
+    public static readonly BADGE_ICONS: Readonly<Record<string, string>> = {
+        person: '<circle cx="8" cy="4.6" r="3"/><path d="M2.2 15c0-3.4 2.6-5.6 5.8-5.6s5.8 2.2 5.8 5.6z"/>',
+        clock: '<path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm.8 3v3.2l2.6 1.6-.8 1.3-3.4-2.1V4.5z"/>',
+        pause: '<rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/>'
+    };
+
+
     public static readonly SVG_NS = 'http://www.w3.org/2000/svg';
 
     public readonly stage: HTMLDivElement;
@@ -402,7 +410,7 @@ export class WorkflowRenderer {
         }
         el.classList.toggle('wf-dim', !this.host.run.ran(this.host.model, id));
 
-        let badge = el.querySelector<HTMLDivElement>(':scope > .wf-badge');
+        let badge = (Array.from(el.children).find((c) => c.classList.contains('wf-badge')) ?? null) as HTMLDivElement | null;
 
         if (status === 'idle') {
             badge?.remove();
@@ -415,7 +423,16 @@ export class WorkflowRenderer {
         }
 
         badge.dataset.wfStatus = status;
-        badge.textContent = status === 'success' ? '✓' : status === 'error' ? '!' : status === 'waiting' ? '…' : '';
+
+        const icon = st?.icon === undefined ? undefined : WorkflowRenderer.BADGE_ICONS[st.icon];
+
+        if (icon === undefined) {
+            badge.removeAttribute('data-wf-icon');
+            badge.textContent = status === 'success' ? '✓' : status === 'error' ? '!' : status === 'waiting' ? '…' : '';
+        } else {
+            badge.dataset.wfIcon = st?.icon;
+            badge.innerHTML = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" fill="currentColor">${icon}</svg>`;
+        }
         badge.title = st?.message ?? status;
     }
 

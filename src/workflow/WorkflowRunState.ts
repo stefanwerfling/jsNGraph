@@ -2,6 +2,7 @@ import { WorkflowModel } from './WorkflowModel';
 import {
     WorkflowConnection,
     WorkflowConnectionStatus,
+    WorkflowBadgeIcon,
     WorkflowNodeStatus,
     WorkflowNodeStatusInfo,
     WorkflowRunEvent
@@ -14,6 +15,7 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 export interface WorkflowNodeStatusEntry {
     status: WorkflowNodeStatus;
     message?: string;
+    icon?: WorkflowBadgeIcon;
 }
 
 /**
@@ -32,12 +34,20 @@ export class WorkflowRunState {
     private recording: {start: number; events: WorkflowRunEvent[]} | null = null;
 
     public setNode(id: string, status: WorkflowNodeStatus, info: WorkflowNodeStatusInfo): void {
-        this.record(info.message === undefined ? {node: id, status} : {node: id, status, message: info.message});
+        this.record({node: id, status, ...WorkflowRunState.info(info)});
         if (status === 'idle') {
             this.nodes.delete(id);
         } else {
             this.nodes.set(id, {status, ...info});
         }
+    }
+
+    /** The set fields of a status info (no undefined keys in recordings). */
+    public static info(info: WorkflowNodeStatusInfo): WorkflowNodeStatusInfo {
+        return {
+            ...info.message === undefined ? {} : {message: info.message},
+            ...info.icon === undefined ? {} : {icon: info.icon}
+        };
     }
 
     public node(id: string): WorkflowNodeStatusEntry | undefined {

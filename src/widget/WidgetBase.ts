@@ -254,6 +254,15 @@ export class WidgetStyles {
             ':where(.wg-cal-title){font-size:13px;font-weight:700;fill:var(--wg-ink)}',
             ':where(.wg-cal-nav){fill:var(--wg-muted);cursor:pointer;font-size:15px;text-anchor:middle;dominant-baseline:central}',
             ':where(.wg-cal-nav:hover){fill:var(--wg-ink)}',
+            // trend stat
+            ':where(.wg-trend-line){display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}',
+            ':where(.wg-trend-value){font-weight:700;line-height:1.05}',
+            ':where(.wg-trend-delta){font-size:12px;color:var(--wg-muted);white-space:nowrap}',
+            ':where(.wg-trend-delta-value){font-weight:700}',
+            ':where(.wg-trend-delta[data-good="good"] .wg-trend-delta-value){color:var(--wg-c4)}',
+            ':where(.wg-trend-delta[data-good="bad"] .wg-trend-delta-value){color:var(--wg-c2)}',
+            ':where(.wg-trend-label){font-size:12px;color:var(--wg-muted);margin-top:2px}',
+            ':where(.wg-trend-spark){display:block;width:100%;margin-top:6px;overflow:visible}',
             // stat list
             ':where(.wg-stats){display:flex;gap:10px 22px}',
             ':where(.wg-stats-column){flex-direction:column}',

@@ -1,8 +1,8 @@
-import { WorkflowConnectionStatus, WorkflowNodeStatus, WorkflowRunEvent } from './WorkflowTypes';
+import { WorkflowBadgeIcon, WorkflowConnectionStatus, WorkflowNodeStatus, WorkflowRunEvent } from './WorkflowTypes';
 
 /** The status picture of a run at one moment (see {@link WorkflowRun.stateAt}). */
 export interface WorkflowRunState {
-    nodes: Map<string, {status: WorkflowNodeStatus; message?: string}>;
+    nodes: Map<string, {status: WorkflowNodeStatus; message?: string; icon?: WorkflowBadgeIcon}>;
     connections: Map<string, WorkflowConnectionStatus>;
     /** null = nothing dimmed. */
     runPath: {nodes: string[]; connections?: string[]} | null;
@@ -63,7 +63,11 @@ export class WorkflowRun {
             if (e.status === 'idle') {
                 state.nodes.delete(e.node);
             } else {
-                state.nodes.set(e.node, e.message === undefined ? {status: e.status} : {status: e.status, message: e.message});
+                state.nodes.set(e.node, {
+                    status: e.status,
+                    ...e.message === undefined ? {} : {message: e.message},
+                    ...e.icon === undefined ? {} : {icon: e.icon}
+                });
             }
         } else if ('connection' in e) {
             if (e.state === null) {

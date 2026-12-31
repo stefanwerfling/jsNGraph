@@ -132,9 +132,14 @@ export interface WorkflowDocument {
 /** Run state of a node, shown as a badge and a tinted border. Not part of the document. */
 export type WorkflowNodeStatus = 'idle' | 'waiting' | 'running' | 'success' | 'error';
 
+/** Glyph in a status badge instead of the default (…, ✓, !): who or what the node waits for. */
+export type WorkflowBadgeIcon = 'person' | 'clock' | 'pause';
+
 export interface WorkflowNodeStatusInfo {
     /** Tooltip on the status badge (e.g. the error message). */
     message?: string;
+    /** Badge glyph, e.g. 'person' while a node waits for a human task. */
+    icon?: WorkflowBadgeIcon;
 }
 
 /** Run state of a connection. Not part of the document. */
@@ -155,7 +160,7 @@ export interface WorkflowConnectionStatus {
  * `node`, `connection`, `runPath` or `clear` is set.
  */
 export type WorkflowRunEvent =
-    | {at: number; node: string; status: WorkflowNodeStatus; message?: string}
+    | {at: number; node: string; status: WorkflowNodeStatus; message?: string; icon?: WorkflowBadgeIcon}
     | {at: number; connection: string; state: WorkflowConnectionStatus | null}
     | {at: number; runPath: {nodes: string[]; connections?: string[]} | null}
     | {at: number; clear: true};

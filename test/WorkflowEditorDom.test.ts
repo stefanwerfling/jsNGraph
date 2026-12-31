@@ -177,6 +177,26 @@ describe('WorkflowEditor DOM', () => {
         expect(changes.mock.calls.map((c) => c[0].kind)).toEqual(['updateConnection', 'addNote', 'updateNote']);
     });
 
+    it('badge icon while waiting, kept in recordings', () => {
+        const ed = editor();
+
+        ed.startRecording();
+        ed.setNodeStatus('n1', 'waiting', {message: 'Approve order', icon: 'person'});
+
+        const badge = q(ed, '[data-wf-node="n1"] .wf-badge')!;
+        expect(badge.dataset.wfIcon).toBe('person');
+        expect(badge.querySelector('svg')).not.toBeNull();
+        expect(badge.getAttribute('title')).toBe('Approve order');
+
+        ed.setNodeStatus('n1', 'success');
+        const done = q(ed, '[data-wf-node="n1"] .wf-badge')!;
+        expect(done.getAttribute('data-wf-icon')).toBeNull();
+        expect(done.textContent).toBe('✓');
+
+        const events = ed.stopRecording();
+        expect(events.map((e) => ('node' in e ? [e.status, e.icon ?? null] : null))).toEqual([['waiting', 'person'], ['success', null]]);
+    });
+
     it('run status, run path and recording', () => {
         const ed = editor();
 

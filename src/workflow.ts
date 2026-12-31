@@ -40,6 +40,7 @@ export type {
     WorkflowSelection,
     WorkflowNodeStatus,
     WorkflowNodeStatusInfo,
+    WorkflowBadgeIcon,
     WorkflowConnectionStatus,
     WorkflowRunEvent,
     WorkflowCanConnect,
