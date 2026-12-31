@@ -147,6 +147,8 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   Run replay: `startRecording`/`stopRecording` capture the status calls as timed `WorkflowRunEvent`s;
   `WorkflowReplay` (own file) plays them back through the status API with an optional control bar (scrubber, steps,
   speed); pure state-at-time in `WorkflowRun.ts` (`test/WorkflowRun.test.ts`).
+  `WorkflowRun.fromSteps(steps)` builds the events from a host's step records (`WorkflowRunStep`: node, start, end,
+  status, message, icon; waiting steps keep their badge until the next step).
   Simulated runs: `WorkflowSimulator(editor, options)` drives only the status API (the editor still executes nothing):
   nodes run one after another in arrival order (waiting → running → success / error), the host's `execute(node, {items,
   ports})` returns items, an error + message, or `route(conn, produced)` (false / true / item count per wire — an If
@@ -275,6 +277,10 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
 
 - `chart/` — `WaterfallChart` + `LineChart` (subpath `jsngraph/chart`): scientific x/y charts on one canvas each
   (shared base `ChartSurface`: DPR-sharp resize, on-demand `RenderLoop`, axis/tick drawing; `ChartTheme` dark/light).
+  `RunTimeline` (process run as a Gantt: one lane per token, bars per step, waiting hatched, error red, cut idle gaps
+  marked with their real length, cursor `setTime` for a `WorkflowReplay`, events `stepHover` / `stepClick` / `seek`);
+  pure geometry + `squeeze(steps, maxGap)` / `realTime` in `RunTimelineLayout` (`test/RunTimeline.test.ts`). Use
+  the same squeezed steps for `WorkflowRun.fromSteps` so replay time and timeline match.
   Waterfall: traces stacked front (index 0) to back, each shifted right/up (`depthX`/`depthY`); hover/click
   (`hover`/`select`), a draggable slice marker (`marker` event, `getMarker`, `slice()` = every trace at that x),
   x-only wheel zoom/drag pan/double-click reset (`rangeChange`), `occlude` (hidden lines: each trace filled to its

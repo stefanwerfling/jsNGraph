@@ -41,6 +41,7 @@ export type {
     WorkflowNodeStatus,
     WorkflowNodeStatusInfo,
     WorkflowBadgeIcon,
+    WorkflowRunStep,
     WorkflowConnectionStatus,
     WorkflowRunEvent,
     WorkflowCanConnect,

@@ -5,11 +5,16 @@
  * multiples), LineChart, BarChart, UnitHistogram, AreaChart, TimeSeriesChart
  * (price history with zoom presets), DepthChart (order book depth) and RadarScope
  * (radar PPI with sweep, echoes and clusters), LayerTreemap + LayerHistory (container image contents and versions),
- * LinkBudget + LinkBudgetView (optical power budget of a fibre path), CirclePack + PackGraph (nested circles with links).
+ * LinkBudget + LinkBudgetView (optical power budget of a fibre path), CirclePack + PackGraph (nested circles with links),
+ * RunTimeline (steps of a process run per token over time, synced with a WorkflowReplay).
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
 export { WaterfallChart } from './chart/WaterfallChart';
+export { RunTimeline } from './chart/RunTimeline';
+export type { RunTimelineOptions, RunTimelineEvents } from './chart/RunTimeline';
+export { RunTimelineLayout } from './chart/RunTimelineLayout';
+export type { RunStep, RunStepStatus, RunBreak, RunSqueezed, PlacedRunStep } from './chart/RunTimelineLayout';
 export type { WaterfallChartOptions, WaterfallChartEvents, WaterfallSeries } from './chart/WaterfallChart';
 export { RadarChart } from './chart/RadarChart';
 export type { RadarChartOptions, RadarChartEvents, RadarSeries } from './chart/RadarChart';

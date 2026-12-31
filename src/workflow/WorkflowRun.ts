@@ -1,4 +1,4 @@
-import { WorkflowBadgeIcon, WorkflowConnectionStatus, WorkflowNodeStatus, WorkflowRunEvent } from './WorkflowTypes';
+import { WorkflowBadgeIcon, WorkflowConnectionStatus, WorkflowNodeStatus, WorkflowRunEvent, WorkflowRunStep } from './WorkflowTypes';
 
 /** The status picture of a run at one moment (see {@link WorkflowRun.stateAt}). */
 export interface WorkflowRunState {
@@ -100,6 +100,46 @@ export class WorkflowRun {
         }
 
         return out;
+    }
+
+    /**
+     * Events of a run from step records (e.g. a host's execution trace): the run path over all nodes at 0, each
+     * step `running` at its start and its status at its end; a waiting step is `waiting` (with its icon) from its
+     * start (repeated at its end, so the replay lasts as long as the steps). Times become relative to the earliest start (`origin`, default that start).
+     */
+    public static fromSteps(steps: readonly WorkflowRunStep[], origin?: number): WorkflowRunEvent[] {
+        if (steps.length === 0) {
+            return [];
+        }
+
+        const t0 = origin ?? Math.min(...steps.map((s) => s.start));
+        const nodes = [...new Set(steps.map((s) => s.node))];
+        const events: WorkflowRunEvent[] = [{at: 0, runPath: {nodes}}];
+        const info = (s: WorkflowRunStep): {message?: string; icon?: WorkflowBadgeIcon} => ({
+            ...s.message === undefined ? {} : {message: s.message},
+            ...s.icon === undefined ? {} : {icon: s.icon}
+        });
+
+        for (const s of [...steps].sort((a, b) => a.start - b.start)) {
+            const start = Math.max(0, s.start - t0);
+            const end = Math.max(start, s.end - t0);
+
+            if (s.status === 'waiting') {
+                events.push({at: start, node: s.node, status: 'waiting', ...info(s)});
+                if (end > start) {
+                    events.push({at: end, node: s.node, status: 'waiting', ...info(s)});
+                }
+                continue;
+            }
+
+            events.push({at: start, node: s.node, status: 'running'});
+
+            if (s.status !== 'running') {
+                events.push({at: end, node: s.node, status: s.status, ...info(s)});
+            }
+        }
+
+        return WorkflowRun.sorted(events);
     }
 
     /** Whether anything went wrong in this run: the times of error events. */

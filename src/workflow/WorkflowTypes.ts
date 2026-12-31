@@ -142,6 +142,19 @@ export interface WorkflowNodeStatusInfo {
     icon?: WorkflowBadgeIcon;
 }
 
+/**
+ * One step of a run for `WorkflowRun.fromSteps`: a node ran from `start` to `end` (ms, absolute or relative) and
+ * ended with `status`; a `waiting` step shows the node waiting (with `icon`) until the next step on it.
+ */
+export interface WorkflowRunStep {
+    node: string;
+    start: number;
+    end: number;
+    status: 'success' | 'error' | 'waiting' | 'running';
+    message?: string;
+    icon?: WorkflowBadgeIcon;
+}
+
 /** Run state of a connection. Not part of the document. */
 export interface WorkflowConnectionStatus {
     /** Item count shown on the connection ("1 item", "3 items"). */
