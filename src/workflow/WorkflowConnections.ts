@@ -17,6 +17,8 @@ export interface WorkflowConnView {
     text: HTMLDivElement | null;
     /** Travelling dots, while the connection is active. */
     dots: SVGGElement | null;
+    /** Classes of the source port (connectionClass) now on g. */
+    portClasses: string[];
 }
 
 /** What the connection layer needs from the editor. */
@@ -109,6 +111,7 @@ export class WorkflowConnections {
             cv.g.classList.toggle('wf-off',
                 model.node(conn.from.node)?.disabled === true || model.node(conn.to.node)?.disabled === true);
             cv.g.classList.toggle('wf-selected', this.host.selectedConnection() === conn.id);
+            WorkflowConnections.applyPortClass(cv, pa.place.port.connectionClass);
             this.applyText(conn, cv);
             this.applyStatus(conn.id, cv, d);
         }
@@ -243,6 +246,19 @@ export class WorkflowConnections {
         return conn !== undefined && !this.scene.hiddenBy.has(conn.from.node);
     }
 
+    /** Put the classes of the source port on the connection (and drop old ones). */
+    private static applyPortClass(cv: WorkflowConnView, classes: string | undefined): void {
+        const next = (classes ?? '').split(/\s+/u).filter((c) => c !== '');
+
+        if (next.join(' ') === cv.portClasses.join(' ')) {
+            return;
+        }
+
+        cv.g.classList.remove(...cv.portClasses);
+        cv.g.classList.add(...next);
+        cv.portClasses = next;
+    }
+
     private createView(id: string): WorkflowConnView {
         const g = document.createElementNS(WorkflowRenderer.SVG_NS, 'g');
         const hit = document.createElementNS(WorkflowRenderer.SVG_NS, 'path');
@@ -256,7 +272,7 @@ export class WorkflowConnections {
         g.append(hit, path);
         this.scene.connLayer.appendChild(g);
 
-        const cv: WorkflowConnView = {g, hit, path, mid: {x: 0, y: 0}, label: null, text: null, dots: null};
+        const cv: WorkflowConnView = {g, hit, path, mid: {x: 0, y: 0}, label: null, text: null, dots: null, portClasses: []};
         this.views.set(id, cv);
 
         return cv;

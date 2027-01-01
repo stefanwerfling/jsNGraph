@@ -61,6 +61,25 @@ describe('WorkflowEditor DOM', () => {
         expect(ed.element.querySelectorAll('.wf-port.wf-connected').length).toBe(2);
     });
 
+    it('connections take the connectionClass of their source port', () => {
+        const ed = new WorkflowEditor(document.body.appendChild(document.createElement('div')), {
+            types: [{type: 't', label: 'T', inputs: [{id: 'in'}], outputs: [{id: 'out'}, {id: 'err', connectionClass: 'wf-conn-error extra'}]}],
+            document: {
+                nodes: [{id: 'a', type: 't', x: 0, y: 0}, {id: 'b', type: 't', x: 400, y: 0}],
+                connections: [
+                    {id: 'ok', from: {node: 'a', port: 'out'}, to: {node: 'b', port: 'in'}},
+                    {id: 'bad', from: {node: 'a', port: 'err'}, to: {node: 'b', port: 'in'}}
+                ]
+            },
+            fitOnLoad: false
+        });
+
+        editors.push(ed);
+        expect(q(ed, '[data-wf-conn="bad"]')?.classList.contains('wf-conn-error')).toBe(true);
+        expect(q(ed, '[data-wf-conn="bad"]')?.classList.contains('extra')).toBe(true);
+        expect(q(ed, '[data-wf-conn="ok"]')?.classList.contains('wf-conn-error')).toBe(false);
+    });
+
     it('the node tooltip holds the full sublabel and the note', () => {
         const ed = editor();
 

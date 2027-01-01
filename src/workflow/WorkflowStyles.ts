@@ -145,6 +145,7 @@ export class WorkflowStyles {
             ':where(.wf-dim){opacity:.28}',
             ':where(g.wf-conn-g.wf-st-success .wf-conn){stroke:var(--wf-ok)}',
             ':where(g.wf-conn-g.wf-st-error .wf-conn){stroke:var(--wf-bad)}',
+            ':where(g.wf-conn-g.wf-conn-error .wf-conn){stroke:color-mix(in srgb,var(--wf-bad) 75%,var(--wf-edge));stroke-dasharray:7 5}',
             ':where(.wf-dots circle){fill:var(--wf-ok)}',
             ':where(.wf-conn-label){position:absolute;transform:translate(-50%,-150%);padding:1px 7px;border-radius:9px;white-space:nowrap;' +
             'font:600 10.5px/16px system-ui;color:var(--wf-subtext);background:var(--wf-bg);border:1px solid var(--wf-node-border);pointer-events:none}',

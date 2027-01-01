@@ -15,6 +15,11 @@ export interface WorkflowPortSpec {
     side?: WorkflowSide;
     /** Maximum connections on this port. Default unlimited. */
     max?: number;
+    /**
+     * Outputs: CSS class(es) of the connections starting here, e.g. 'wf-conn-error'
+     * (built in: red and dashed) for an error path, or an own class.
+     */
+    connectionClass?: string;
 }
 
 /** What the host app tells the editor about one kind of node. */

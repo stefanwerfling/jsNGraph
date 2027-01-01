@@ -199,7 +199,9 @@ const editor = new WorkflowEditor(el, {
         {type: 'webhook', label: 'Webhook', icon: '⚡', color: '#ff6d5a', outputs: [{id: 'main'}]},
         {type: 'if', label: 'If', icon: '?', inputs: [{id: 'main'}],
             outputs: [{id: 'true', label: 'true'}, {id: 'false', label: 'false'}]},
-        {type: 'llm', label: 'Chat model', outputs: [{id: 'model', kind: 'model', side: 'top'}]}
+        {type: 'llm', label: 'Chat model', outputs: [{id: 'model', kind: 'model', side: 'top'}]},
+        {type: 'http', label: 'HTTP', inputs: [{id: 'main'}],
+            outputs: [{id: 'main'}, {id: 'error', label: 'error', connectionClass: 'wf-conn-error'}]}   // red dashed path
     ],
     canConnect: (from, to, doc) => true,                  // your veto (or a reason string)
     minimap: true
