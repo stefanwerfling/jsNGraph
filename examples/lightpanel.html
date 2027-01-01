@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — lighting panel trainer</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --ink: #e7ecf4; --sub: #9aa6ba; --dim: #6b778c; --line: rgba(160,175,205,.13); --card: #121721; --card2: #0f131b;
+        --accent: #5fd3ff; --ok: #58f08a; --warn: #ffb648; --bad: #ff4d5e; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    html, body { background: #0a0d13; }
+    body { color: var(--ink); }
+    #nav { background: rgba(10,13,19,.92); border-bottom-color: var(--line); }
+
+    .lpwrap { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; padding: 14px 16px 24px; }
+    .box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+    .k { font: 600 10.5px var(--mono); letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+    h2 { font-size: 14px; margin: 0; font-weight: 650; }
+    .muted { color: var(--sub); font-size: 12px; }
+
+    .boardcard { display: flex; flex-direction: column; min-width: 0; }
+    .bhead { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .bhead .title { display: flex; align-items: center; gap: 10px; }
+    .bhead .title svg { width: 26px; height: 26px; }
+    .bhead .title b { font-size: 14px; display: block; }
+    .bhead .title small { color: var(--dim); font: 11px var(--mono); }
+    .bhead .sp { flex: 1; }
+    .tog { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--sub); cursor: pointer; user-select: none; }
+    .tog input { accent-color: var(--ok); }
+    .btn { background: #1b2230; border: 1px solid var(--line); color: var(--ink); font: 600 12px system-ui; padding: 7px 11px; border-radius: 8px; cursor: pointer; }
+    .btn:hover { border-color: rgba(160,175,205,.35); }
+    .btn.warn { background: rgba(255,182,72,.12); border-color: rgba(255,182,72,.45); color: #ffd79b; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .zoom { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .zoom button { background: #1b2230; color: var(--sub); border: 0; width: 30px; height: 30px; cursor: pointer; font: 600 14px system-ui; }
+    .zoom button + button { border-left: 1px solid var(--line); }
+    .zoom button:hover { color: var(--ink); }
+    #board { height: 590px; position: relative; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 10px 14px 4px; border-top: 1px solid var(--line); }
+    .legend button { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; color: var(--sub); font: 12px system-ui; padding: 4px 7px; border-radius: 6px; cursor: pointer; }
+    .legend button:hover { background: rgba(255,255,255,.04); color: var(--ink); }
+    .legend button.off { opacity: .4; text-decoration: line-through; }
+    .legend i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+    .status { padding: 6px 14px 12px; font-size: 12.5px; color: var(--sub); min-height: 22px; }
+    .status b { color: var(--ink); font-weight: 600; }
+    .status .bad { color: #ff8a94; }
+    .status .ok { color: var(--ok); }
+    .banner { margin: 0 14px 14px; padding: 12px 16px; border-radius: 10px; background: linear-gradient(180deg, #f1efe4, #e2dfd0); color: #22262d; display: flex; align-items: center; gap: 16px; }
+    .banner .tag { font: 700 10px var(--mono); letter-spacing: .16em; color: #6a6550; }
+    .banner b { font-size: 20px; display: block; letter-spacing: -.01em; }
+    .banner span { font-size: 13px; color: #4a4d55; }
+    .banner .keys { margin-left: auto; font-size: 11.5px; color: #4a4d55; text-align: right; line-height: 1.55; }
+    .banner kbd { font: 600 10.5px var(--mono); background: #fff; border: 1px solid #c8c4b2; border-radius: 4px; padding: 1px 5px; }
+
+    aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .pad { padding: 12px 13px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row .sp { flex: 1; }
+
+    /* matrix */
+    .matrix { display: grid; grid-template-columns: 58px repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 10px; }
+    .matrix .h { font: 600 10px var(--mono); color: var(--dim); text-align: center; padding: 2px 0; }
+    .matrix .rh { font: 600 10.5px system-ui; color: var(--sub); display: flex; align-items: center; }
+    .matrix button.c { border: 1px solid transparent; border-radius: 5px; background: #1a202c; color: var(--sub); font: 600 9.5px var(--mono); padding: 6px 0; cursor: pointer;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .25s, color .25s; }
+    .matrix button.c:hover { border-color: rgba(160,175,205,.35); color: var(--ink); }
+    .matrix button.c.none { color: #465062; }
+    .matrix button.c.fired { background: #9dfc6a; color: #10200a; }
+    .matrix button.c.act { background: rgba(255,138,72,.2); color: #ffb98a; }
+    .matrix .col-on { color: var(--ok); }
+    .lphint { font-size: 11px; color: var(--dim); margin-top: 8px; line-height: 1.45; }
+
+    /* path */
+    .pathhead { font: 600 13px var(--mono); color: var(--ink); margin-top: 8px; }
+    .pathhead span { color: var(--dim); }
+    .steps { margin: 8px 0 8px; display: flex; gap: 4px; }
+    .steps i { flex: 1; height: 4px; border-radius: 2px; background: #252c3a; }
+    .steps i.on { background: var(--accent); }
+    .steps i.bad { background: var(--bad); }
+    .steptext { font-size: 12px; color: var(--sub); min-height: 52px; line-height: 1.45; }
+    .steptext b { color: var(--ink); }
+    .pathbtns { display: flex; gap: 6px; margin-top: 8px; }
+    .pathbtns .btn { flex: 1; }
+
+    /* wires */
+    .wires { max-height: 300px; overflow-y: auto; margin-top: 8px; padding-right: 2px; }
+    .wires .grp { font: 600 10px var(--mono); color: var(--dim); letter-spacing: .1em; margin: 8px 0 4px; text-transform: uppercase; }
+    .wires button { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; color: var(--sub); font: 11.5px var(--mono); padding: 4px 6px;
+        border-radius: 6px; cursor: pointer; text-align: left; }
+    .wires button:hover { background: rgba(255,255,255,.04); color: var(--ink); }
+    .wires button.on { background: rgba(95,211,255,.12); color: var(--ink); }
+    .wires button i { width: 14px; height: 4px; border-radius: 2px; flex: none; }
+    .wires button em { font-style: normal; color: var(--dim); width: 30px; flex: none; }
+    .wires button s { margin-left: auto; color: var(--bad); text-decoration: none; }
+
+    .drill { border-color: rgba(255,182,72,.4); }
+    .drill .k { color: var(--warn); }
+    .drill p { font-size: 12px; color: var(--sub); margin: 8px 0; line-height: 1.5; }
+    .drill .btns { display: flex; gap: 6px; }
+    .drill .btns .btn { flex: 1; }
+    .toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 18px); background: #1b2230; border: 1px solid rgba(88,240,138,.45); padding: 10px 16px;
+        border-radius: 10px; font-size: 13px; opacity: 0; transition: .25s; pointer-events: none; z-index: 60; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.bad { border-color: rgba(255,77,94,.55); }
+    .fine { font-size: 11px; color: var(--dim); padding: 0 16px 20px; }
+
+    @media (max-width: 1050px) {
+        .lpwrap { grid-template-columns: 1fr; }
+        aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .lpwrap { padding: 10px; }
+        #board { height: 380px; }
+        .banner { flex-wrap: wrap; }
+        .banner .keys { margin-left: 0; text-align: left; }
+        aside { display: flex; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="lightpanel.html" class="active">Lighting panel trainer</a>
+</nav>
+
+<div class="lpwrap">
+    <section class="box boardcard">
+        <div class="bhead">
+            <div class="title">
+                <svg viewBox="0 0 26 26"><rect x="3" y="3" width="20" height="20" rx="3" fill="none" stroke="#5fd3ff" stroke-width="1.6"/><path d="M3 10h20M3 16h20" stroke="#5fd3ff" stroke-width="1.2" opacity=".5"/><circle cx="8" cy="13" r="1.8" fill="#58f08a"/><path d="M12 13h8" stroke="#ffb648" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <div><b>Flat 4B · lighting board</b><small id="subtitle">Luxbench training panel</small></div>
+            </div>
+            <div class="sp"></div>
+            <label class="tog"><input type="checkbox" id="mains" checked>230 V feed</label>
+            <label class="tog"><input type="checkbox" id="psu" checked>24 V supply</label>
+            <div class="zoom"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="zfit" title="Fit">⤢</button></div>
+        </div>
+        <div id="board"></div>
+        <div class="legend" id="legend"></div>
+        <div class="status" id="status">Panel ready. Press a wall button on the left (hold for a long press, click twice for a double) or use keys <b>1–7</b>. Click a wire to trace its conductor.</div>
+        <div class="banner">
+            <div><div class="tag">TRAINING SIMULATION</div><b>Luxbench 1.0</b><span>Lighting board for a three-room flat</span></div>
+            <div class="keys"><kbd>1</kbd>–<kbd>7</kbd> press · hold = long · twice = double<br>click wire = trace · drag = pan · wheel = zoom</div>
+        </div>
+    </section>
+
+    <aside>
+        <div class="box pad">
+            <div class="row"><span class="k">Press matrix</span><span class="sp"></span><span class="muted" id="lastpress">—</span></div>
+            <div class="matrix" id="matrix"></div>
+            <div class="lphint">Each cell is what the controller does for that press. Click a cell to change it; the one that fired lights up green.</div>
+        </div>
+
+        <div class="box pad">
+            <div class="row"><span class="k">Signal path</span><span class="sp"></span><span class="muted" id="pathcount"></span></div>
+            <div class="pathhead" id="pathhead">SB1 <span>→</span> I1 <span>/</span> K1 <span>→</span> EL1</div>
+            <div class="steps" id="steps"></div>
+            <div class="steptext" id="steptext"></div>
+            <div class="pathbtns">
+                <button class="btn" id="pback">← Back</button>
+                <button class="btn" id="pplay">▷ Path</button>
+                <button class="btn" id="pnext">Next →</button>
+            </div>
+        </div>
+
+        <div class="box pad drill" id="drillcard">
+            <div class="k">Fault drill</div>
+            <p id="drilltext">A hidden fault goes into the board: one conductor breaks. Press buttons, watch what stops working, trace the wires and mark the one you think is broken.</p>
+            <div class="btns">
+                <button class="btn warn" id="dstart">Start drill</button>
+                <button class="btn" id="dmark" disabled>Mark selected wire</button>
+                <button class="btn" id="dreveal" disabled>Reveal</button>
+            </div>
+        </div>
+
+        <div class="box pad">
+            <div class="row"><span class="k">Conductors</span><span class="sp"></span><span class="muted" id="wirecount"></span></div>
+            <div class="wires" id="wires"></div>
+        </div>
+    </aside>
+</div>
+<div class="fine">Invented flat, modules and names. The logic is a simple push-button controller (short / long / double press per input, relays, dimmers, scenes) simulated in the page; the wiring is a teaching layout, not an installation guide.</div>
+<div class="toast" id="toast"></div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+
+    const {PanelBoard, PanelNet, LightingController} = window.JSNGraph;
+    const params = new URLSearchParams(location.search);
+    const STILL = params.get('still') === '1';
+    const $ = (id) => document.getElementById(id);
+
+    // ------------------------------------------------------------------ the panel
+
+    const KINDS = [
+        {id: 'L', label: 'Phase L', color: '#c98248'},
+        {id: 'SL', label: 'Switched L', color: '#ff9f43'},
+        {id: 'N', label: 'Neutral N', color: '#4f8dff'},
+        {id: 'P24', label: '+24 V', color: '#ff5a67'},
+        {id: 'GND', label: '0 V', color: '#a3acbb'},
+        {id: 'A', label: 'RS-485 A', color: '#ffd23f'},
+        {id: 'B', label: 'RS-485 B', color: '#38d39f'},
+        {id: 'IN', label: 'Input', color: '#eef2f8', dash: '7 3'},
+        {id: 'LED', label: 'LED channel', color: '#b38cff'}
+    ];
+
+    const range = (p, a, b) => Array.from({length: b - a + 1}, (_, i) => p + (a + i));
+    const chain = (list) => list.slice(1).map((t, i) => [list[i], t]);
+    const XN_T = range('N', 1, 10);
+    const X0_T = range('C', 1, 8);
+
+    const MODULES = [
+        {id: 'QF1', label: 'QF1', sublabel: 'C10', kind: 'breaker', rail: 0, width: 1, top: ['L'], bottom: ['Lo'], bridges: [['L', 'Lo']]},
+        {id: 'QF2', label: 'QF2', sublabel: 'C6', kind: 'breaker', rail: 0, width: 1, top: ['L'], bottom: ['Lo'], bridges: [['L', 'Lo']]},
+        {id: 'XN', label: 'XN', sublabel: 'Neutral bar', kind: 'terminal', rail: 0, width: 5, top: XN_T.slice(0, 5), bottom: XN_T.slice(5), bridges: chain(XN_T)},
+        {id: 'PS1', label: 'PS1', sublabel: 'LX-PSU 24 V 60 W', kind: 'psu', rail: 0, width: 3, top: ['L', 'N'], bottom: ['+', '-'], channels: ['DC']},
+        {id: 'CTL', label: 'LX-Core', sublabel: 'controller', kind: 'controller', rail: 0, width: 6, top: ['24V', '0V'], bottom: ['A', 'B'], channels: ['PWR', 'BUS']},
+        {id: 'X0', label: 'X0', sublabel: 'Button common', kind: 'terminal', rail: 0, width: 3, top: X0_T.slice(0, 4), bottom: X0_T.slice(4), bridges: chain(X0_T)},
+        {id: 'DI', label: 'LX-IN8', sublabel: 'input module', kind: 'input', rail: 1, width: 5, top: ['24V', '0V', 'A', 'B'], bottom: [...range('I', 1, 7), 'I8'],
+            channels: range('', 1, 7).map((n) => 'I' + n)},
+        {id: 'K', label: 'LX-RL4', sublabel: 'relay module', kind: 'relay', rail: 1, width: 5, top: ['L', 'A', 'B', '24V', '0V'], bottom: range('K', 1, 4), channels: range('K', 1, 4)},
+        {id: 'DM', label: 'LX-DM2', sublabel: 'dimmer 2 × 250 W', kind: 'dimmer', rail: 1, width: 4, top: ['L', 'N', 'A', 'B'], bottom: ['D1', 'D2'], channels: ['D1', 'D2']},
+        {id: 'LD', label: 'LX-LED2', sublabel: 'LED dimmer 24 V', kind: 'dimmer', rail: 1, width: 4, top: ['+', '-', 'A', 'B'], bottom: ['C1', 'C2'], channels: ['C1', 'C2']}
+    ];
+
+    const ROOMS = [
+        {sb: 'SB1', label: 'Hall', sub: 'by the door'},
+        {sb: 'SB2', label: 'Kitchen', sub: 'by the fridge'},
+        {sb: 'SB3', label: 'Living room', sub: 'sofa side'},
+        {sb: 'SB4', label: 'Bedroom', sub: 'bedside'},
+        {sb: 'SB5', label: 'Bathroom', sub: 'outside the door'},
+        {sb: 'SB6', label: 'Terrace', sub: 'glass door'},
+        {sb: 'SB7', label: 'Front door', sub: 'all off · night'}
+    ];
+    const LOADS = [
+        {id: 'EL1', label: 'Hall ceiling', sub: 'relay K1', out: 'K1', kind: 'lamp'},
+        {id: 'EL2', label: 'Kitchen ceiling', sub: 'relay K2', out: 'K2', kind: 'lamp'},
+        {id: 'EL3', label: 'Bathroom', sub: 'relay K3', out: 'K3', kind: 'lamp'},
+        {id: 'EL4', label: 'Terrace', sub: 'relay K4', out: 'K4', kind: 'lamp'},
+        {id: 'EL5', label: 'Living pendant', sub: 'dimmer D1', out: 'D1', kind: 'lamp'},
+        {id: 'EL6', label: 'Bedroom', sub: 'dimmer D2', out: 'D2', kind: 'lamp'},
+        {id: 'LED1', label: 'Kitchen strip', sub: 'LED C1', out: 'C1', kind: 'strip'},
+        {id: 'LED2', label: 'Living cove', sub: 'LED C2', out: 'C2', kind: 'strip'}
+    ];
+
+    const DEVICES = [
+        {id: 'FEED', label: 'Supply', sublabel: '230 V from the meter', kind: 'generic', side: 'left', terminals: ['L', 'N']},
+        ...ROOMS.map((r) => ({id: r.sb, label: `${r.sb} ${r.label}`, sublabel: r.sub, kind: 'button', side: 'left', terminals: ['IN', 'C']})),
+        ...LOADS.map((l) => ({id: l.id, label: `${l.id} ${l.label}`, sublabel: l.sub, kind: l.kind, side: 'right', terminals: l.kind === 'strip' ? ['+', '-'] : ['L', 'N']}))
+    ];
+
+    const W = [];
+    const wire = (from, to, kind, label) => W.push({id: 'W' + String(W.length + 1).padStart(2, '0'), from, to, kind, label});
+    wire('FEED:L', 'QF1:L', 'L', 'Lighting circuit feed');
+    wire('FEED:L', 'QF2:L', 'L', 'Supply circuit feed');
+    wire('FEED:N', 'XN:N1', 'N', 'Neutral from the meter');
+    wire('QF1:Lo', 'K:L', 'L', 'Relay contacts common');
+    wire('QF1:Lo', 'DM:L', 'L');
+    wire('QF2:Lo', 'PS1:L', 'L');
+    wire('XN:N2', 'PS1:N', 'N');
+    wire('XN:N3', 'DM:N', 'N');
+    wire('PS1:+', 'CTL:24V', 'P24');
+    wire('PS1:-', 'CTL:0V', 'GND');
+    wire('CTL:24V', 'DI:24V', 'P24');
+    wire('CTL:0V', 'DI:0V', 'GND');
+    wire('DI:24V', 'K:24V', 'P24');
+    wire('DI:0V', 'K:0V', 'GND');
+    wire('PS1:+', 'LD:+', 'P24');
+    wire('PS1:-', 'LD:-', 'GND');
+    wire('PS1:-', 'X0:C1', 'GND', 'Common for the buttons');
+    wire('CTL:A', 'DI:A', 'A');
+    wire('CTL:B', 'DI:B', 'B');
+    wire('DI:A', 'K:A', 'A');
+    wire('DI:B', 'K:B', 'B');
+    wire('K:A', 'DM:A', 'A');
+    wire('K:B', 'DM:B', 'B');
+    wire('DM:A', 'LD:A', 'A');
+    wire('DM:B', 'LD:B', 'B');
+    ROOMS.forEach((r, i) => {
+        wire(`${r.sb}:IN`, `DI:I${i + 1}`, 'IN', `${r.label} button`);
+        wire(`${r.sb}:C`, `X0:C${i + 2}`, 'GND');
+    });
+    const LOAD_MODULE = {K1: 'K', K2: 'K', K3: 'K', K4: 'K', D1: 'DM', D2: 'DM', C1: 'LD', C2: 'LD'};
+    let n = 4;
+    for (const l of LOADS) {
+        const mod = LOAD_MODULE[l.out];
+        if (l.kind === 'strip') {
+            wire('LD:+', `${l.id}:+`, 'P24');
+            wire(`LD:${l.out}`, `${l.id}:-`, 'LED', `${l.label} channel`);
+        } else {
+            wire(`${mod}:${l.out}`, `${l.id}:L`, 'SL', `${l.label}`);
+            wire(`${l.id}:N`, `XN:N${n++}`, 'N');
+        }
+    }
+
+    const DATA = {rails: 2, modules: MODULES, devices: DEVICES, wires: W, kinds: KINDS};
+    const wireById = new Map(W.map((w) => [w.id, w]));
+
+    // ------------------------------------------------------------------ logic
+
+    const OUTPUTS = [
+        {id: 'K1', kind: 'relay'}, {id: 'K2', kind: 'relay'}, {id: 'K3', kind: 'relay'}, {id: 'K4', kind: 'relay'},
+        {id: 'D1', kind: 'dimmer', minLevel: 0.08}, {id: 'D2', kind: 'dimmer', minLevel: 0.08},
+        {id: 'C1', kind: 'dimmer', minLevel: 0.05}, {id: 'C2', kind: 'dimmer', minLevel: 0.05}
+    ];
+    const SCENES = {
+        welcome: {label: 'Welcome', levels: {K1: 1, C1: 0.45, D1: 0.55}},
+        film: {label: 'Film', levels: {D1: 0.14, C2: 0.35, K2: 0, C1: 0, K1: 0}},
+        night: {label: 'Night', levels: {K1: 0, K2: 0, K3: 0, K4: 0, D1: 0, D2: 0, C1: 0.08, C2: 0}},
+        dinner: {label: 'Dinner', levels: {D1: 0.7, C1: 0.6, K2: 0, C2: 0.5}}
+    };
+    const INPUT_OF = Object.fromEntries(ROOMS.map((r, i) => [r.sb, 'I' + (i + 1)]));
+
+    /** Actions a cell can cycle through, per button. */
+    const own = {SB1: ['K1'], SB2: ['K2'], SB3: ['D1'], SB4: ['D2'], SB5: ['K3'], SB6: ['K4'], SB7: ['K1']};
+    const choices = (sb) => [
+        null,
+        {do: 'toggle', outputs: own[sb]},
+        ...(['SB2', 'SB3', 'SB4'].includes(sb) ? [{do: 'dim', outputs: sb === 'SB2' ? ['C1'] : own[sb]}] : []),
+        ...(sb === 'SB2' ? [{do: 'toggle', outputs: ['K2', 'C1']}] : []),
+        ...(sb === 'SB3' ? [{do: 'toggle', outputs: ['C2']}, {do: 'dim', outputs: ['C2']}] : []),
+        {do: 'allOff'},
+        ...Object.entries(SCENES).map(([key, s]) => ({do: 'scene', levels: s.levels, label: s.label, key}))
+    ];
+    const MATRIX = {
+        SB1: {short: {do: 'toggle', outputs: ['K1']}, double: {do: 'scene', ...SCENES.welcome}},
+        SB2: {short: {do: 'toggle', outputs: ['K2']}, long: {do: 'dim', outputs: ['C1']}, double: {do: 'toggle', outputs: ['K2', 'C1']}},
+        SB3: {short: {do: 'toggle', outputs: ['D1']}, long: {do: 'dim', outputs: ['D1']}, double: {do: 'scene', ...SCENES.film}},
+        SB4: {short: {do: 'toggle', outputs: ['D2']}, long: {do: 'dim', outputs: ['D2']}},
+        SB5: {short: {do: 'toggle', outputs: ['K3']}},
+        SB6: {short: {do: 'toggle', outputs: ['K4']}, double: {do: 'scene', ...SCENES.dinner}},
+        SB7: {short: {do: 'allOff'}, long: {do: 'scene', ...SCENES.night}}
+    };
+    const ctl = new LightingController({outputs: OUTPUTS, matrix: MATRIX, longMs: 450, doubleMs: 300, rampMs: 2600});
+
+    const label = (a) => {
+        if (a === null || a === undefined) {
+            return '—';
+        }
+        if (a.do === 'toggle') {
+            return a.outputs.join('+');
+        }
+        if (a.do === 'dim') {
+            return '◐ ' + a.outputs.join('+');
+        }
+        if (a.do === 'allOff') {
+            return 'all off';
+        }
+        if (a.do === 'scene') {
+            return a.label ?? 'scene';
+        }
+
+        return a.do + ' ' + (a.outputs ?? []).join('+');
+    };
+
+    // ------------------------------------------------------------------ board
+
+    const board = new PanelBoard($('board'), {data: DATA, padding: 16, deviceWidth: 136});
+    const state = {
+        mains: true, psu: true,
+        broken: new Set(), hidden: null, drill: false, selectedWire: null,
+        /** What each output module actually does (reaches the module over the bus). */
+        module: Object.fromEntries(OUTPUTS.map((o) => [o.id, 0])),
+        path: null, step: 0, lastFired: null
+    };
+    window.panel = {board, ctl, state, data: DATA};
+
+    const netNow = () => new PanelNet(DATA, {broken: state.broken});
+
+    /** Health of the panel: which parts are powered and reachable. */
+    const health = () => {
+        const net = netNow();
+        const c = (a, b) => net.connected(a, b);
+        const mains = state.mains;
+        const psu = mains && state.psu && c('FEED:L', 'PS1:L') && c('FEED:N', 'PS1:N');
+        const dc = (m, p = '24V', g = '0V') => psu && c(`${m}:${p}`, 'PS1:+') && c(`${m}:${g}`, 'PS1:-');
+        const bus = (m) => c(`${m}:A`, 'CTL:A') && c(`${m}:B`, 'CTL:B');
+        const ctlOk = dc('CTL');
+        const mod = {
+            K: ctlOk && dc('K') && bus('K'),
+            DM: ctlOk && mains && c('DM:L', 'FEED:L') && c('DM:N', 'FEED:N') && bus('DM'),
+            LD: ctlOk && dc('LD', '+', '-') && bus('LD')
+        };
+        const input = (sb) => ctlOk && dc('DI') && bus('DI') && c(`${sb}:IN`, `DI:${INPUT_OF[sb]}`) && c(`${sb}:C`, 'PS1:-');
+        const load = (l) => {
+            const m = LOAD_MODULE[l.out];
+            if (l.kind === 'strip') {
+                return c(`LD:+`, `${l.id}:+`) && c(`LD:${l.out}`, `${l.id}:-`);
+            }
+            return mains && c(`${m}:L`, 'FEED:L') && c(`${m}:${l.out}`, `${l.id}:L`) && c(`${l.id}:N`, 'FEED:N');
+        };
+
+        return {net, mains, psu, ctlOk, mod, input, load, dc};
+    };
+
+    const paint = () => {
+        const h = health();
+        board.setChannel('PS1', 'DC', {on: h.psu});
+        board.setChannel('CTL', 'PWR', {on: h.ctlOk});
+        board.setChannel('CTL', 'BUS', {on: h.ctlOk && (h.mod.K || h.mod.DM || h.mod.LD), color: h.mod.K && h.mod.DM && h.mod.LD ? undefined : '#ffb648'});
+        const active = new Set();
+        for (const l of LOADS) {
+            const m = LOAD_MODULE[l.out];
+            const level = h.mod[m] ? state.module[l.out] : 0;
+            board.setChannel(m, l.out, {on: level > 0, level});
+            const lit = level > 0 && h.load(l);
+            board.setDevice(l.id, {level: lit ? level : 0});
+            if (lit) {
+                const route = l.kind === 'strip'
+                    ? [...(h.net.route('PS1:+', `${l.id}:+`) ?? []), ...(h.net.route(`${l.id}:-`, `LD:${l.out}`) ?? [])]
+                    : [...(h.net.route('FEED:L', `${m}:L`) ?? []), ...(h.net.route(`${m}:${l.out}`, `${l.id}:L`) ?? []),
+                        ...(h.net.route(`${l.id}:N`, 'FEED:N') ?? [])];
+                route.forEach((id) => active.add(id));
+            }
+        }
+        for (const r of ROOMS) {
+            const down = ctl.isDown(r.sb);
+            board.setDevice(r.sb, {pressed: down});
+            if (down && h.input(r.sb)) {
+                active.add(W.find((w) => w.from === `${r.sb}:IN`).id);
+            }
+            board.setChannel('DI', INPUT_OF[r.sb], {on: down && h.input(r.sb), color: '#5fd3ff'});
+        }
+        for (const w of W) {
+            board.setWire(w.id, {active: active.has(w.id), broken: state.broken.has(w.id) && (!state.drill || state.hidden === null)});
+        }
+    };
+
+    ctl.on((e) => {
+        const h = health();
+        if (e.type === 'output') {
+            const m = LOAD_MODULE[e.id];
+            if (h.mod[m]) {
+                state.module[e.id] = e.level;
+            }
+            paint();
+        } else if (e.type === 'press') {
+            state.lastFired = {input: e.input, press: e.press};
+            $('lastpress').textContent = `${e.input} · ${e.press}`;
+            renderMatrix();
+            const outs = e.action === null ? [] : e.action.do === 'scene' ? Object.keys(e.action.levels)
+                : e.action.do === 'allOff' ? OUTPUTS.map((o) => o.id) : e.action.outputs;
+            buildPath(e.input, outs);
+            const dead = outs.filter((o) => !h.mod[LOAD_MODULE[o]]).map((o) => LOAD_MODULE[o]);
+            const noLight = outs.filter((o) => h.mod[LOAD_MODULE[o]]).map((o) => LOADS.find((l) => l.out === o)).filter((l) => !h.load(l));
+            let msg = `<b>${e.input}</b> ${e.press} press → <b>${label(e.action)}</b>.`;
+            if (e.action === null) {
+                msg += ' Nothing is assigned to this cell.';
+            } else if (dead.length > 0) {
+                msg += ` <span class="bad">No answer from ${[...new Set(dead)].join(', ')} — check its supply and the bus.</span>`;
+            } else if (noLight.length > 0 && outs.some((o) => state.module[o] > 0)) {
+                msg += ` <span class="bad">Module switched, but ${noLight.map((l) => l.id).join(', ')} stays dark — check the load wiring.</span>`;
+            } else {
+                msg += ' <span class="ok">OK.</span>';
+            }
+            status(msg);
+            animatePress(e.input, outs);
+        } else if (e.type === 'rampEnd') {
+            status(`<b>${e.input}</b> released — level kept.`);
+        }
+    });
+
+    const status = (html) => {
+        $('status').innerHTML = html;
+    };
+
+    const press = (sb, down) => {
+        const h = health();
+        const t = performance.now();
+        if (down) {
+            if (!h.input(sb)) {
+                board.setDevice(sb, {pressed: true});
+                status(`<b>${sb}</b> pressed — <span class="bad">the controller sees nothing${!h.psu ? ' (no 24 V)' : !h.ctlOk ? ' (controller off)' : ''}.</span> Trace the button's wires.`);
+                const w = W.find((x) => x.from === `${sb}:IN`);
+                board.pulse([w.id], {color: '#ff8a94', duration: 500});
+
+                return;
+            }
+            ctl.down(sb, t);
+        } else {
+            if (!ctl.isDown(sb)) {
+                board.setDevice(sb, {pressed: false});
+
+                return;
+            }
+            ctl.up(sb, t);
+        }
+        paint();
+    };
+
+    // Signal pulses for a press: button → input module → controller → output module → load.
+    const orient = (wires, start) => {
+        let cur = start;
+        const rev = [];
+        for (const id of wires) {
+            const w = wireById.get(id);
+            const fwd = w.from === cur || PanelNet.owner(w.from) === PanelNet.owner(cur);
+            rev.push(!fwd);
+            cur = fwd ? w.to : w.from;
+        }
+
+        return rev;
+    };
+
+    const animatePress = (sb, outs) => {
+        const h = health();
+        const net = h.net;
+        const seq = [];
+        const add = (from, to) => {
+            const r = net.route(from, to);
+            if (r !== null) {
+                seq.push(...r.map((id, i) => ({id, rev: orient(r, from)[i]})));
+            }
+        };
+        add(`${sb}:IN`, `DI:${INPUT_OF[sb]}`);
+        add('DI:A', 'CTL:A');
+        const mods = [...new Set(outs.map((o) => LOAD_MODULE[o]))];
+        mods.forEach((m) => add('CTL:A', `${m}:A`));
+        board.pulse(seq.map((s) => s.id), {reverse: seq.map((s) => s.rev), duration: 260, color: '#5fd3ff'}).then(() => {
+            for (const o of outs) {
+                const l = LOADS.find((x) => x.out === o);
+                const m = LOAD_MODULE[o];
+                const r = l.kind === 'strip' ? net.route(`LD:${o}`, `${l.id}:-`) : net.route(`${m}:${o}`, `${l.id}:L`);
+                if (r !== null && state.module[o] > 0) {
+                    board.pulse(r, {duration: 380, color: '#ffd27a', reverse: orient(r, l.kind === 'strip' ? `LD:${o}` : `${m}:${o}`)});
+                }
+            }
+        });
+    };
+
+    // ------------------------------------------------------------------ path tracer
+
+    const STEP_TEXT = [
+        (p) => `<b>Button contact.</b> ${p.sb} closes ${p.input} to the 0 V common (X0). The input module sees the contact on terminal ${p.input}.`,
+        (p) => `<b>Input → controller.</b> LX-IN8 reports "${p.input} pressed" over the RS-485 bus (A yellow, B green) to LX-Core, which tells short, long and double presses apart.`,
+        (p) => `<b>Controller → output.</b> LX-Core runs the matrix cell and sends the command along the bus to ${p.module}.`,
+        (p) => `<b>Output → load.</b> ${p.module} switches ${p.out}: ${p.strip ? 'the LED channel pulls the strip\'s minus, +24 V comes from the supply' : 'the switched phase runs to ' + p.load + ' (phase comes in through QF1)'}.`,
+        (p) => `<b>Return path.</b> ${p.strip ? 'Current flows back through the LED dimmer to 0 V of PS1' : 'The neutral of ' + p.load + ' returns via the neutral bar XN to the supply'}. Circuit closed.`
+    ];
+
+    const buildPath = (sb, outs) => {
+        const out = outs.find((o) => state.module[o] > 0) ?? outs[0] ?? own[sb][0];
+        const l = LOADS.find((x) => x.out === out);
+        const m = LOAD_MODULE[out];
+        const net = new PanelNet(DATA);
+        const r = (a, b) => net.route(a, b) ?? [];
+        const strip = l.kind === 'strip';
+        const steps = [
+            [...r(`${sb}:IN`, `DI:${INPUT_OF[sb]}`), ...r(`${sb}:C`, 'X0:C1')],
+            [...r('DI:A', 'CTL:A'), ...r('DI:B', 'CTL:B')],
+            [...r('CTL:A', `${m}:A`), ...r('CTL:B', `${m}:B`)],
+            strip ? [...r('PS1:+', `${l.id}:+`), ...r(`LD:${out}`, `${l.id}:-`)] : [...r('FEED:L', `${m}:L`), ...r(`${m}:${out}`, `${l.id}:L`)],
+            strip ? r('PS1:-', 'LD:-') : r(`${l.id}:N`, 'FEED:N')
+        ];
+        state.path = {sb, input: INPUT_OF[sb], module: m === 'K' ? 'LX-RL4' : m === 'DM' ? 'LX-DM2' : 'LX-LED2', mod: m, out, load: l.id, strip, steps};
+        state.step = Math.min(state.step, steps.length - 1);
+        $('pathhead').innerHTML = `${sb} <span>→</span> ${INPUT_OF[sb]} <span>/</span> ${out} <span>→</span> ${l.id}`;
+        renderPath(false);
+    };
+
+    const renderPath = (light = true) => {
+        const p = state.path;
+        if (p === null) {
+            return;
+        }
+        $('steps').innerHTML = p.steps.map((s, i) => `<i class="${i <= state.step ? (s.some((id) => state.broken.has(id) && state.hidden === null) ? 'bad' : 'on') : ''}"></i>`).join('');
+        $('steptext').innerHTML = STEP_TEXT[state.step](p);
+        $('pathcount').textContent = `step ${state.step + 1} of ${p.steps.length}`;
+        $('pback').disabled = state.step === 0;
+        $('pnext').disabled = state.step === p.steps.length - 1;
+        if (light) {
+            const ids = p.steps[state.step];
+            const owners = new Set(ids.flatMap((id) => [PanelNet.owner(wireById.get(id).from), PanelNet.owner(wireById.get(id).to)]));
+            board.highlight([...ids, ...owners]);
+            markWire(null);
+        }
+    };
+
+    $('pback').onclick = () => {
+        state.step = Math.max(0, state.step - 1);
+        renderPath();
+    };
+    $('pnext').onclick = () => {
+        state.step = Math.min(state.path.steps.length - 1, state.step + 1);
+        renderPath();
+    };
+    $('pplay').onclick = async () => {
+        const p = state.path;
+        for (let i = 0; i < p.steps.length; i++) {
+            state.step = i;
+            renderPath();
+            const start = i === 0 ? `${p.sb}:IN` : i === 1 ? 'DI:A' : i === 2 ? 'CTL:A' : i === 3 ? (p.strip ? 'PS1:+' : 'FEED:L') : (p.strip ? 'PS1:-' : `${p.load}:N`);
+            await board.pulse(p.steps[i], {duration: 330, reverse: orient(p.steps[i], start), color: i >= 3 ? '#ffd27a' : '#5fd3ff'});
+        }
+    };
+
+    // ------------------------------------------------------------------ matrix
+
+    const renderMatrix = () => {
+        const m = ctl.getMatrix();
+        const el = $('matrix');
+        let html = '<div></div>' + ROOMS.map((r) => `<div class="h ${ctl.isDown(r.sb) ? 'col-on' : ''}">${r.sb}</div>`).join('');
+        for (const press of ['short', 'long', 'double']) {
+            html += `<div class="rh">${press[0].toUpperCase() + press.slice(1)}</div>`;
+            for (const r of ROOMS) {
+                const a = m[r.sb]?.[press] ?? null;
+                const fired = state.lastFired !== null && state.lastFired.input === r.sb && state.lastFired.press === press;
+                html += `<button class="c ${a === null ? 'none' : ''} ${fired ? 'fired' : ''}" data-sb="${r.sb}" data-press="${press}" title="${r.sb} ${press}: ${label(a)}">${label(a)}</button>`;
+            }
+        }
+        el.innerHTML = html;
+        for (const b of el.querySelectorAll('button.c')) {
+            b.onclick = (e) => {
+                const sb = b.dataset.sb;
+                const pr = b.dataset.press;
+                const list = choices(sb);
+                const cur = ctl.getMatrix()[sb]?.[pr] ?? null;
+                const idx = list.findIndex((x) => label(x) === label(cur));
+                const next = list[(idx + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+                ctl.setAction(sb, pr, next === null ? null : {...next});
+                state.lastFired = null;
+                renderMatrix();
+            };
+        }
+    };
+
+    // ------------------------------------------------------------------ wires list + legend
+
+    const markWire = (id) => {
+        state.selectedWire = id;
+        for (const b of $('wires').querySelectorAll('button')) {
+            b.classList.toggle('on', b.dataset.id === id);
+        }
+        $('dmark').disabled = !(state.drill && id !== null);
+    };
+
+    const renderWires = () => {
+        const groups = KINDS.map((k) => ({k, list: W.filter((w) => w.kind === k.id)})).filter((g) => g.list.length > 0);
+        $('wires').innerHTML = groups.map((g) => `<div class="grp">${g.k.label} · ${g.list.length}</div>`
+            + g.list.map((w) => `<button data-id="${w.id}"><i style="background:${g.k.color}"></i><em>${w.id}</em>${w.from} → ${w.to}`
+                + `${state.broken.has(w.id) && state.hidden === null ? '<s>broken</s>' : ''}</button>`).join('')).join('');
+        $('wirecount').textContent = `${W.length} wires`;
+        $('subtitle').textContent = `Luxbench training panel · 2 rails · ${MODULES.length} modules · ${W.length} conductors`;
+        for (const b of $('wires').querySelectorAll('button')) {
+            b.onclick = () => {
+                board.trace(b.dataset.id);
+                board.focus(b.dataset.id, 1.2);
+                markWire(b.dataset.id);
+            };
+        }
+    };
+
+    $('legend').innerHTML = KINDS.map((k) => `<button data-k="${k.id}"><i style="background:${k.color}"></i>${k.label}</button>`).join('');
+    for (const b of $('legend').querySelectorAll('button')) {
+        b.onclick = () => {
+            const vis = !board.isKindVisible(b.dataset.k);
+            board.setKindVisible(b.dataset.k, vis);
+            b.classList.toggle('off', !vis);
+        };
+    }
+
+    board.on('devicePress', (e) => {
+        if (e.id.startsWith('SB')) {
+            press(e.id, e.down);
+        }
+    });
+    board.on('trace', (e) => {
+        markWire(e.wire);
+        const w = wireById.get(e.wire);
+        const k = KINDS.find((x) => x.id === w.kind);
+        status(`<b>${w.id}</b> ${k.label}: ${w.from} → ${w.to}. The lit wires are one conductor (${e.wires.length} wire${e.wires.length === 1 ? '' : 's'}).`);
+    });
+    board.on('backgroundClick', () => markWire(null));
+
+    // ------------------------------------------------------------------ power + drill
+
+    const reconcile = () => {
+        // Modules that lost their supply drop their outputs; when it comes back they start dark.
+        const h = health();
+        for (const o of OUTPUTS) {
+            if (!h.mod[LOAD_MODULE[o.id]]) {
+                state.module[o.id] = 0;
+            }
+        }
+        if (!h.ctlOk) {
+            ctl.reset();
+        }
+        paint();
+    };
+    $('mains').onchange = () => {
+        state.mains = $('mains').checked;
+        reconcile();
+        status(state.mains ? '230 V back. Outputs restart switched off.' : '<span class="bad">230 V feed off</span> — the 24 V supply, the dimmer and every lamp on a relay go dark.');
+    };
+    $('psu').onchange = () => {
+        state.psu = $('psu').checked;
+        reconcile();
+        status(state.psu ? '24 V back.' : '<span class="bad">24 V supply off</span> — controller, input module, relay coils and LED strips lose power; buttons do nothing.');
+    };
+
+    const toast = (text, bad = false) => {
+        const t = $('toast');
+        t.textContent = text;
+        t.classList.toggle('bad', bad);
+        t.classList.add('show');
+        clearTimeout(toast.t);
+        toast.t = setTimeout(() => t.classList.remove('show'), 2800);
+    };
+
+    const DRILL_POOL = W.filter((w) => w.kind !== 'L' || w.to !== 'QF1:L').map((w) => w.id);
+    $('dstart').onclick = () => {
+        state.broken.clear();
+        const seed = Number(params.get('drill')) || Math.floor(Math.random() * 1e9);
+        const pickIdx = Math.abs(Math.floor(Math.sin(seed) * 1e6)) % DRILL_POOL.length;
+        state.hidden = DRILL_POOL[pickIdx];
+        state.broken.add(state.hidden);
+        state.drill = true;
+        state.tries = 0;
+        $('drilltext').innerHTML = 'Drill running: one conductor is broken somewhere. Press buttons, read the status line, trace wires, then select the suspect in the list or on the board and mark it.';
+        $('dreveal').disabled = false;
+        $('dstart').textContent = 'New drill';
+        markWire(null);
+        reconcile();
+        renderWires();
+        status('Fault drill started — <b>something stopped working</b>. Try the buttons.');
+    };
+    const finish = (found) => {
+        const id = state.hidden;
+        state.hidden = null;
+        state.drill = false;
+        $('dmark').disabled = true;
+        $('dreveal').disabled = true;
+        const w = wireById.get(id);
+        $('drilltext').innerHTML = `${found ? 'Found it' : 'It was'}: <b>${id}</b> (${w.from} → ${w.to})${found ? ` after ${state.tries} tr${state.tries === 1 ? 'y' : 'ies'}` : ''}. It stays broken on the board until you start a new drill or click “Repair”.`;
+        $('dstart').textContent = 'New drill';
+        paint();
+        renderWires();
+        board.trace(id);
+        board.focus(id, 1.3);
+        if (!document.getElementById('drepair')) {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.id = 'drepair';
+            b.textContent = 'Repair';
+            b.onclick = () => {
+                state.broken.clear();
+                b.remove();
+                reconcile();
+                renderWires();
+                board.highlight(null);
+                toast('Wire replaced — panel healthy again.');
+            };
+            $('drillcard').querySelector('.btns').appendChild(b);
+        }
+    };
+    $('dmark').onclick = () => {
+        if (!state.drill || state.selectedWire === null) {
+            return;
+        }
+        state.tries++;
+        if (state.selectedWire === state.hidden) {
+            toast(`Correct — ${state.hidden} is broken.`);
+            finish(true);
+        } else {
+            toast(`${state.selectedWire} measures fine. Keep looking.`, true);
+        }
+    };
+    $('dreveal').onclick = () => finish(false);
+
+    $('zin').onclick = () => board.zoomBy(1.25);
+    $('zout').onclick = () => board.zoomBy(1 / 1.25);
+    $('zfit').onclick = () => board.resetView();
+
+    // Keys 1–7 press the buttons (hold = long press).
+    const KEYS = Object.fromEntries(ROOMS.map((r, i) => [String(i + 1), r.sb]));
+    addEventListener('keydown', (e) => {
+        if (e.repeat || e.target instanceof HTMLInputElement) {
+            return;
+        }
+        if (KEYS[e.key] !== undefined) {
+            press(KEYS[e.key], true);
+        } else if (e.key === 'Escape') {
+            board.highlight(null);
+            markWire(null);
+        }
+    });
+    addEventListener('keyup', (e) => {
+        if (KEYS[e.key] !== undefined) {
+            press(KEYS[e.key], false);
+        }
+    });
+
+    // Controller clock (long presses, dim ramps, the double-click window).
+    const loop = () => {
+        ctl.step(performance.now());
+        renderHeld();
+        requestAnimationFrame(loop);
+    };
+    let heldShown = '';
+    const renderHeld = () => {
+        const key = ROOMS.filter((r) => ctl.isDown(r.sb)).map((r) => r.sb).join();
+        if (key !== heldShown) {
+            heldShown = key;
+            renderMatrix();
+        }
+    };
+
+    // ------------------------------------------------------------------ start
+
+    renderMatrix();
+    renderWires();
+    buildPath('SB1', ['K1']);
+    if (params.has('drill')) {
+        $('dstart').click();
+    }
+    const demo = params.get('demo') !== '0';
+    if (demo) {
+        // A lived-in start: hall and kitchen strip on, living pendant dimmed.
+        ctl.set('K1', 1);
+        ctl.set('C1', 0.6);
+        ctl.set('D1', 0.45);
+    }
+    const sel = params.get('trace');
+    if (sel !== null && wireById.has(sel)) {
+        board.trace(sel);
+        markWire(sel);
+    }
+    const input = params.get('input');
+    if (input !== null && own[input] !== undefined) {
+        buildPath(input, MATRIX[input].short.do === 'toggle' ? MATRIX[input].short.outputs : own[input]);
+        state.step = Math.max(0, Math.min(4, Number(params.get('step') ?? 0)));
+        renderPath();
+    }
+    paint();
+    if (matchMedia('(max-width: 640px)').matches) {
+        board.zoomBy(1.4);
+    }
+    if (!STILL) {
+        requestAnimationFrame(loop);
+    }
+})();
+</script>
+</body>
+</html>

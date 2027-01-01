@@ -716,6 +716,34 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   pipeline panels; simulated read-only checks find a 1G cable and a filling pool; `?check=1&fast=1&traffic=1&theme=light&
   select=&focus=&net=&find=`).
 
+- `panel/` — control panels as wiring diagrams (subpath `jsngraph/panel`, after a post about a smart-home lighting-board
+  training simulator, own design + invented modules). `PanelData {rails, modules (id/label/sublabel, kind breaker|rcd|psu|
+  controller|input|relay|dimmer|terminal|generic, `rail`, `width` in module units, `top`/`bottom` terminal names left → right,
+  `channels` = status LEDs, `bridges` = internally joined terminals), devices (wall button/switch, lamp, strip, … on the `side`
+  left | right, `terminals`), wires ("owner:terminal" → "owner:terminal", `kind`), kinds (label, color, dash, stripe)}`. Pure
+  `PanelLayout`: modules packed per rail, a horizontal duct above / below every rail plus side ducts; a module terminal drops
+  straight into the duct it faces, runs along it, if needed down the side duct nearer to the wire's middle into another duct or
+  out to a device; lanes per duct by greedy interval colouring (`colour`), ducts grow with their lanes, devices spread down
+  their column; `simplify`, rounded `path`, `pathLength`, `along`. Pure `PanelNet`: union–find over wires + bridges (`net`,
+  `connected`, `wiresOf`, `at`, `route` = BFS wire chain, `broken` wires left out). `PanelBoard` (SVG on `view/Camera`,
+  display only): enclosure, slotted ducts, DIN rails, modules (screw terminals with names, label plate with kind accent, breaker
+  levers, controller screen, LEDs), wires (dark casing + colour, dash/stripe, end ferrules, transparent hit path), devices
+  (rocker button, bulb with halo, LED strip); `setChannel` (LED on/level/colour), `setDevice` (level, pressed, fault), `setWire`
+  (active = glow + marching dashes, broken = red cross), `clearStates`, `pulse(wires, {sequential, reverse[], duration})` →
+  Promise (a broken wire stops the dot halfway), `highlight`, `trace(wire|ref)` (click on a wire does it), `setKindVisible`,
+  `focus`, `resetView`, `zoomBy`, `terminalPoint`, `net()` (with broken wires); pressing a button/switch emits `devicePress`
+  down / up (pointer captured), plus `wireClick`/`moduleClick`/`deviceClick`/`hover`/`trace`/`backgroundClick`/`viewChange`;
+  `:where()` styles injected once. `LightingController` (pure): short / long / double press by time (`down`, `up`, `step(t)`; a
+  short press waits `doubleMs` only if the input has a double action), matrix of actions per input (toggle — a group toggles
+  together —, on, off, dim = ramp while held with the direction flipping per hold, scene, allOff), relay / dimmer outputs with
+  `minLevel` and remembered last level, `set`, `run`, `setAction`, `reset`, events press / output / rampEnd.
+  `test/Panel.test.ts`. Example: `examples/lightpanel.html` (invented "Luxbench" trainer, flat 4B: 2 rails, 10 modules, 7 buttons,
+  6 lamps + 2 LED strips, 55 conductors; press matrix with the fired cell lit and cells that cycle through actions; signal path in
+  5 steps with Back / Path / Next and pulses; health from `PanelNet` — a module that is unpowered or off the bus does not answer,
+  a load whose wiring is cut stays dark, the status line says which; 230 V / 24 V toggles; fault drill breaks a hidden wire, mark
+  the suspect, reveal, repair; conductor list; keys 1–7; `?trace=W12&input=SB3&step=2&drill=<seed>&demo=0&still=1`,
+  `window.panel`).
+
 - `energy/` — home energy widgets (subpath `jsngraph/energy`, after a reel of a solar dashboard, own design + invented
   data). Pure `EnergyModel`: `solarAt` (sine arch sunrise→sunset ^1.35, passing clouds via seeded value `noise`), `loadAt`
   (base + morning/evening/day bumps), `priceAt` (TOU periods, wrap over midnight), `dispatch(solar, home, ev, soc,
