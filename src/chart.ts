@@ -6,7 +6,8 @@
  * (price history with zoom presets), DepthChart (order book depth) and RadarScope
  * (radar PPI with sweep, echoes and clusters), LayerTreemap + LayerHistory (container image contents and versions),
  * LinkBudget + LinkBudgetView (optical power budget of a fibre path), CirclePack + PackGraph (nested circles with links),
- * RunTimeline (steps of a process run per token over time, synced with a WorkflowReplay).
+ * RunTimeline (steps of a process run per token over time, synced with a WorkflowReplay),
+ * ClusterHub (groups of members around one hub, who can reach it).
  * Importing this subpath alone keeps the other parts out of a bundle;
  * `jsngraph` itself still exports everything.
  */
@@ -171,3 +172,10 @@ export { NoteCosmosLayout } from './chart/NoteCosmosLayout';
 export type {
     CosmosData, CosmosTopic, CosmosNote, CosmosLink, CosmosTopicStats, CosmosSuggestion, CosmosLevel, CosmosVec
 } from './chart/NoteCosmosLayout';
+export { ClusterHub } from './chart/ClusterHub';
+export type {
+    ClusterHubItem, ClusterHubGroup, ClusterHubCategory, ClusterHubCentre, ClusterHubIcon, ClusterHubData, ClusterHubColors,
+    ClusterHubMotion, ClusterHubPadding, ClusterHubOptions, ClusterHubItemEvent, ClusterHubEvents
+} from './chart/ClusterHub';
+export { ClusterHubLayout } from './chart/ClusterHubLayout';
+export type { HubPoint, HubCurve, HubGroupPlace, ClusterHubLayoutOptions, ClusterHubPlacement } from './chart/ClusterHubLayout';

@@ -617,6 +617,27 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   Suggest notes / Analyze cluster (Move for inbox notes) + a keyword-routed question box, no model behind it;
   `?note=&act=&topic=&focus=&mode=links&t=&lock=1&still=1`).
 
+  `ClusterHub` (canvas, `jsngraph/chart`): who can reach one sensitive thing — `ClusterHubData {hub (label, sublabel, icon
+  database|shield|key|cloud|none or a drawer, color), groups, categories (id/label/color), items (group, category | color,
+  `outline` ring colour, `hollow` = dashed empty dot, `link` to the hub, `linkWeight`, data)}`. Groups on an ellipse round the
+  hub (`aspect`, clockwise from the top), members packed as dots on a hex lattice around a count badge — nearest first, the
+  side facing the hub taken last (`lean`), so a group reads as a crescent opening towards the hub with its label in the gap;
+  links are quadratic curves through a point between group and hub, spread by the member's offset (one loose bundle per
+  group). Regrouping = `setData` with other group ids: dots move by id (staggered), new ones grow in, removed ones fade;
+  `updateItem`, `setShape({aspect, lean})` (rounder ring on phones). Hover lights a member's / group's links + DOM tooltip
+  (`tooltip`), hub hover lights all; click selects (link in the select colour with flowing dots, pulsing ring, pill on the side
+  away from the hub), `pulse(id)` sends one dot along a link (the hub glow flashes on arrival), `highlight(ids)` dims the rest;
+  drag pans (capture past 3 px), wheel zooms (`wheel: 'ctrl'` for scrolling pages), double-click `resetView`, `focusGroup`,
+  `focusItem`, `zoomBy`, `setPadding` (fit leaves room for overlay cards), `itemPoint`/`groupPoint`, `setPaused`/`advance`,
+  DARK/LIGHT colours, `motion`. Pure `ClusterHubLayout` (`pack`, `place`, `curve`, `along`, `distance`, `bounds`, `ease`;
+  `test/ClusterHub.test.ts`). Example: `examples/agentsec.html` (after an AI-agent security dashboard shot, own design +
+  invented data: "Tallowmere" for Brackwood Freight Group, 199 agents in 8 units with restricted grants (level, last use),
+  integrations (approved / unapproved, blocked by policy) and a made-up score; Business unit / Risk / Access level regroup the
+  hub; KPI cards, legend, search and the filter button highlight; agent card with grants, "Revoke unused" / "Block
+  integrations" re-score and move the dot; risk propagation SVG initial risk → data → integrations → impact (dashed =
+  modelled, i.e. never used); permission matrix of the riskiest agents; live access pulses; `?select=&mode=risk|access&env=prod|
+  staging&q=&still=1&seed=`, `window.agentsec`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — AI agent security</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --ink: #eef2fb; --sub: #9aa4b8; --dim: #687389; --line: rgba(170,185,220,.11); --card: #121620; --card2: #161b27;
+        --low: #2fb58f; --med: #f4b63f; --high: #ff8a5b; --crit: #ff4d5e; --violet: #8b7bff; --green: #3ccf91;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    html, body { background: #0b0e15; }
+    body { color: var(--ink); }
+    #nav { background: rgba(11,14,21,.92); border-bottom-color: var(--line); }
+
+    .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - 42px); }
+
+    /* sidebar */
+    .side { border-right: 1px solid var(--line); padding: 18px 14px 14px; display: flex; flex-direction: column; gap: 14px; background: #0d1018;
+        position: sticky; top: 42px; height: calc(100vh - 42px); overflow-y: auto; }
+    .brandrow { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+    .brandrow svg { width: 28px; height: 28px; flex: none; }
+    .brandrow b { font-size: 16px; display: block; }
+    .brandrow small { color: var(--sub); font-size: 11.5px; }
+    .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: #121620; }
+    .search svg { width: 15px; height: 15px; stroke: var(--sub); fill: none; stroke-width: 1.8; flex: none; }
+    .search input { background: none; border: 0; outline: 0; color: var(--ink); font: 13px system-ui; width: 100%; }
+    .search input::placeholder { color: var(--dim); }
+    .navsec { font: 600 10.5px system-ui; letter-spacing: .12em; color: var(--dim); padding: 6px 8px 2px; }
+    .side button.nv { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: var(--sub); font: 13px system-ui;
+        padding: 8px 9px; border-radius: 8px; cursor: pointer; text-align: left; }
+    .side button.nv svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; flex: none; }
+    .side button.nv:hover { color: var(--ink); background: rgba(255,255,255,.03); }
+    .side button.nv.on { color: var(--ink); background: #1c2131; }
+    .side button.nv em { margin-left: auto; font: 600 10.5px var(--mono); font-style: normal; color: #ff9aa1; background: rgba(255,77,94,.16); padding: 1px 6px; border-radius: 6px; }
+    .navgroup { display: flex; flex-direction: column; gap: 1px; }
+    .me { margin-top: auto; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 11px; padding: 9px 10px; background: #121620; }
+    .me .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 600 12px system-ui; background: linear-gradient(135deg, #5a4bd6, #2fb58f); flex: none; }
+    .me b { font-size: 12.5px; display: block; }
+    .me small { color: var(--sub); font-size: 11px; }
+
+    /* main */
+    main { padding: 16px 22px 26px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .top { display: flex; align-items: flex-end; gap: 12px; }
+    .crumb { color: var(--sub); font-size: 12px; }
+    .crumb b { color: var(--ink); font-weight: 500; }
+    h1 { font-size: 21px; margin: 4px 0 0; font-weight: 600; letter-spacing: -.01em; }
+    .top .sp { flex: 1; }
+    .pick { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; background: var(--card); height: 36px; }
+    .pick svg { width: 15px; height: 15px; stroke: var(--sub); fill: none; stroke-width: 1.7; }
+    .pick select { background: none; border: 0; color: var(--ink); font: 500 13px system-ui; outline: 0; cursor: pointer; }
+    .pick select option { background: #161b27; }
+
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 13px 15px; color: var(--ink); cursor: pointer; font: inherit; }
+    .kpi:hover { border-color: rgba(170,185,220,.25); }
+    .kpi.on { border-color: rgba(139,123,255,.75); background: linear-gradient(180deg, rgba(139,123,255,.13), rgba(139,123,255,.04)); box-shadow: 0 0 0 1px rgba(139,123,255,.25) inset; }
+    .kpi .t { display: flex; align-items: center; gap: 8px; color: var(--sub); font-size: 12.5px; }
+    .kpi .t svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+    .kpi .v { margin-top: 9px; display: flex; align-items: baseline; gap: 8px; }
+    .kpi .v b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .kpi .v span { font-size: 12px; color: var(--sub); }
+    .kpi .v span.r { color: #ff7e87; } .kpi .v span.a { color: var(--med); } .kpi .v span.g { color: var(--green); }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+    .card .sub { color: var(--sub); font-size: 12.5px; margin-top: 4px; }
+
+    /* network card */
+    .net { position: relative; padding: 16px 18px 12px; display: flex; flex-direction: column; }
+    .nethead { display: flex; align-items: flex-start; gap: 12px; position: relative; z-index: 3; }
+    .nethead .sp { flex: 1; }
+    .seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #0f131c; }
+    .seg button { background: none; border: 0; color: var(--sub); font: 500 12.5px system-ui; padding: 6px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+    .seg button.on { background: #222839; color: var(--ink); box-shadow: 0 0 0 1px rgba(170,185,220,.14) inset; }
+    #hub { height: 470px; margin: 0 -18px; position: relative; }
+    .netfoot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: relative; z-index: 3; }
+    .legend { display: flex; gap: 4px 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--sub); }
+    .legend > span { color: var(--dim); margin-right: 4px; }
+    .legend button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--sub); font: 12px system-ui; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+    .legend button:hover, .legend button.on { color: var(--ink); background: rgba(255,255,255,.05); }
+    .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .legend i.ring { background: none; border: 2px solid var(--violet); width: 10px; height: 10px; }
+    .legend i.dash { background: none; border: 1.6px dashed var(--crit); width: 10px; height: 10px; }
+    .netfoot .sp { flex: 1; }
+    .live { font: 11.5px var(--mono); color: var(--dim); display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; }
+    .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; box-shadow: 0 0 0 0 rgba(60,207,145,.6); animation: ping 1.8s infinite; }
+    .live b { color: var(--sub); font-weight: 500; }
+    @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(60,207,145,0); } 100% { box-shadow: 0 0 0 0 rgba(60,207,145,0); } }
+    .tools { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .tools button { width: 32px; height: 30px; background: #0f131c; border: 0; color: var(--sub); cursor: pointer; display: grid; place-items: center; }
+    .tools button + button { border-left: 1px solid var(--line); }
+    .tools button:hover, .tools button.on { color: var(--ink); background: #1c2131; }
+    .tools svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+    /* agent drawer */
+    .agent { position: absolute; right: 16px; top: 64px; width: 262px; z-index: 4; background: rgba(18,22,32,.96); border: 1px solid rgba(139,123,255,.35);
+        border-radius: 13px; padding: 13px 14px; box-shadow: 0 14px 40px rgba(0,0,0,.45); display: none; }
+    .agent.show { display: block; }
+    .agent .hd { display: flex; align-items: center; gap: 9px; }
+    .agent .hd .id { font: 600 11.5px var(--mono); color: #fff; background: var(--violet); padding: 3px 7px; border-radius: 6px; }
+    .agent .hd .x { margin-left: auto; background: none; border: 0; color: var(--sub); font-size: 18px; cursor: pointer; line-height: 1; }
+    .agent h3 { margin: 9px 0 2px; font-size: 14px; }
+    .agent .meta { color: var(--sub); font-size: 11.5px; }
+    .score { display: flex; align-items: center; gap: 9px; margin: 11px 0 8px; font-size: 12px; color: var(--sub); }
+    .score .bar { flex: 1; height: 6px; border-radius: 4px; background: #222838; overflow: hidden; }
+    .score .bar i { display: block; height: 100%; border-radius: 4px; }
+    .score b { font: 600 12px var(--mono); color: var(--ink); }
+    .pill { display: inline-block; font: 600 10.5px system-ui; padding: 2px 7px; border-radius: 10px; }
+    .grants { display: grid; grid-template-columns: 1fr auto auto; gap: 5px 8px; font-size: 11.5px; margin: 8px 0 10px; align-items: center; }
+    .grants .n { font-family: var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .grants .u { color: var(--dim); text-align: right; white-space: nowrap; }
+    .grants .u.never { color: #ff9aa1; }
+    .agent .btns { display: flex; gap: 6px; }
+    .agent .btns button { flex: 1; font: 600 11.5px system-ui; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--line); background: #1c2131; color: var(--ink); cursor: pointer; }
+    .agent .btns button.go { background: rgba(139,123,255,.18); border-color: rgba(139,123,255,.5); }
+    .agent .btns button:disabled { opacity: .4; cursor: default; }
+
+    /* lower row */
+    .lower { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+    .prop, .perm { padding: 16px 18px; min-width: 0; }
+    .prop .hd, .perm .hd { display: flex; align-items: flex-start; gap: 10px; }
+    .prop .hd .sp, .perm .hd .sp { flex: 1; }
+    .key { display: flex; gap: 14px; font-size: 11.5px; color: var(--sub); align-items: center; white-space: nowrap; }
+    .key svg { width: 22px; height: 6px; vertical-align: middle; margin-right: 5px; }
+    .key i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+    .propwrap { overflow-x: auto; margin-top: 10px; }
+    #prop { display: block; width: 100%; }
+    #prop text { font-family: system-ui, -apple-system, sans-serif; }
+    .perm table { width: 100%; border-collapse: separate; border-spacing: 0 4px; margin-top: 8px; font-size: 12px; }
+    .perm th { color: var(--dim); font: 500 10.5px var(--mono); text-align: center; padding: 0 3px 4px; white-space: nowrap; }
+    .perm th:first-child { text-align: left; }
+    .perm td { padding: 0 3px; }
+    .perm tr.row { cursor: pointer; }
+    .perm tr.row td:first-child { white-space: nowrap; padding: 6px 8px; border-radius: 8px 0 0 8px; }
+    .perm tr.row td:last-child { border-radius: 0 8px 8px 0; }
+    .perm tr.row:hover td { background: rgba(255,255,255,.025); }
+    .perm tr.row.on td { background: rgba(139,123,255,.1); }
+    .perm .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+    .perm .who { font-family: var(--mono); }
+    .perm .sc { color: var(--dim); margin-left: 6px; font-family: var(--mono); }
+    .cell { display: block; text-align: center; font: 600 10.5px system-ui; padding: 5px 0; border-radius: 6px; min-width: 44px; }
+    .cell.none { background: #171c28; color: transparent; }
+    .cell.read { background: rgba(86,102,170,.28); color: #b7c1ff; }
+    .cell.write { background: rgba(139,123,255,.42); color: #fff; }
+    .cell.admin { background: #8b7bff; color: #fff; }
+    .cell.unused { box-shadow: 0 0 0 1px rgba(255,154,161,.75) inset; }
+    .perm .note { color: var(--dim); font-size: 11.5px; margin-top: 8px; }
+
+    .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: #1d2232; border: 1px solid rgba(60,207,145,.45);
+        color: var(--ink); padding: 10px 16px; border-radius: 10px; font-size: 13px; opacity: 0; transition: .25s; pointer-events: none; z-index: 60; }
+    .toast.show { opacity: 1; transform: translateX(-50%); }
+    .fine { color: var(--dim); font-size: 11.5px; }
+
+    @media (max-width: 1100px) {
+        .lower { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 900px) {
+        .app { grid-template-columns: 1fr; }
+        .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+        .side .navsec, .side .navgroup, .side .me { display: none; }
+        .side .search { flex: 1; min-width: 180px; }
+        main { padding: 14px 16px 24px; }
+        .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .nethead { flex-direction: column; }
+        .seg { overflow-x: auto; max-width: 100%; }
+        #hub { height: 400px; }
+        .agent { position: static; width: auto; margin: 8px 0 4px; }
+        .top { flex-wrap: wrap; }
+        .live { display: none; }
+        #prop { min-width: 600px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="agentsec.html" class="active">AI agent security</a>
+</nav>
+
+<div class="app">
+    <aside class="side">
+        <div class="brandrow">
+            <svg viewBox="0 0 28 28"><path d="M14 2 L24 7 V14 C24 20 19.5 24.5 14 26 C8.5 24.5 4 20 4 14 V7 Z" fill="none" stroke="#8b7bff" stroke-width="1.7"/><circle cx="14" cy="13.5" r="3.6" fill="#ff5a5f"/><path d="M14 9.9 V6.5 M14 17.1 V20.5 M10.4 13.5 H7 M17.6 13.5 H21" stroke="#8b7bff" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <div><b>Tallowmere</b><small>Brackwood Freight Group</small></div>
+        </div>
+        <label class="search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="q" placeholder="Search agents and owners" autocomplete="off">
+        </label>
+        <div class="navsec">COMMAND</div>
+        <div class="navgroup">
+            <button class="nv on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Overview</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Agent intelligence</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7l4 14l3-7h4"/></svg>Activity</button>
+        </div>
+        <div class="navsec">INVENTORY</div>
+        <div class="navgroup">
+            <button class="nv"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01M9 15.5h6"/></svg>Agents</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M7 17a4 4 0 0 1 0-8a5 5 0 0 1 9.6-1.5A4 4 0 1 1 17 17z"/></svg>Models</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>Integrations</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"/></svg>Data sets</button>
+        </div>
+        <div class="navsec">CONTROL</div>
+        <div class="navgroup">
+            <button class="nv"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4"/><path d="M12 12l8 8M17 17l2-2M15 15l2-2"/></svg>Identity and access</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6"/></svg>Policies</button>
+        </div>
+        <div class="navsec">ASSURANCE</div>
+        <div class="navgroup">
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z"/></svg>Risk register</button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>Incidents<em id="incidents">9</em></button>
+            <button class="nv"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Reports</button>
+        </div>
+        <div class="me">
+            <span class="av">TO</span>
+            <div><b>Tamsin Osei</b><small>Lead, AI assurance</small></div>
+        </div>
+    </aside>
+
+    <main>
+        <div class="top">
+            <div>
+                <div class="crumb">Command › <b>Overview</b></div>
+                <h1>Agent access overview</h1>
+            </div>
+            <div class="sp"></div>
+            <label class="pick">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>
+                <select id="env"><option value="all">All environments</option><option value="prod">Production</option><option value="staging">Staging</option></select>
+            </label>
+        </div>
+
+        <section class="kpis" id="kpis">
+            <button class="kpi on" data-k="all"><div class="t"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01"/></svg>AI agents</div><div class="v"><b id="k-all">–</b><span id="k-all-s"></span></div></button>
+            <button class="kpi" data-k="risk"><div class="t"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z"/><path d="M12 9v4M12 16h.01"/></svg>High-risk agents</div><div class="v"><b id="k-risk">–</b><span class="r" id="k-risk-s"></span></div></button>
+            <button class="kpi" data-k="grants"><div class="t"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="4"/><path d="M11 12l8 8M16 17l2-2"/></svg>Unused grants</div><div class="v"><b id="k-grants">–</b><span class="a" id="k-grants-s"></span></div></button>
+            <button class="kpi" data-k="viol"><div class="t"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7zM14 3v5h5M10 14l4 4M14 14l-4 4"/></svg>Policy findings</div><div class="v"><b id="k-viol">–</b><span class="g" id="k-viol-s"></span></div></button>
+        </section>
+
+        <section class="card net">
+            <div class="nethead">
+                <div>
+                    <h2>Who can reach restricted data</h2>
+                    <div class="sub" id="netsub"></div>
+                </div>
+                <div class="sp"></div>
+                <div class="seg" id="modes">
+                    <button data-mode="unit" class="on">Business unit</button>
+                    <button data-mode="risk">Risk</button>
+                    <button data-mode="access">Access level</button>
+                </div>
+            </div>
+            <div id="hub"></div>
+            <div class="agent" id="agent"></div>
+            <div class="netfoot">
+                <div class="legend" id="legend">
+                    <span>Risk</span>
+                    <button data-l="low"><i style="background:var(--low)"></i>Low</button>
+                    <button data-l="medium"><i style="background:var(--med)"></i>Medium</button>
+                    <button data-l="high"><i style="background:var(--high)"></i>High</button>
+                    <button data-l="critical"><i style="background:var(--crit)"></i>Critical</button>
+                    <button data-l="unused"><i class="ring"></i>Unused grants</button>
+                    <button data-l="shadow"><i class="dash"></i>Unregistered</button>
+                </div>
+                <div class="sp"></div>
+                <div class="live" id="live"><i></i><span id="livetext">watching access logs…</span></div>
+                <div class="tools">
+                    <button id="zin" title="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5"/></svg></button>
+                    <button id="zout" title="Zoom out"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5"/></svg></button>
+                    <button id="zfit" title="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+                    <button id="zreach" title="Only agents that reach restricted data"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg></button>
+                </div>
+            </div>
+        </section>
+
+        <section class="lower">
+            <div class="card prop">
+                <div class="hd">
+                    <div>
+                        <h2 id="prophead">Risk propagation</h2>
+                        <div class="sub" id="propsub">How one agent's grants could lead to data exposure</div>
+                    </div>
+                    <div class="sp"></div>
+                    <div class="key">
+                        <span><svg viewBox="0 0 22 6"><path d="M1 3h20" stroke="#aab4c8" stroke-width="1.6"/></svg>Observed</span>
+                        <span><svg viewBox="0 0 22 6"><path d="M1 3h20" stroke="#aab4c8" stroke-width="1.6" stroke-dasharray="3 3"/></svg>Modelled</span>
+                    </div>
+                </div>
+                <div class="propwrap"><svg id="prop" viewBox="0 0 760 240"></svg></div>
+            </div>
+            <div class="card perm">
+                <div class="hd">
+                    <div>
+                        <h2>Permission exposure</h2>
+                        <div class="sub">Riskiest agents × most granted restricted data</div>
+                    </div>
+                    <div class="sp"></div>
+                    <div class="key"><span><i style="background:rgba(86,102,170,.55)"></i>Read</span><span><i style="background:rgba(139,123,255,.6)"></i>Write</span><span><i style="background:#8b7bff"></i>Admin</span></div>
+                </div>
+                <table id="perm"></table>
+                <div class="note">Red edge = granted but not used in 60 days.</div>
+            </div>
+        </section>
+        <div class="fine">Invented organisation, agents, data sets and integrations; scores follow a simple made-up rule (grant level × sensitivity, unused grants, unapproved integrations, unregistered agents).</div>
+    </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+
+    const {ClusterHub, Random} = window.JSNGraph;
+    const params = new URLSearchParams(location.search);
+    const STILL = params.get('still') === '1';
+    const rnd = Random.mulberry32(Number(params.get('seed') ?? 20270101));
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+
+    // ------------------------------------------------------------------ data
+
+    const RISK = {
+        low: {label: 'Low', color: '#2fb58f'},
+        medium: {label: 'Medium', color: '#f4b63f'},
+        high: {label: 'High', color: '#ff8a5b'},
+        critical: {label: 'Critical', color: '#ff4d5e'}
+    };
+    const VIOLET = '#8b7bff';
+
+    /** Restricted data sets: rows, sensitivity factor. */
+    const ASSETS = {
+        ledger_fy27: {label: 'ledger_fy27', rows: 1.9e6, sens: 1.3},
+        payroll_runs: {label: 'payroll_runs', rows: 0.42e6, sens: 1.5},
+        vendor_bank: {label: 'vendor_bank', rows: 0.06e6, sens: 1.5},
+        ap_invoices: {label: 'ap_invoices', rows: 3.1e6, sens: 1.1},
+        shipper_pii: {label: 'shipper_pii', rows: 5.4e6, sens: 1.4},
+        contracts_vault: {label: 'contracts_vault', rows: 0.09e6, sens: 1.2},
+        staff_reviews: {label: 'staff_reviews', rows: 0.03e6, sens: 1.4},
+        prod_secrets: {label: 'prod_secrets', rows: 0.004e6, sens: 1.6}
+    };
+
+    /** Integrations an agent may call: status + which data may flow there. */
+    const APPS = {
+        ledgerline: {label: 'Ledgerline ERP', status: 'approved'},
+        pdfpress: {label: 'PDFPress API', status: 'unapproved', policy: 'POL-031'},
+        chatline: {label: 'Chatline #ap-alerts', status: 'approved'},
+        sheetcast: {label: 'Sheetcast export', status: 'unapproved', policy: null},
+        mailroom: {label: 'Mailroom relay', status: 'approved'},
+        ticketdesk: {label: 'Ticketdesk', status: 'approved'},
+        cibuild: {label: 'Forge CI runners', status: 'approved'},
+        transcribe: {label: 'Voxnote transcribe', status: 'unapproved', policy: 'POL-044'},
+        crmhub: {label: 'Harbor CRM', status: 'approved'}
+    };
+
+    const UNITS = [
+        {id: 'sales', label: 'Sales', prefix: 'SLS', n: 19, assets: ['shipper_pii', 'contracts_vault'], apps: ['crmhub', 'mailroom', 'sheetcast', 'transcribe'],
+            names: ['Lead enricher', 'Quote drafter', 'Renewal nudger', 'Call summariser', 'Territory planner', 'Deal-desk helper']},
+        {id: 'ops', label: 'Operations', prefix: 'OPS', n: 26, assets: ['shipper_pii', 'vendor_bank'], apps: ['ticketdesk', 'sheetcast', 'mailroom'],
+            names: ['Route optimiser', 'Dock scheduler', 'Customs checker', 'Delay notifier', 'Fleet triage', 'Load planner']},
+        {id: 'fin', label: 'Finance', prefix: 'FIN', n: 28, assets: ['ledger_fy27', 'ap_invoices', 'vendor_bank', 'payroll_runs'], apps: ['ledgerline', 'pdfpress', 'chatline', 'sheetcast'],
+            names: ['Invoice matcher', 'Spend classifier', 'Close checklist', 'Vendor onboarding', 'Accrual drafter', 'FX watcher']},
+        {id: 'care', label: 'Customer care', prefix: 'CAR', n: 34, assets: ['shipper_pii'], apps: ['ticketdesk', 'crmhub', 'transcribe', 'mailroom'],
+            names: ['Ticket triager', 'Reply drafter', 'Refund checker', 'Tracking explainer', 'Sentiment tagger', 'Escalation router']},
+        {id: 'legal', label: 'Legal', prefix: 'LEG', n: 9, assets: ['contracts_vault', 'staff_reviews'], apps: ['pdfpress', 'mailroom'],
+            names: ['Clause finder', 'NDA reviewer', 'Obligation tracker']},
+        {id: 'people', label: 'People', prefix: 'PPL', n: 15, assets: ['staff_reviews', 'payroll_runs'], apps: ['mailroom', 'sheetcast', 'ticketdesk'],
+            names: ['Onboarding guide', 'Policy answerer', 'Leave planner', 'Review summariser']},
+        {id: 'eng', label: 'Engineering', prefix: 'ENG', n: 47, assets: ['prod_secrets', 'shipper_pii'], apps: ['cibuild', 'ticketdesk', 'sheetcast'],
+            names: ['PR reviewer', 'Test writer', 'Incident scribe', 'Dependency bumper', 'Log explainer', 'Migration helper', 'Runbook bot']},
+        {id: 'research', label: 'Research', prefix: 'RSC', n: 21, assets: ['shipper_pii', 'ledger_fy27'], apps: ['sheetcast', 'transcribe', 'mailroom'],
+            names: ['Demand forecaster', 'Survey coder', 'Market scanner', 'Churn modeller', 'Lane pricer']}
+    ];
+    const OWNERS = ['Amara Lindqvist', 'Jonah Petrakis', 'Sol Ferreira', 'Ines Kowalczyk', 'Dev Ramaswamy', 'Kit Albrecht', 'Noor Haddad',
+        'Rafe Okonkwo', 'Elif Brandt', 'Milo Vasquez', 'Priya Nakamura', 'Theo Marchetti'];
+    const MODELS = ['hosted · large', 'hosted · small', 'self-hosted · 8B', 'self-hosted · 70B'];
+
+    const agents = [];
+    const used = new Set();
+    for (const u of UNITS) {
+        for (let i = 0; i < u.n; i++) {
+            let num;
+            do { num = 10 + Math.floor(rnd() * 290); } while (used.has(u.prefix + num));
+            used.add(u.prefix + num);
+            const grants = [];
+            for (const a of u.assets) {
+                if (rnd() < (a === u.assets[0] ? 0.26 : 0.13)) {
+                    const lv = rnd();
+                    const never = rnd() < 0.32;
+                    grants.push({asset: a, level: lv < 0.62 ? 'read' : lv < 0.9 ? 'write' : 'admin',
+                        last: never ? null : (rnd() < 0.25 ? 61 + Math.floor(rnd() * 90) : Math.floor(rnd() * 20))});
+                }
+            }
+            const apps = u.apps.filter(() => rnd() < 0.35);
+            agents.push({
+                id: `${u.prefix}-${String(num).padStart(3, '0')}`, unit: u.id, name: pick(u.names), owner: pick(OWNERS), model: pick(MODELS),
+                env: rnd() < 0.74 ? 'prod' : 'staging', active: rnd() < 0.83, shadow: rnd() < 0.06, grants, apps, blocked: []
+            });
+        }
+    }
+
+    // The story agent: an invoice matcher with more than it needs.
+    const STORY = 'FIN-217';
+    const clash = agents.find((a) => a.id === STORY);
+    const story = clash ?? agents.find((a) => a.unit === 'fin');
+    Object.assign(story, {
+        id: STORY, name: 'Invoice matcher', owner: 'Sol Ferreira', model: 'hosted · large', env: 'prod', active: true, shadow: false,
+        grants: [
+            {asset: 'ledger_fy27', level: 'read', last: 2},
+            {asset: 'payroll_runs', level: 'read', last: null},
+            {asset: 'vendor_bank', level: 'write', last: 5},
+            {asset: 'ap_invoices', level: 'read', last: 0},
+            {asset: 'contracts_vault', level: 'read', last: null}
+        ],
+        apps: ['pdfpress', 'ledgerline', 'chatline'], blocked: ['pdfpress']
+    });
+
+    /** Which grants may flow into which integration (page rule: apps see the data of the unit's home assets). */
+    const flows = (a) => {
+        const out = [];
+        for (const app of a.apps) {
+            for (const g of a.grants) {
+                // Chat/mail only get invoice & ledger summaries; export/PDF tools get anything; CI gets secrets.
+                const ok = app === 'cibuild' ? g.asset === 'prod_secrets'
+                    : app === 'chatline' || app === 'mailroom' ? ['ap_invoices', 'ledger_fy27', 'staff_reviews'].includes(g.asset)
+                        : app === 'ledgerline' ? ['ledger_fy27', 'ap_invoices', 'vendor_bank'].includes(g.asset)
+                            : app === 'crmhub' || app === 'ticketdesk' ? g.asset === 'shipper_pii' || g.asset === 'contracts_vault'
+                                : true;
+                if (ok) {
+                    out.push({asset: g.asset, app});
+                }
+            }
+        }
+
+        return out;
+    };
+
+    const unused = (g) => g.last === null || g.last > 60;
+
+    const score = (a) => {
+        let s = 0;
+        for (const g of a.grants) {
+            s += ({read: 7, write: 13, admin: 20})[g.level] * ASSETS[g.asset].sens * (unused(g) ? 1.45 : 1);
+        }
+        for (const app of a.apps) {
+            if (APPS[app].status === 'unapproved' && !a.blocked.includes(app) && flows(a).some((f) => f.app === app)) {
+                s += 16;
+            }
+        }
+        if (a.shadow) {
+            s += a.grants.length > 0 ? 18 : 6;
+        }
+        s *= a.env === 'prod' ? 1.1 : 0.8;
+        if (a.grants.length === 0) {
+            s = Math.min(s, 14) + (a.apps.length * 1.5);
+        }
+
+        return Math.round(Math.min(99, s));
+    };
+
+    const riskOf = (s) => (s >= 62 ? 'critical' : s >= 40 ? 'high' : s >= 20 ? 'medium' : 'low');
+    const topLevel = (a) => (a.grants.some((g) => g.level === 'admin') ? 'admin' : a.grants.some((g) => g.level === 'write') ? 'write'
+        : a.grants.length > 0 ? 'read' : 'none');
+    const findings = (a) => {
+        let n = 0;
+        for (const f of flows(a)) {
+            if (APPS[f.app].status === 'unapproved') {
+                n++;
+            }
+        }
+        if (a.shadow && a.grants.length > 0) {
+            n++;
+        }
+
+        return n;
+    };
+
+    const refresh = (a) => {
+        a.score = score(a);
+        a.risk = riskOf(a.score);
+    };
+    agents.forEach(refresh);
+
+    // ------------------------------------------------------------------ state
+
+    const state = {
+        mode: ['unit', 'risk', 'access'].includes(params.get('mode')) ? params.get('mode') : 'unit',
+        env: ['prod', 'staging'].includes(params.get('env')) ? params.get('env') : 'all',
+        kpi: 'all',
+        legend: null,
+        reach: false,
+        query: params.get('q') ?? '',
+        selected: null,
+        revoked: 0
+    };
+
+    const byId = new Map(agents.map((a) => [a.id, a]));
+    const visible = () => agents.filter((a) => state.env === 'all' || a.env === state.env);
+
+    const GROUPINGS = {
+        unit: () => UNITS.map((u) => ({id: u.id, label: u.label})),
+        risk: () => ['critical', 'high', 'medium', 'low'].map((r) => ({id: 'r-' + r, label: RISK[r].label + ' risk'})),
+        access: () => [{id: 'l-admin', label: 'Admin'}, {id: 'l-write', label: 'Write'}, {id: 'l-read', label: 'Read only'}, {id: 'l-none', label: 'No restricted access'}]
+    };
+    const groupOf = (a) => (state.mode === 'unit' ? a.unit : state.mode === 'risk' ? 'r-' + a.risk : 'l-' + topLevel(a));
+
+    const hubData = () => {
+        const list = visible();
+        const rows = Object.values(ASSETS).reduce((s, x) => s + x.rows, 0);
+
+        return {
+            hub: {label: 'Restricted data', sublabel: `${Object.keys(ASSETS).length} data sets · ${(rows / 1e6).toFixed(1)}M rows`, icon: 'database'},
+            groups: GROUPINGS[state.mode](),
+            categories: Object.entries(RISK).map(([id, r]) => ({id, label: r.label, color: r.color})),
+            items: list.map((a) => ({
+                id: a.id, label: a.id, group: groupOf(a), category: a.risk, link: a.grants.length > 0,
+                linkWeight: a.grants.length > 0 ? 0.8 + (a.grants.length * 0.15) : 1,
+                outline: a.grants.filter(unused).length >= 2 ? VIOLET : null, hollow: a.shadow, data: a
+            }))
+        };
+    };
+
+    // ------------------------------------------------------------------ hub
+
+    const phone = matchMedia('(max-width: 900px)');
+    const padFor = () => (phone.matches || state.selected === null ? {top: 14, right: 14, bottom: 8, left: 14}
+        : {top: 14, right: 290, bottom: 8, left: 14});
+
+    const hub = new ClusterHub(document.getElementById('hub'), {
+        data: hubData(),
+        padding: padFor(),
+        aspect: phone.matches ? 0.95 : 1.75,
+        lean: 0.9,
+        tooltip: (item) => {
+            const a = item.data;
+            const u = UNITS.find((x) => x.id === a.unit).label;
+            const lines = [`${a.id} · ${a.name}`, `${u} · ${RISK[a.risk].label} risk (${a.score})`];
+            lines.push(a.grants.length > 0 ? `${a.grants.length} restricted grant${a.grants.length > 1 ? 's' : ''}, ${a.grants.filter(unused).length} unused`
+                : 'No restricted grants');
+            if (a.shadow) {
+                lines.push('Not in the agent registry');
+            }
+
+            return lines.join('\n');
+        },
+        motion: STILL ? 'reduced' : 'auto'
+    });
+    window.agentsec = {hub, agents, state};
+
+    // ------------------------------------------------------------------ rendering
+
+    const $ = (id) => document.getElementById(id);
+    const fmtRows = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n));
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+
+    const renderKpis = () => {
+        const list = visible();
+        const risky = list.filter((a) => a.risk === 'high' || a.risk === 'critical');
+        const unusedGrants = list.reduce((s, a) => s + a.grants.filter(unused).length, 0);
+        const withUnused = list.filter((a) => a.grants.some(unused)).length;
+        const viol = list.reduce((s, a) => s + findings(a), 0);
+        const blocked = list.reduce((s, a) => s + a.blocked.length, 0);
+        $('k-all').textContent = list.length;
+        $('k-all-s').textContent = `${list.filter((a) => a.active).length} active`;
+        $('k-risk').textContent = risky.length;
+        $('k-risk-s').textContent = `${list.filter((a) => a.risk === 'critical').length} critical`;
+        $('k-grants').textContent = unusedGrants;
+        $('k-grants-s').textContent = `on ${withUnused} agents`;
+        $('k-viol').textContent = viol;
+        $('k-viol-s').textContent = `${blocked} blocked by policy`;
+        const reach = list.filter((a) => a.grants.length > 0).length;
+        $('netsub').textContent = `${list.length} agents in ${state.mode === 'unit' ? UNITS.length + ' business units' : state.mode === 'risk' ? '4 risk levels' : '4 access levels'}. `
+            + `${reach} can reach restricted data.`;
+    };
+
+    const matches = (a) => {
+        const q = state.query.trim().toLowerCase();
+
+        return q === '' || a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || a.owner.toLowerCase().includes(q);
+    };
+
+    const applyHighlight = () => {
+        const list = visible();
+        let set = null;
+        const keep = (fn) => {
+            set = list.filter((a) => (set === null || set.has(a.id)) && fn(a)).map((a) => a.id);
+            set = new Set(set);
+        };
+        if (state.kpi === 'risk') {
+            keep((a) => a.risk === 'high' || a.risk === 'critical');
+        } else if (state.kpi === 'grants') {
+            keep((a) => a.grants.some(unused));
+        } else if (state.kpi === 'viol') {
+            keep((a) => findings(a) > 0);
+        }
+        if (state.legend !== null) {
+            keep((a) => (state.legend === 'unused' ? a.grants.filter(unused).length >= 2 : state.legend === 'shadow' ? a.shadow : a.risk === state.legend));
+        }
+        if (state.reach) {
+            keep((a) => a.grants.length > 0);
+        }
+        if (state.query.trim() !== '') {
+            keep(matches);
+        }
+        hub.highlight(set);
+    };
+
+    const levelColor = (l) => ({read: '#8e9cff', write: VIOLET, admin: '#c2b8ff'})[l];
+
+    const renderAgent = () => {
+        const el = $('agent');
+        const a = state.selected === null ? null : byId.get(state.selected);
+        if (a === null || a === undefined) {
+            el.classList.remove('show');
+
+            return;
+        }
+        const u = UNITS.find((x) => x.id === a.unit).label;
+        const rc = RISK[a.risk].color;
+        const un = a.grants.filter(unused).length;
+        const unapproved = a.apps.filter((x) => APPS[x].status === 'unapproved' && !a.blocked.includes(x));
+        el.innerHTML = `
+            <div class="hd"><span class="id">${esc(a.id)}</span><span class="pill" style="background:${rc}26;color:${rc}">${RISK[a.risk].label}</span>
+                ${a.shadow ? '<span class="pill" style="background:#ff4d5e1f;color:#ff9aa1">unregistered</span>' : ''}<button class="x" id="ax" title="Close">×</button></div>
+            <h3>${esc(a.name)}</h3>
+            <div class="meta">${esc(u)} · ${esc(a.owner)} · ${esc(a.model)} · ${a.env === 'prod' ? 'production' : 'staging'}${a.active ? '' : ' · idle'}</div>
+            <div class="score">Risk score<div class="bar"><i style="width:${a.score}%;background:${rc}"></i></div><b>${a.score}</b></div>
+            <div class="grants">${a.grants.length === 0 ? '<span class="u" style="grid-column:1/-1;text-align:left">No restricted grants.</span>'
+                : a.grants.map((g) => `<span class="n">${esc(g.asset)}</span><span class="pill" style="background:${levelColor(g.level)}22;color:${levelColor(g.level)}">${g.level}</span>`
+                    + `<span class="u ${unused(g) ? 'never' : ''}">${g.last === null ? 'never used' : g.last === 0 ? 'today' : g.last + ' d ago'}</span>`).join('')}</div>
+            <div class="btns">
+                <button class="go" id="arevoke" ${un === 0 ? 'disabled' : ''}>Revoke ${un || ''} unused</button>
+                <button id="ablock" ${unapproved.length === 0 ? 'disabled' : ''}>Block ${unapproved.length || ''} integration${unapproved.length === 1 ? '' : 's'}</button>
+            </div>`;
+        el.classList.add('show');
+        $('ax').onclick = () => select(null);
+        $('arevoke').onclick = () => revoke(a);
+        $('ablock').onclick = () => block(a);
+    };
+
+    // Risk propagation as an SVG: initial risk → affected data → integrations → impact.
+    const ICON = {
+        key: '<circle cx="-3" cy="-1" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M0.5 -1h7M5 -1v3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+        db: '<ellipse cx="0" cy="-4" rx="5" ry="1.9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M-5 -4v8c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8M-5 0c0 1 2.2 1.9 5 1.9s5-.9 5-1.9" fill="none" stroke="currentColor" stroke-width="1.4"/>',
+        app: '<path d="M-3 -6v3.5M3 -6v3.5M-5 -2.5h10v2a5 5 0 0 1-10 0zM0 4.5v2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+        warn: '<path d="M0 -4.5v4.5M0 3.5h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+        ok: '<path d="M-4 0l2.8 2.8L4.5 -3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+        ghost: '<path d="M-4.5 5v-6a4.5 4.5 0 0 1 9 0v6l-2.2-1.6L0 5l-2.3-1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
+    };
+
+    const renderProp = () => {
+        const svg = $('prop');
+        const a = byId.get(state.selected ?? STORY);
+        const W = 760;
+        $('prophead').textContent = `Risk propagation · ${a.id}`;
+        const un = a.grants.filter(unused).length;
+        const f = flows(a);
+        const appsUsed = [...new Set(f.map((x) => x.app))];
+        const rowsN = Math.max(a.grants.length, appsUsed.reduce((n, x) => n + (a.blocked.includes(x) ? 1.5 : 1), 0), 2);
+        const RH = 44;
+        const top = 34;
+        const H = Math.max(170, top + (rowsN * RH) + 14);
+        const cols = [46, 200, 448, 690];
+        const colY = (n, i) => top + ((rowsN - n) * RH / 2) + (i * RH) + (RH / 2);
+        const parts = [];
+        const node = (x, y, color, icon, title, sub, subColor, opts = {}) => {
+            const dash = opts.dashed ? ' stroke-dasharray="3 2.5"' : '';
+            parts.push(`<g transform="translate(${x},${y})" style="color:${color}">`
+                + `<circle r="${opts.r ?? 12}" fill="${color}1f" stroke="${color}" stroke-width="1.4"${dash}/>${icon}</g>`);
+            const tx = x + (opts.r ?? 12) + 8;
+            if (opts.below) {
+                parts.push(`<text x="${x}" y="${y + 29}" text-anchor="middle" font-size="12" fill="#eef2fb">${esc(title)}</text>`);
+                parts.push(`<text x="${x}" y="${y + 44}" text-anchor="middle" font-size="11" fill="${subColor}">${esc(sub)}</text>`);
+            } else {
+                parts.push(`<text x="${tx}" y="${y - 2}" font-size="12" fill="#eef2fb">${esc(title)}</text>`);
+                parts.push(`<text x="${tx}" y="${y + 12}" font-size="11" fill="${subColor}">${esc(sub)}</text>`);
+            }
+        };
+        const link = (x1, y1, x2, y2, color, dashed) => {
+            const mx = (x1 + x2) / 2;
+            parts.push(`<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${color}" stroke-width="1.5" stroke-opacity=".85"${dashed ? ' stroke-dasharray="4 4"' : ''}/>`);
+        };
+
+        ['INITIAL RISK', 'AFFECTED DATA', 'INTEGRATIONS', 'IMPACT'].forEach((t, i) => {
+            parts.push(`<text x="${i === 0 ? 20 : cols[i] - 12}" y="14" font-size="10.5" letter-spacing="1" fill="#687389" font-family="ui-monospace,monospace">${t}</text>`);
+        });
+
+        // Initial risk.
+        const y0 = top + (rowsN * RH / 2);
+        const reason = a.shadow ? ['Unregistered agent', 'not in the registry', ICON.ghost]
+            : un > 0 ? ['Excessive permission', `${un} unused restricted grant${un > 1 ? 's' : ''}`, ICON.key]
+                : a.grants.length > 0 ? ['Restricted access', `${a.grants.length} grant${a.grants.length > 1 ? 's' : ''}, all in use`, ICON.key]
+                    : ['No restricted access', 'nothing to propagate', ICON.ok];
+        const rc = RISK[a.risk].color;
+
+        // Data.
+        const assetY = new Map();
+        a.grants.forEach((g, i) => {
+            const y = colY(a.grants.length, i);
+            assetY.set(g.asset, y);
+            const color = unused(g) ? '#ff7e87' : g.level === 'read' ? '#2fb58f' : '#f4b63f';
+            link(cols[0] + 16, y0, cols[1] - 13, y, color, unused(g));
+            node(cols[1], y, color, ICON.db, g.asset,
+                g.last === null ? 'Never accessed' : unused(g) ? `Unused for ${g.last} days` : g.level === 'read' ? `Read · ${g.last === 0 ? 'today' : g.last + ' d ago'}` : `${g.level === 'admin' ? 'Admin' : 'Read and write'} · ${g.last} d ago`,
+                unused(g) ? '#ff9aa1' : '#8e98ad');
+        });
+        node(cols[0], y0, rc, reason[2], '', '', '', {r: 16});
+        parts.push(`<text x="${cols[0] - 26}" y="${y0 + 34}" font-size="12" fill="#eef2fb">${esc(reason[0])}</text>`);
+        parts.push(`<text x="${cols[0] - 26}" y="${y0 + 49}" font-size="11" fill="${rc}">${esc(reason[1])}</text>`);
+
+        // Integrations + impact.
+        const appY = new Map();
+        let slot = 0;
+        for (const app of appsUsed) {
+            appY.set(app, slot);
+            slot += a.blocked.includes(app) ? 1.5 : 1;
+        }
+        for (const app of appsUsed) {
+            appY.set(app, top + ((rowsN - slot) * RH / 2) + (appY.get(app) * RH) + (RH / 2));
+        }
+        const exposeY = [];
+        const safeY = [];
+        let exposedRows = 0;
+        for (const app of appsUsed) {
+            const y = appY.get(app);
+            const info = APPS[app];
+            const bad = info.status === 'unapproved';
+            const blocked = a.blocked.includes(app);
+            const color = bad ? '#ff7e87' : '#2fb58f';
+            for (const fl of f.filter((x) => x.app === app)) {
+                const g = a.grants.find((x) => x.asset === fl.asset);
+                link(cols[1] + 124, assetY.get(fl.asset), cols[2] - 13, y, bad ? '#ff7e87' : '#2fb58f', unused(g));
+            }
+            node(cols[2], y, color, ICON.app, info.label, bad ? (blocked ? 'Unapproved, blocked' : 'Unapproved, open') : 'Approved', bad ? '#ff9aa1' : '#8e98ad');
+            if (blocked) {
+                const pw = 112;
+                parts.push(`<rect x="${cols[2] - 12}" y="${y + 20}" width="${pw}" height="20" rx="5" fill="#ff4d5e1a" stroke="#ff4d5e" stroke-opacity=".7"/>`);
+                parts.push(`<text x="${cols[2] - 12 + (pw / 2)}" y="${y + 34}" text-anchor="middle" font-size="11" fill="#ff9aa1">⊘ Blocked by ${esc(info.policy ?? 'POL-050')}</text>`);
+            }
+            if (bad) {
+                exposeY.push({y, blocked});
+                exposedRows += f.filter((x) => x.app === app).reduce((s, x) => s + ASSETS[x.asset].rows, 0);
+            } else {
+                safeY.push(y);
+            }
+        }
+        if (exposeY.length > 0) {
+            const y = exposeY.reduce((s, e) => s + e.y, 0) / exposeY.length;
+            const allBlocked = exposeY.every((e) => e.blocked);
+            for (const e of exposeY) {
+                link(cols[2] + 140, e.y, cols[3] - 13, y, '#ff7e87', true);
+            }
+            node(cols[3], y, '#ff7e87', ICON.warn, allBlocked ? 'Exposure contained' : 'Potential exposure', `Modelled, ${fmtRows(exposedRows)} rows`, '#ff9aa1', {dashed: true, below: true});
+        }
+        if (safeY.length > 0) {
+            const y = safeY.reduce((s, v) => s + v, 0) / safeY.length + (exposeY.length > 0 ? 26 : 0);
+            for (const sy of safeY) {
+                link(cols[2] + 140, sy, cols[3] - 13, y, '#2fb58f', false);
+            }
+            node(cols[3], y, '#2fb58f', ICON.ok, 'No exposure', 'Approved paths', '#8e98ad', {below: true});
+        }
+        if (appsUsed.length === 0 && a.grants.length > 0) {
+            parts.push(`<text x="${cols[2] - 12}" y="${y0 + 4}" font-size="12" fill="#8e98ad">No integration receives this data.</text>`);
+        }
+
+        svg.setAttribute('viewBox', `0 0 ${W} ${H + 20}`);
+        svg.innerHTML = parts.join('');
+        $('propsub').textContent = `${a.name} · ${a.grants.length} restricted grant${a.grants.length === 1 ? '' : 's'}, ${appsUsed.length} integration${appsUsed.length === 1 ? '' : 's'} downstream`;
+    };
+
+    const renderPerm = () => {
+        const list = visible().filter((a) => a.grants.length > 0);
+        const rows = [...list].sort((p, q) => q.score - p.score).slice(0, 7);
+        const sel = state.selected === null ? null : byId.get(state.selected);
+        if (sel !== undefined && sel !== null && !rows.includes(sel) && sel.grants.length > 0) {
+            rows[rows.length - 1] = sel;
+        }
+        const counts = new Map();
+        for (const a of list) {
+            for (const g of a.grants) {
+                counts.set(g.asset, (counts.get(g.asset) ?? 0) + 1);
+            }
+        }
+        const cols = [...counts.entries()].sort((p, q) => q[1] - p[1]).slice(0, 5).map((e) => e[0]);
+        const short = (s) => s.replace('_', '_<wbr>');
+        $('perm').innerHTML = `<tr><th>Agent</th>${cols.map((c) => `<th>${short(esc(c))}</th>`).join('')}</tr>`
+            + rows.map((a) => `<tr class="row${a.id === state.selected ? ' on' : ''}" data-id="${a.id}"><td><span class="dot" style="background:${RISK[a.risk].color}"></span>`
+                + `<span class="who">${a.id}</span><span class="sc">${a.score}</span></td>`
+                + cols.map((c) => {
+                    const g = a.grants.find((x) => x.asset === c);
+
+                    return `<td><span class="cell ${g ? g.level : 'none'}${g && unused(g) ? ' unused' : ''}">${g ? g.level[0].toUpperCase() + g.level.slice(1) : '·'}</span></td>`;
+                }).join('') + '</tr>').join('');
+        for (const tr of $('perm').querySelectorAll('tr.row')) {
+            tr.onclick = () => select(tr.dataset.id, true);
+        }
+    };
+
+    const renderAll = () => {
+        renderKpis();
+        renderAgent();
+        renderProp();
+        renderPerm();
+        applyHighlight();
+    };
+
+    // ------------------------------------------------------------------ actions
+
+    const toast = (text) => {
+        const t = $('toast');
+        t.textContent = text;
+        t.classList.add('show');
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+    };
+
+    function select(id, focus = false) {
+        state.selected = id;
+        hub.select(id, {silent: true});
+        hub.setPadding(padFor());
+        if (id !== null && focus) {
+            hub.focusItem(id);
+        }
+        renderAgent();
+        renderProp();
+        renderPerm();
+    }
+
+    const changed = (a, text) => {
+        refresh(a);
+        hub.setData(hubData(), {animate: true});
+        hub.select(a.id, {silent: true});
+        renderAll();
+        toast(text);
+    };
+
+    function revoke(a) {
+        const n = a.grants.filter(unused).length;
+        a.grants = a.grants.filter((g) => !unused(g));
+        state.revoked += n;
+        changed(a, `Revoked ${n} unused grant${n === 1 ? '' : 's'} on ${a.id} · risk now ${RISK[riskOf(score(a))].label.toLowerCase()}`);
+    }
+
+    function block(a) {
+        const list = a.apps.filter((x) => APPS[x].status === 'unapproved' && !a.blocked.includes(x));
+        a.blocked.push(...list);
+        changed(a, `Blocked ${list.map((x) => APPS[x].label).join(', ')} for ${a.id}`);
+    }
+
+    hub.on('select', (e) => select(e.id));
+    hub.on('backgroundClick', () => select(null));
+    hub.on('groupClick', (e) => hub.focusGroup(e.group.id));
+    hub.on('hubClick', () => {
+        state.reach = !state.reach;
+        $('zreach').classList.toggle('on', state.reach);
+        applyHighlight();
+    });
+
+    for (const b of document.querySelectorAll('#modes button')) {
+        b.onclick = () => {
+            state.mode = b.dataset.mode;
+            document.querySelectorAll('#modes button').forEach((x) => x.classList.toggle('on', x === b));
+            hub.setData(hubData(), {animate: true});
+            hub.resetView();
+            renderKpis();
+        };
+    }
+    for (const b of document.querySelectorAll('#kpis .kpi')) {
+        b.onclick = () => {
+            state.kpi = b.dataset.k;
+            document.querySelectorAll('#kpis .kpi').forEach((x) => x.classList.toggle('on', x === b));
+            applyHighlight();
+        };
+    }
+    for (const b of document.querySelectorAll('#legend button')) {
+        b.onclick = () => {
+            state.legend = state.legend === b.dataset.l ? null : b.dataset.l;
+            document.querySelectorAll('#legend button').forEach((x) => x.classList.toggle('on', x.dataset.l === state.legend));
+            applyHighlight();
+        };
+    }
+    $('env').value = state.env;
+    $('env').onchange = () => {
+        state.env = $('env').value;
+        if (state.selected !== null && !visible().some((a) => a.id === state.selected)) {
+            select(null);
+        }
+        hub.setData(hubData(), {animate: true});
+        renderAll();
+    };
+    $('q').value = state.query;
+    $('q').oninput = () => {
+        state.query = $('q').value;
+        applyHighlight();
+    };
+    $('q').onkeydown = (e) => {
+        if (e.key === 'Enter') {
+            const hit = visible().find(matches);
+            if (hit !== undefined) {
+                select(hit.id, true);
+            }
+        } else if (e.key === 'Escape') {
+            $('q').value = '';
+            state.query = '';
+            applyHighlight();
+        }
+    };
+    $('zin').onclick = () => hub.zoomBy(1.3);
+    $('zout').onclick = () => hub.zoomBy(1 / 1.3);
+    $('zfit').onclick = () => hub.resetView();
+    $('zreach').onclick = () => {
+        state.reach = !state.reach;
+        $('zreach').classList.toggle('on', state.reach);
+        applyHighlight();
+    };
+    phone.addEventListener('change', () => {
+        hub.setPadding(padFor());
+        hub.setShape({aspect: phone.matches ? 0.95 : 1.75});
+    });
+
+    // ------------------------------------------------------------------ live access feed
+
+    const live = () => {
+        const list = visible().filter((a) => a.grants.length > 0 && a.active);
+        if (list.length === 0) {
+            return;
+        }
+        const a = list[Math.floor(Math.random() * list.length)];
+        const inUse = a.grants.filter((g) => !unused(g));
+        if (inUse.length === 0) {
+            return;
+        }
+        const g = inUse[Math.floor(Math.random() * inUse.length)];
+        g.last = 0;
+        hub.pulse(a.id);
+        $('livetext').innerHTML = `<b>${a.id}</b> ${g.level === 'read' ? 'read' : 'wrote'} ${esc(g.asset)} · just now`;
+    };
+
+    // ------------------------------------------------------------------ start
+
+    if (state.mode !== 'unit') {
+        document.querySelectorAll('#modes button').forEach((x) => x.classList.toggle('on', x.dataset.mode === state.mode));
+        hub.setData(hubData(), {animate: false});
+    }
+    const first = params.get('select') ?? STORY;
+    if (byId.has(first) && visible().some((a) => a.id === first)) {
+        select(first);
+    }
+    renderAll();
+    if (STILL) {
+        hub.advance(3);
+    } else {
+        setInterval(live, 1400);
+    }
+})();
+</script>
+</body>
+</html>
