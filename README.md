@@ -206,6 +206,7 @@ const editor = new WorkflowEditor(el, {
 });
 
 editor.setDocument({nodes, connections, notes, groups});
+// a node's `sublabel` (second line) and `note` appear in full in its tooltip; a narrow node cuts the sublabel off
 editor.on('change', (c) => save(editor.getDocument()));  // one event per gesture: move, connect, group …
 editor.on('addRequest', (e) => openPicker(e, (type) => editor.addNodeFrom(e.port, e.dir, {type})));
 editor.on('nodeDblClick', (e) => openParameters(e.id));

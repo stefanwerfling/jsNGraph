@@ -61,6 +61,18 @@ describe('WorkflowEditor DOM', () => {
         expect(ed.element.querySelectorAll('.wf-port.wf-connected').length).toBe(2);
     });
 
+    it('the node tooltip holds the full sublabel and the note', () => {
+        const ed = editor();
+
+        ed.updateNode('n1', {sublabel: 'Condition · body.status is equal to paid', note: 'ask Ann'});
+        ed.updateNode('n2', {sublabel: 'T'});
+
+        expect(q(ed, '[data-wf-node="n1"]')?.title).toBe('Condition · body.status is equal to paid\n\nask Ann');
+        expect(q(ed, '[data-wf-node="n2"]')?.title).toBe('T');
+        ed.updateNode('n2', {sublabel: undefined});
+        expect(q(ed, '[data-wf-node="n2"]')?.title).toBe('');
+    });
+
     it('drags a node with grid snap as one move, clicks select', () => {
         const ed = editor();
         const changes = vi.fn();

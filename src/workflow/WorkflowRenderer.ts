@@ -464,13 +464,20 @@ export class WorkflowRenderer {
         }
         el.appendChild(body);
 
-        if (node.note !== undefined && node.note.trim() !== '') {
+        const note = node.note !== undefined && node.note.trim() !== '' ? node.note : undefined;
+
+        if (note !== undefined) {
             const mark = document.createElement('div');
 
             mark.className = 'wf-node-note';
             mark.textContent = '\u270E';
-            el.title = node.note;
             el.appendChild(mark);
+        }
+
+        const tooltip = WorkflowRenderer.tooltip(node, type?.render !== undefined && !proxy, note);
+
+        if (tooltip !== '') {
+            el.title = tooltip;
         }
 
         const view: WorkflowNodeView = {el, rect, type, ports: new Map()};
@@ -565,6 +572,17 @@ export class WorkflowRenderer {
         }
 
         body.append(icon, text);
+    }
+
+    /**
+     * Tooltip of a node: the full sublabel (a narrow node cuts it off) and the
+     * author's note, separated by a blank line. A custom body shows its own
+     * content, so there only the note.
+     */
+    static tooltip(node: WorkflowNodeData, custom: boolean, note: string | undefined): string {
+        const sub = custom ? undefined : node.sublabel?.trim();
+
+        return [sub, note].filter((part): part is string => part !== undefined && part !== '').join('\n\n');
     }
 
     /** A port's label, placed outside the node next to its port. */

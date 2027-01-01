@@ -68,9 +68,10 @@ export interface WorkflowNodeData {
     y: number;
     /** Default: the type's label. */
     label?: string;
+    /** Second line (cut off on a narrow node; the tooltip shows it in full). */
     sublabel?: string;
     disabled?: boolean;
-    /** Note of the author: a marker on the node, the text as its tooltip. */
+    /** Note of the author: a marker on the node, the text in its tooltip (after the full sublabel). */
     note?: string;
     /** Drawn small (type.collapsedHeight); a custom body reads it to show its header only. */
     collapsed?: boolean;
