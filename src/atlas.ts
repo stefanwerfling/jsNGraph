@@ -7,7 +7,9 @@
  * rims, fill image) and GalaxyPainter (procedural galaxy textures with
  * protected paint stages and a palette registry), PlanetSurface (procedural
  * planet surfaces: bake once, compose life/civilisation levels, probe) and
- * PlanetGlobe (a turning planet on canvas). Importing this subpath
+ * PlanetGlobe (a turning planet on canvas), SatelliteGlobe (an Earth with
+ * satellites on propagated orbits, ground stations and links; maths in
+ * SatelliteOrbit + GlobeProjection). Importing this subpath
  * alone keeps the other parts out of a bundle.
  */
 export { SpiralArms } from './atlas/SpiralArms';
@@ -28,3 +30,12 @@ export { GalaxyScene } from './atlas/GalaxyScene';
 export type { SceneDisc, SceneMarker, SceneMarkerKind, ScenePath, ScenePoint, GalaxySceneData, GalaxySceneOptions, GalaxySceneEvents, SceneMarkerEvent, SceneDiscEvent } from './atlas/GalaxyScene';
 export { GalaxySceneGeometry } from './atlas/GalaxySceneGeometry';
 export type { SceneVec3, DiscBasis, SpiralArmModel, LabelBox } from './atlas/GalaxySceneGeometry';
+export { SatelliteOrbit } from './atlas/SatelliteOrbit';
+export type { SatOrbit, GeoPoint, GeoPosition, LookAngles, SatPass, Conjunction, Vec3 as SatVec3 } from './atlas/SatelliteOrbit';
+export { GlobeProjection } from './atlas/GlobeProjection';
+export type { GlobeViewState, GlobePoint } from './atlas/GlobeProjection';
+export { SatelliteGlobe } from './atlas/SatelliteGlobe';
+export type {
+    GlobeSatellite, GlobeSatStatus, GlobeStation, GlobeMarker, GlobeLight, SatelliteGlobeColors, GlobeShowMode,
+    SatelliteGlobeOptions, GlobeHit, GlobeLink, SatelliteGlobeEvents
+} from './atlas/SatelliteGlobe';

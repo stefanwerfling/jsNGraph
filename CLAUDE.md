@@ -758,6 +758,29 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   disc pixel in headless Chrome, so gallery cards use 300 px / 20 fps. Tests `test/Planet.test.ts`, `test/PlanetGlobe.test.ts`.
   Example: `examples/worlds.html` (planet forge with dials, star colour, moon/rings/aurora/routes, a 4.5 Gyr clock with a
   chronicle, hover readout; six invented worlds as cards that load into the forge; `?world=<id>`, `?t=<Gyr>`).
+  Satellites (same subpath): pure `SatelliteOrbit` — circular orbits (`SatOrbit` altitude/inclination/raan/phase/epoch) with
+  J2 nodal drift, Earth rotation angle, `eci`/`ecef`/`subpoint`/`geo`/`vector`, low-precision `sun`/`subsolar`, `inShadow`
+  (cylinder), `look` (elevation/azimuth/range from a station), `passes` (scan + bisection to 1 s, golden-section peak, `cut` at
+  the window), `closestApproach` (scan + golden section: time, miss, relative speed, midpoint), `through(point, at, incl, alt,
+  ascending)` = orbit over a place at a time (how the example places its conjunction), `footprint`, `groundTrack`, `ring`,
+  `compass`; spherical Earth, fine for a view, not for operations. Pure `GlobeProjection`: orthographic `project`/`invert`
+  (x east, y north-up, depth to the viewer), `visible` (behind the disc only when inside it), `lerp` (short way, zoom in log
+  space), `circle`, `arc`, `runs` (visible/hidden pieces that join), `landDots` (equal-area staggered dots from the WorldMap
+  land, cached). `SatelliteGlobe` (ChartSurface, transparent by default): ocean shaded per pixel on a small offscreen image
+  (day/night from the real sun, limb haze, glint), land dots in day/twilight/night buckets, `lights` glow on the night side,
+  graticule, orbits front/back (`orbits` all|selected|none), selected ground track ± half an orbit + footprint + drop line,
+  stations (greedy label declutter, `offline` hollow) linked to satellites above `minElevation` (dashed, flowing dot;
+  `links`, `getLinks`), satellites (selected = small craft along its motion, pulse; `debris` = cross), markers with pulse +
+  callout (also in space via `alt`; callouts/pills flip left at the right edge); `altitudeScale` exaggerates heights. Simulation
+  clock `time`/`speed`/`setPaused`/`advance`; drag turns, wheel zooms, double-click `resetView`, `focus`/`focusOn`, `follow`,
+  `autoRotate`; `select`/`highlight`, `pointOf`/`project`/`placeAt`/`subpoint`; events `hover`/`click`/`select`/
+  `backgroundClick`/`viewChange`/`frame` (after every frame — cards that follow a satellite move here). `test/SatelliteGlobe.test.ts`.
+  Example: `examples/satops.html` (after a satellite-operations dashboard shot, own design + invented operator "Halvard": 18
+  Kestrel SSO satellites in 3 planes + 4 Wren IoT relays, 3 debris objects, 10 stations at real places (one down); conjunction
+  alert with an encounter scope (debris relative to KST-203 along/cross track), TCA/miss/Pc, "Plan avoidance" raises KST-203 by
+  2 km and re-runs the search; floating satellite card with a leader line, telemetry (speeds, battery from the eclipse history,
+  view pad), passes/fleet table with search + pages, contact-risk LineChart per station (made-up rain fade + antenna load);
+  `?select=&t=<ISO>&speed=&still=1&tab=fleet&follow=1&orbits=all`, `window.ops`).
 
 - `ocean/` — kit for illustrated ocean scenes (subpath `jsngraph/ocean`). The land is exchangeable: everything takes an
   `OceanTerrain` (abstract: `bounds`, `height`; `land` > 0 on land and exactly 0 on the coast — override it when the height
@@ -909,7 +932,7 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   no pixels). happy-dom has no pointer capture; stub `hasPointerCapture` where a handler calls it.
 - `examples/` — open any page directly in a browser after `npm run build` (each references
   `../dist/jsngraph.global.js`, no bundler needed; shared chrome in `shared.css`).
-  Card thumbnails live in `examples/shots/*.webp`; `node scripts/shots.mjs [page …]` regenerates them (headless
+  Card thumbnails live in `examples/shots/*.webp`; `node scripts/shots.mjs [page …]` regenerates them (`SHOTS_HTTP_PORT` / `SHOTS_CDP_PORT` if 8791 / 9333 are taken; headless
   Chrome over the DevTools protocol with real waits — `--virtual-time-budget` leaves rAF canvases blank; needs a
   build, python3, ImageMagick; new cards in `index.html` are picked up automatically).
   `index.html` is a gallery hub linking to: `monitoring.html` (force layout, the network-

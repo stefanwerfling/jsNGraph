@@ -1,6 +1,7 @@
 // Regenerates the gallery thumbnails in examples/shots/ (one per card in examples/index.html).
 // Needs: a built bundle (npm run build), google-chrome or chromium, python3, ImageMagick, Node ≥ 22 (WebSocket).
 // Usage: node scripts/shots.mjs [page …]   (no arguments = every card)
+// Ports: SHOTS_HTTP_PORT (default 8791) and SHOTS_CDP_PORT (default 9333) when those are taken.
 // Drives headless Chrome over the DevTools protocol and waits in real time — with --virtual-time-budget
 // rAF-driven canvases often never draw.
 import {spawn, execFileSync} from 'node:child_process';
@@ -12,8 +13,8 @@ import {fileURLToPath} from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'examples', 'shots');
 const tmp = mkdtempSync(join(tmpdir(), 'jsngraph-shots-'));
-const httpPort = 8791;
-const cdpPort = 9333;
+const httpPort = Number(process.env.SHOTS_HTTP_PORT ?? 8791);
+const cdpPort = Number(process.env.SHOTS_CDP_PORT ?? 9333);
 const width = 1280;
 const height = 800;
 const nav = 36;

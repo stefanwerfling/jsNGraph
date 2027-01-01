@@ -1,0 +1,1073 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — satellite operations</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    :root { --ink: #e6edf8; --sub: #8e9ab3; --dim: #5d6882; --line: rgba(150,175,220,.13); --card: rgba(16,21,33,.78);
+        --cyan: #5ed0ff; --teal: #4de3b0; --amber: #ffb648; --red: #ff4d5e; --violet: #a68bff;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    html, body { background: #07090f; height: 100%; }
+    body { color: var(--ink); display: flex; flex-direction: column; min-height: 100vh;
+        background: radial-gradient(ellipse at 55% 35%, rgba(40,80,150,.22), transparent 60%), #07090f; }
+    #nav { background: rgba(7,9,15,.9); border-bottom-color: var(--line); }
+
+    header.bar { flex: none; display: flex; align-items: center; gap: 18px; padding: 12px 18px; }
+    .logo { display: flex; align-items: center; gap: 10px; font: 700 14px system-ui; letter-spacing: .22em; }
+    .logo svg { width: 26px; height: 26px; }
+    .logo small { font: 500 10px var(--mono); letter-spacing: .08em; color: var(--dim); display: block; margin-top: 2px; }
+    .tabs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(20,26,40,.7); margin: 0 auto; }
+    .tabs button { background: none; border: 0; color: var(--sub); font: 500 12.5px system-ui; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+    .tabs button.on { background: rgba(94,208,255,.13); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(94,208,255,.25); }
+    .clock { display: flex; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--sub); }
+    .clock b { color: var(--ink); font-weight: 600; min-width: 128px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .seg button, .ibtn { background: rgba(20,26,40,.8); color: var(--sub); border: 0; font: 11.5px var(--mono); padding: 6px 9px; cursor: pointer; }
+    .seg button + button { border-left: 1px solid var(--line); }
+    .seg button.on { color: var(--ink); background: rgba(94,208,255,.16); }
+    .ibtn { border: 1px solid var(--line); border-radius: 8px; width: 32px; height: 30px; display: grid; place-items: center; padding: 0; }
+    .ibtn:hover, .seg button:hover { color: var(--ink); }
+
+    main { flex: 1; display: grid; grid-template-columns: 268px minmax(0, 1fr); grid-template-rows: minmax(460px, 1fr) auto; gap: 14px; padding: 0 18px 18px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(8px); }
+    .k { font: 600 10px var(--mono); letter-spacing: .14em; color: var(--sub); text-transform: uppercase; }
+
+    aside { display: flex; flex-direction: column; gap: 12px; grid-row: 1 / span 2; min-width: 0; }
+    .alert { padding: 12px; border-color: rgba(255,77,94,.35); }
+    .alert .k { color: var(--red); display: flex; justify-content: space-between; align-items: center; }
+    .alert .k i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(255,77,94,.6); animation: ping 1.6s infinite; }
+    .alert.cleared { border-color: rgba(77,227,176,.35); }
+    .alert.cleared .k { color: var(--teal); }
+    .alert.cleared .k i { background: var(--teal); animation: none; }
+    @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(255,77,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,94,0); } }
+    .alert h3 { margin: 8px 0 8px; font-size: 14px; }
+    #scope { width: 100%; height: 132px; display: block; border-radius: 9px; background: rgba(4,7,14,.75); border: 1px solid var(--line); }
+    .rows { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin: 10px 0 10px; font-size: 12px; }
+    .rows span { color: var(--sub); }
+    .rows b { text-align: right; font: 600 12px var(--mono); }
+    .btns { display: flex; gap: 6px; }
+    .btns button { flex: 1; font: 600 11.5px system-ui; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(30,38,58,.8); color: var(--ink); cursor: pointer; }
+    .btns button.go { background: rgba(255,77,94,.16); border-color: rgba(255,77,94,.45); }
+    .btns button.go:disabled { opacity: .45; cursor: default; }
+    .btns button:hover:not(:disabled) { filter: brightness(1.25); }
+
+    .layers { padding: 10px 8px; }
+    .layers .k { padding: 2px 8px 8px; }
+    .layers label { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 12.5px; color: var(--sub); cursor: pointer; }
+    .layers label:hover { background: rgba(255,255,255,.035); color: var(--ink); }
+    .layers label svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .layers input { margin-left: auto; accent-color: var(--cyan); }
+    .legend { padding: 10px 14px; font-size: 11.5px; color: var(--sub); display: grid; gap: 6px; }
+    .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+    .legend i.tri { border-radius: 0; background: none !important; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--teal); }
+    .note { font-size: 11px; color: var(--dim); padding: 0 6px; line-height: 1.45; }
+
+    .stage { position: relative; min-height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line);
+        background: radial-gradient(circle at 50% 50%, rgba(25,50,100,.25), transparent 60%),
+        radial-gradient(1px 1px at 12% 20%, #fff8 50%, transparent 51%) 0 0 / 190px 170px,
+        radial-gradient(1px 1px at 60% 70%, #fff5 50%, transparent 51%) 0 0 / 230px 210px,
+        radial-gradient(1px 1px at 30% 80%, #fff4 50%, transparent 51%) 0 0 / 140px 260px, rgba(5,8,16,.7); }
+    #globe { position: absolute; inset: 0; }
+    #leader { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+    .hud { position: absolute; left: 14px; top: 12px; display: flex; gap: 18px; pointer-events: none; }
+    .hud div span { display: block; font: 600 9.5px var(--mono); letter-spacing: .12em; color: var(--dim); }
+    .hud div b { font: 600 17px system-ui; font-variant-numeric: tabular-nums; }
+    .zoom { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; }
+    .zoom .ibtn { background: rgba(16,21,33,.85); color: var(--ink); font: 15px system-ui; }
+
+    .satcard { position: absolute; right: 64px; top: 18px; width: 236px; padding: 12px; display: none; }
+    .satcard.on { display: block; }
+    .satcard .top { display: flex; justify-content: space-between; align-items: start; }
+    .satcard h3 { margin: 2px 0 0; font-size: 15px; }
+    .satcard .sub { font-size: 11.5px; color: var(--sub); }
+    .satcard .x { background: none; border: 0; color: var(--sub); cursor: pointer; font-size: 16px; line-height: 1; }
+    .art { height: 104px; margin: 8px -4px 6px; border-radius: 10px; background: radial-gradient(circle at 50% 60%, rgba(94,208,255,.12), transparent 70%); }
+    .art svg { width: 100%; height: 100%; animation: drift 9s ease-in-out infinite; }
+    @keyframes drift { 50% { transform: translateY(-4px) rotate(-2deg); } }
+    .chip { display: inline-block; font: 600 10px var(--mono); letter-spacing: .06em; padding: 3px 7px; border-radius: 99px; background: rgba(77,227,176,.14); color: var(--teal); }
+    .chip.warn { background: rgba(255,182,72,.14); color: var(--amber); }
+    .chip.alert { background: rgba(255,77,94,.15); color: var(--red); }
+    .chip.off { background: rgba(140,150,170,.15); color: var(--sub); }
+    .satcard .rows { margin: 6px 0 0; }
+
+    .bottom { grid-column: 2; display: grid; grid-template-columns: minmax(250px, .9fr) minmax(0, 1.35fr) minmax(0, 1.25fr); gap: 14px; }
+    .bottom .card { padding: 12px 14px; min-width: 0; }
+    .tele { display: grid; grid-template-columns: 96px 1fr; gap: 4px 12px; }
+    .tele .art { margin: 0; height: 96px; grid-row: span 2; }
+    .tele h4 { margin: 0; font-size: 13.5px; }
+    .tele h4 small { display: block; color: var(--sub); font-weight: 400; font-size: 11px; margin-top: 2px; }
+    .gauges { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px; gap: 10px; align-items: center; margin-top: 12px; }
+    .gauge { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+    .gauge span { display: block; font-size: 10.5px; color: var(--sub); }
+    .gauge b { font: 600 17px system-ui; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .gauge b small { font-size: 11px; color: var(--sub); font-weight: 500; margin-left: 2px; }
+    .pad { width: 70px; height: 70px; border-radius: 50%; border: 1px solid var(--line); position: relative; touch-action: none; cursor: grab;
+        background: radial-gradient(circle, rgba(94,208,255,.08), transparent 70%); }
+    .pad::before, .pad::after { content: ''; position: absolute; background: var(--line); }
+    .pad::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
+    .pad::after { top: 50%; left: 8px; right: 8px; height: 1px; }
+    .pad i { position: absolute; width: 20px; height: 20px; border-radius: 50%; left: 24px; top: 24px; z-index: 1;
+        background: radial-gradient(circle at 35% 35%, #c9ecff, #3a7fb0); box-shadow: 0 0 12px rgba(94,208,255,.5); }
+    .minirow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; font-size: 11px; color: var(--sub); }
+    .minirow b { display: block; color: var(--ink); font: 600 12px var(--mono); margin-top: 2px; }
+    .meter { height: 5px; border-radius: 3px; background: rgba(255,255,255,.08); margin-top: 5px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--cyan)); border-radius: 3px; }
+
+    .thead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .pills { display: flex; gap: 4px; }
+    .pills button { font: 600 10px var(--mono); letter-spacing: .08em; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--line); background: none; color: var(--sub); cursor: pointer; }
+    .pills button.on { color: var(--ink); background: rgba(94,208,255,.13); border-color: rgba(94,208,255,.3); }
+    .search { margin-left: auto; background: rgba(8,12,22,.7); border: 1px solid var(--line); border-radius: 7px; color: var(--ink); font: 12px system-ui; padding: 5px 8px; width: 130px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; font: 600 9.5px var(--mono); letter-spacing: .1em; color: var(--dim); padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 6px; border-bottom: 1px solid rgba(150,175,220,.06); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+    td.m { font-family: var(--mono); font-size: 11.5px; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: rgba(255,255,255,.03); }
+    tbody tr.live td:first-child { box-shadow: inset 2px 0 var(--teal); }
+    td small { color: var(--sub); }
+    .elbar { display: inline-block; width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.08); margin-right: 6px; vertical-align: 1px; overflow: hidden; }
+    .elbar i { display: block; height: 100%; background: var(--cyan); }
+    .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; color: var(--sub); }
+    .foot button { background: none; border: 1px solid var(--line); color: var(--sub); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+
+    #risk { height: 150px; margin: 0 -6px; }
+    .risklabels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
+    .risklabels div { font-size: 11px; color: var(--sub); border-left: 2px solid; padding-left: 7px; cursor: pointer; }
+    .risklabels b { display: block; color: var(--ink); font-size: 12px; }
+    .risklabels em { font-style: normal; font: 600 12px var(--mono); }
+
+    @media (max-width: 1100px) {
+        main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+        aside { grid-row: auto; order: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+        .stage { order: 1; height: 64vh; }
+        .bottom { grid-column: auto; order: 3; grid-template-columns: minmax(0, 1fr); }
+        .tabs { display: none; }
+    }
+    @media (max-width: 620px) {
+        header.bar { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+        main { padding: 0 12px 14px; }
+        .satcard { right: 10px; top: auto; bottom: 10px; width: calc(100% - 20px); }
+        .satcard .art { display: none; }
+        .hud { gap: 12px; }
+        .hud div b { font-size: 14px; }
+        .zoom { display: none; }
+        .risklabels { grid-template-columns: repeat(2, 1fr); }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="satops.html" class="active">Satellite operations</a>
+</nav>
+
+<header class="bar">
+    <div class="logo">
+        <svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="8" fill="none" stroke="#5ed0ff" stroke-width="1.6"/><ellipse cx="13" cy="13" rx="12" ry="4.2" fill="none" stroke="#4de3b0" stroke-width="1.2" transform="rotate(-24 13 13)"/><circle cx="23" cy="9" r="1.9" fill="#fff"/></svg>
+        <div>HALVARD<small>CONSTELLATION CONTROL</small></div>
+    </div>
+    <div class="tabs" id="tabs">
+        <button data-tab="overview" class="on">Overview</button>
+        <button data-tab="conjunctions">Conjunctions</button>
+        <button data-tab="passes">Passes</button>
+        <button data-tab="fleet">Fleet</button>
+    </div>
+    <div class="clock">
+        <span>UTC</span><b id="clock">—</b>
+        <span class="seg" id="speeds">
+            <button data-speed="1">1×</button><button data-speed="10">10×</button><button data-speed="60">60×</button><button data-speed="300">300×</button>
+        </span>
+        <button class="ibtn" id="pause" title="Pause / play">❚❚</button>
+    </div>
+</header>
+
+<main>
+    <aside>
+        <div class="card alert" id="alert">
+            <div class="k">Conjunction alert <i></i></div>
+            <h3 id="cjTitle">—</h3>
+            <canvas id="scope"></canvas>
+            <div class="rows">
+                <span>TCA</span><b id="cjTca">—</b>
+                <span>Time to TCA</span><b id="cjIn">—</b>
+                <span>Miss distance</span><b id="cjMiss">—</b>
+                <span>Relative speed</span><b id="cjSpeed">—</b>
+                <span>Collision prob.</span><b id="cjPc">—</b>
+            </div>
+            <div class="btns">
+                <button id="cjShow">Show</button>
+                <button id="cjBurn" class="go">Plan avoidance</button>
+            </div>
+        </div>
+
+        <div class="card layers">
+            <div class="k">Layers</div>
+            <label><svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="7" ry="3"/><circle cx="8" cy="8" r="2"/></svg>All orbits<input type="checkbox" id="lOrbits"></label>
+            <label><svg viewBox="0 0 16 16"><path d="M2 14 L8 4 L14 14"/><path d="M8 4 V1"/></svg>Station links<input type="checkbox" id="lLinks" checked></label>
+            <label><svg viewBox="0 0 16 16"><path d="M1 10 C5 2 11 14 15 6" stroke-dasharray="2 2"/></svg>Ground track<input type="checkbox" id="lTrack" checked></label>
+            <label><svg viewBox="0 0 16 16"><circle cx="5" cy="9" r="1.5"/><circle cx="11" cy="6" r="1.5"/><circle cx="10" cy="12" r="1"/></svg>All names<input type="checkbox" id="lNames"></label>
+            <label><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2 V5 M8 11 V14 M2 8 H5 M11 8 H14"/></svg>Follow selection<input type="checkbox" id="lFollow"></label>
+            <label><svg viewBox="0 0 16 16"><path d="M3 13 L13 3 M9 3 H13 V7"/></svg>True altitude<input type="checkbox" id="lTrue"></label>
+        </div>
+
+        <div class="card legend">
+            <div><i style="background:#e8f3ff"></i>Satellite · nominal</div>
+            <div><i style="background:var(--amber)"></i>Degraded</div>
+            <div><i style="background:var(--red)"></i>Conjunction risk</div>
+            <div><i style="background:#ff8a5c;border-radius:2px;transform:rotate(45deg) scale(.8)"></i>Tracked debris</div>
+            <div><i class="tri"></i>Ground station (hollow = down)</div>
+        </div>
+        <p class="note">Invented operator, fleet and debris. The orbits are computed for real: circular orbits with J2 drift, the
+            Earth's rotation, the sun's position for the night side, passes by elevation ≥ 10°, closest approach by search.</p>
+    </aside>
+
+    <section class="stage" id="stage">
+        <div id="globe"></div>
+        <svg id="leader"></svg>
+        <div class="hud">
+            <div><span>TRACKED</span><b id="hTracked">—</b></div>
+            <div><span>IN CONTACT</span><b id="hContact">—</b></div>
+            <div><span>STATIONS</span><b id="hStations">—</b></div>
+            <div><span>NEXT AOS</span><b id="hNext">—</b></div>
+        </div>
+        <div class="zoom">
+            <button class="ibtn" id="zIn" title="Zoom in">+</button>
+            <button class="ibtn" id="zOut" title="Zoom out">−</button>
+            <button class="ibtn" id="zHome" title="Home view">⌂</button>
+        </div>
+        <div class="card satcard" id="satcard">
+            <div class="top">
+                <div><div class="k" id="scGroup">—</div><h3 id="scName">—</h3></div>
+                <button class="x" id="scClose" title="Close">×</button>
+            </div>
+            <div class="art" id="scArt"></div>
+            <div class="rows">
+                <span>Status</span><b id="scStatus">—</b>
+                <span>Over</span><b id="scOver">—</b>
+                <span>Altitude</span><b id="scAlt">—</b>
+                <span>Lighting</span><b id="scSun">—</b>
+                <span>Contact</span><b id="scContact">—</b>
+            </div>
+        </div>
+    </section>
+
+    <section class="bottom">
+        <div class="card">
+            <div class="tele">
+                <div class="art" id="tArt"></div>
+                <div><div class="k">Telemetry</div><h4 id="tName">—<small id="tSub">—</small></h4></div>
+                <div class="minirow" style="margin-top:0;grid-template-columns:1fr 1fr">
+                    <div>Period<b id="tPeriod">—</b></div>
+                    <div>Inclination<b id="tInc">—</b></div>
+                </div>
+            </div>
+            <div class="gauges">
+                <div class="gauge"><span>Orbital speed</span><b id="tSpeed">—</b></div>
+                <div class="gauge"><span>Ground speed</span><b id="tGround">—</b></div>
+                <div class="pad" id="pad" title="Drag to turn the globe"><i></i></div>
+            </div>
+            <div class="minirow">
+                <div>Battery<b id="tBatt">—</b><div class="meter"><i id="tBattBar"></i></div></div>
+                <div>Next AOS<b id="tAos">—</b></div>
+                <div>Passes 12 h<b id="tPasses">—</b></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="thead">
+                <div class="pills" id="tableTabs">
+                    <button data-t="passes" class="on">PASSES</button>
+                    <button data-t="fleet">FLEET</button>
+                </div>
+                <input class="search" id="search" placeholder="Search…">
+            </div>
+            <table>
+                <thead id="thead"></thead>
+                <tbody id="tbody"></tbody>
+            </table>
+            <div class="foot"><span id="fInfo">—</span><span><button id="fPrev">‹</button> <span id="fPage">—</span> <button id="fNext">›</button></span></div>
+        </div>
+
+        <div class="card">
+            <div class="thead"><div class="k">Chance of a failed contact · next 12 h</div></div>
+            <div id="risk"></div>
+            <div class="risklabels" id="riskLabels"></div>
+        </div>
+    </section>
+</main>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    const G = window.JSNGraph;
+    const O = G.SatelliteOrbit;
+    const Q = new URLSearchParams(location.search);
+    const MIN = 60000;
+    const HOUR = 3600000;
+
+    // ---- time ------------------------------------------------------------------------------------
+    const parsed = Q.has('t') ? Date.parse(Q.get('t')) : NaN;
+    const START = Number.isFinite(parsed) ? parsed : Date.UTC(2027, 0, 1, 11, 50);
+    const TCA = START + 38 * MIN;
+
+    // ---- stations (real places, invented operations) ----------------------------------------------
+    const STATIONS = [
+        {id: 'tartu', label: 'Tartu', place: 'Estonia', lat: 58.38, lon: 26.72, antennas: 3},
+        {id: 'svalbard', label: 'Longyear', place: 'Svalbard', lat: 78.23, lon: 15.40, antennas: 6},
+        {id: 'kiruna', label: 'Kiruna', place: 'Sweden', lat: 67.86, lon: 20.96, antennas: 4},
+        {id: 'fairbanks', label: 'Fairbanks', place: 'Alaska', lat: 64.84, lon: -147.72, antennas: 4},
+        {id: 'wallops', label: 'Wallops', place: 'Virginia', lat: 37.94, lon: -75.46},
+        {id: 'maspalomas', label: 'Maspalomas', place: 'Gran Canaria', lat: 27.76, lon: -15.63},
+        {id: 'punta', label: 'Punta Arenas', place: 'Chile', lat: -53.16, lon: -70.91, offline: true},
+        {id: 'hart', label: 'Hartebeesthoek', place: 'South Africa', lat: -25.89, lon: 27.69},
+        {id: 'alice', label: 'Alice Springs', place: 'Australia', lat: -23.70, lon: 133.88},
+        {id: 'awarua', label: 'Awarua', place: 'New Zealand', lat: -46.53, lon: 168.38}
+    ];
+    const stationById = new Map(STATIONS.map((s) => [s.id, s]));
+
+    // ---- fleet ------------------------------------------------------------------------------------
+    // Plane B is solved so that KST-203 crosses the conjunction point at TCA; planes A and C are spaced 60° in RAAN.
+    const CJ_POINT = {lat: 33, lon: -62};
+    const b3 = O.through(CJ_POINT, TCA, 97.6, 550, false);
+    const SATS = [];
+    const planeNode = (plane) => b3.raan + (plane - 1) * 60;
+    const uAtStart = (o) => o.phase + (O.meanMotion(o) * (START - o.epoch) / 1000) * 180 / Math.PI;
+    const raanAtStart = (o) => o.raan + O.nodalRate(o) * ((START - o.epoch) / 1000) * 180 / Math.PI;
+    const b3Start = {altitude: 550, inclination: 97.6, raan: raanAtStart(b3), phase: O.wrap360(uAtStart(b3)), epoch: START};
+
+    for (let plane = 0; plane < 3; plane++) {
+        for (let k = 0; k < 6; k++) {
+            const id = `KST-${plane + 1}0${k + 1}`;
+            const phase = b3Start.phase + (k - 2) * 60 + (plane - 1) * 20;
+            SATS.push({
+                id, label: id, group: `Kestrel · plane ${'ABC'[plane]}`, mission: 'Earth observation',
+                orbit: {altitude: 550, inclination: 97.6, raan: O.wrap360(b3Start.raan + (plane - 1) * 60), phase: O.wrap360(phase), epoch: START}
+            });
+        }
+    }
+    for (let k = 0; k < 4; k++) {
+        const id = `WRN-0${k + 1}`;
+        SATS.push({id, label: id, group: 'Wren · IoT relay', mission: 'Store-and-forward relay',
+            orbit: {altitude: 610, inclination: 53, raan: k * 90 + 15, phase: k * 137 + 40, epoch: START}});
+    }
+    const sat = (id) => SATS.find((s) => s.id === id);
+    sat('KST-104').status = 'warn';
+    sat('KST-104').note = 'Battery cell 3 degraded';
+    sat('KST-203').status = 'alert';
+    sat('WRN-03').status = 'off';
+    sat('WRN-03').note = 'Safe mode since 29 Dec';
+
+    const frag = O.through({lat: CJ_POINT.lat + 0.004, lon: CJ_POINT.lon}, TCA, 71.2, 550.35, true);
+    const DEBRIS = [
+        {id: 'FRAG-41873', label: 'FRAG-41873', kind: 'debris', group: 'Debris · 2021 breakup', orbit: frag},
+        {id: 'DEB-22675', label: 'DEB-22675', kind: 'debris', group: 'Debris · rocket body', orbit: {altitude: 780, inclination: 74, raan: 210, phase: 10, epoch: START}},
+        {id: 'DEB-30412', label: 'DEB-30412', kind: 'debris', group: 'Debris · fragment', orbit: {altitude: 845, inclination: 98.8, raan: 35, phase: 250, epoch: START}}
+    ];
+
+    // ---- night lights (approximate city positions, weight ~ size) ---------------------------------
+    const LIGHTS = [
+        [40.7, -74, 1], [34.05, -118.2, 0.95], [41.9, -87.6, 0.85], [29.8, -95.4, 0.75], [33.7, -84.4, 0.7], [25.8, -80.2, 0.7],
+        [32.8, -96.8, 0.75], [38.9, -77, 0.7], [39.95, -75.2, 0.65], [42.4, -71.1, 0.65], [47.6, -122.3, 0.6], [37.8, -122.4, 0.75],
+        [33.45, -112.1, 0.6], [39.7, -105, 0.55], [44.98, -93.3, 0.5], [38.6, -90.2, 0.5], [36.2, -86.8, 0.45], [29.95, -90.1, 0.45],
+        [43.65, -79.4, 0.75], [45.5, -73.6, 0.65], [49.3, -123.1, 0.5], [51.05, -114.1, 0.4], [19.4, -99.1, 1], [20.7, -103.35, 0.6],
+        [25.7, -100.3, 0.6], [21.2, -86.8, 0.3], [23.1, -82.4, 0.45], [18.5, -69.9, 0.4], [4.7, -74.1, 0.75], [10.5, -66.9, 0.6],
+        [-12.05, -77, 0.75], [-0.2, -78.5, 0.45], [-23.55, -46.6, 1], [-22.9, -43.2, 0.85], [-34.6, -58.4, 0.9], [-33.45, -70.65, 0.7],
+        [-15.8, -47.9, 0.5], [-19.9, -43.9, 0.55], [-30, -51.2, 0.5], [-3.7, -38.5, 0.45], [-8.05, -34.9, 0.45],
+        [51.5, -0.1, 0.95], [48.85, 2.35, 0.95], [52.5, 13.4, 0.7], [40.4, -3.7, 0.75], [41.9, 12.5, 0.65], [45.5, 9.2, 0.7],
+        [52.4, 4.9, 0.55], [50.85, 4.35, 0.5], [48.2, 16.4, 0.5], [50.1, 14.4, 0.45], [52.2, 21, 0.55], [59.3, 18.1, 0.4],
+        [55.75, 37.6, 0.95], [59.95, 30.3, 0.6], [50.45, 30.5, 0.6], [41, 28.95, 0.9], [37.95, 23.7, 0.5], [44.4, 26.1, 0.45],
+        [53.5, -2.25, 0.55], [55.95, -3.2, 0.35], [53.35, -6.25, 0.4], [38.7, -9.15, 0.45], [41.4, 2.15, 0.6], [43.3, 5.4, 0.4],
+        [30.05, 31.25, 0.95], [33.6, -7.6, 0.55], [36.8, 3.05, 0.5], [6.5, 3.4, 0.8], [5.55, -0.2, 0.4], [9.05, 7.5, 0.4],
+        [-1.3, 36.8, 0.5], [9, 38.75, 0.45], [-26.2, 28, 0.7], [-33.9, 18.4, 0.5], [-4.3, 15.3, 0.5], [14.7, -17.45, 0.35],
+        [35.7, 51.4, 0.8], [24.7, 46.7, 0.6], [25.2, 55.3, 0.6], [33.3, 44.4, 0.55], [31.95, 35.9, 0.35], [32.1, 34.8, 0.5],
+        [24.9, 67, 0.8], [31.5, 74.35, 0.7], [28.6, 77.2, 1], [19.1, 72.9, 1], [13.1, 80.3, 0.7], [12.95, 77.6, 0.75],
+        [22.6, 88.4, 0.9], [23.8, 90.4, 0.85], [17.4, 78.5, 0.65], [6.9, 79.85, 0.35], [27.7, 85.3, 0.3],
+        [39.9, 116.4, 1], [31.2, 121.5, 1], [23.1, 113.3, 0.95], [22.5, 114.1, 0.8], [30.6, 114.3, 0.7], [30.65, 104.1, 0.7],
+        [29.55, 106.5, 0.7], [34.3, 108.9, 0.6], [36.65, 117, 0.5], [38.9, 121.6, 0.45], [41.8, 123.4, 0.55], [45.75, 126.65, 0.45],
+        [37.55, 127, 0.9], [35.1, 129, 0.5], [35.7, 139.7, 1], [34.7, 135.5, 0.85], [35.2, 136.9, 0.6], [43.05, 141.35, 0.35],
+        [25.05, 121.55, 0.65], [14.6, 121, 0.85], [13.75, 100.5, 0.85], [10.8, 106.65, 0.7], [21, 105.85, 0.55], [3.15, 101.7, 0.6],
+        [1.35, 103.8, 0.6], [-6.2, 106.8, 0.95], [-7.25, 112.75, 0.5], [16.85, 96.15, 0.4],
+        [-33.85, 151.2, 0.7], [-37.8, 144.95, 0.65], [-27.45, 153, 0.4], [-31.95, 115.85, 0.4], [-36.85, 174.75, 0.35]
+    ].map(([lat, lon, weight]) => ({lat, lon, weight}));
+
+    // ---- state ------------------------------------------------------------------------------------
+    const state = {
+        selected: Q.get('select') ?? 'KST-203',
+        table: Q.get('tab') === 'fleet' ? 'fleet' : 'passes',
+        page: 0,
+        query: '',
+        passes: [],
+        window: 0,
+        conj: null,
+        burned: false,
+        risk: null
+    };
+
+    // ---- globe ------------------------------------------------------------------------------------
+    const subsolar = O.subsolar(START);
+    const HOME = {lat: 24, lon: subsolar.lon - 72, zoom: 1};
+    const globe = new G.SatelliteGlobe(document.getElementById('globe'), {
+        satellites: [...SATS, ...DEBRIS].map(toGlobe),
+        stations: STATIONS,
+        lights: LIGHTS,
+        time: START,
+        speed: Number(Q.get('speed') ?? 10),
+        paused: Q.get('still') === '1',
+        view: HOME,
+        altitudeScale: 2.4,
+        orbits: Q.get('orbits') === 'all' ? 'all' : 'selected',
+        labels: 'selected',
+        padding: {top: 56, right: 40, bottom: 24, left: 24}
+    });
+    window.ops = {globe, state, SATS, DEBRIS, STATIONS};
+
+    // On phones the satellite card sits over the bottom of the stage: keep the globe above it.
+    const phone = matchMedia('(max-width: 620px)');
+    const fitPadding = () => globe.setPadding(phone.matches
+        ? {top: 56, right: 12, bottom: 190, left: 12}
+        : {top: 56, right: 40, bottom: 24, left: 24});
+    phone.addEventListener('change', fitPadding);
+    fitPadding();
+
+    function toGlobe(s) {
+        return {id: s.id, label: s.label, orbit: s.orbit, status: s.status, kind: s.kind};
+    }
+
+    // ---- conjunction ------------------------------------------------------------------------------
+    function assess() {
+        const now = globe.getTime();
+        const a = sat('KST-203').orbit;
+        const c = O.closestApproach(a, frag, Math.min(now, TCA - 20 * MIN), Math.max(now, TCA) + 40 * MIN, 10);
+
+        state.conj = c;
+        const pc = probability(c.distance);
+        const cleared = state.burned || now > c.time + 60000;
+
+        globe.setMarkers([{
+            id: 'cj', lat: c.where.lat, lon: c.where.lon, alt: c.where.alt,
+            label: cleared ? 'Conjunction cleared' : 'Conjunction · KST-203',
+            sublabel: `TCA ${hhmm(c.time)} · miss ${fmtKm(c.distance)}`,
+            color: cleared ? '#4de3b0' : '#ff4d5e', pulse: !cleared
+        }]);
+        document.getElementById('alert').classList.toggle('cleared', cleared);
+        document.getElementById('cjTitle').textContent = 'KST-203 × FRAG-41873';
+        document.getElementById('cjTca').textContent = `${hhmm(c.time, true)}`;
+        document.getElementById('cjMiss').textContent = fmtKm(c.distance);
+        document.getElementById('cjSpeed').textContent = `${c.speed.toFixed(1)} km/s`;
+        document.getElementById('cjPc').textContent = pc < 1e-7 ? '< 1e-7' : pc.toExponential(1);
+        document.getElementById('cjBurn').disabled = state.burned || now > c.time;
+        document.getElementById('cjBurn').textContent = state.burned ? 'Burn planned' : 'Plan avoidance';
+    }
+
+    // Made-up collision probability: Gaussian miss over a 200 m combined σ, 15 m hard-body radius.
+    function probability(d) {
+        const sigma = 0.2;
+        const r = 0.015;
+
+        return Math.min(1, (r * r) / (2 * sigma * sigma) * Math.exp(-(d * d) / (2 * sigma * sigma)));
+    }
+
+    // Avoidance: raise KST-203 by 2 km from now (a new circular orbit starting where it is).
+    function burn() {
+        const now = globe.getTime();
+        const s = sat('KST-203');
+        const o = s.orbit;
+        const dt = (now - o.epoch) / 1000;
+        const u = o.phase + O.meanMotion(o) * dt * 180 / Math.PI;
+        const raan = o.raan + O.nodalRate(o) * dt * 180 / Math.PI;
+
+        s.orbit = {altitude: o.altitude + 2, inclination: o.inclination, raan: O.wrap360(raan), phase: O.wrap360(u), epoch: now};
+        s.status = undefined;
+        s.note = 'Avoidance burn +2 km at ' + hhmm(now);
+        state.burned = true;
+        globe.updateSatellite('KST-203', {orbit: s.orbit, status: undefined});
+        computePasses(true);
+        assess();
+        refresh(true);
+    }
+
+    // Relative motion of the debris around KST-203 in the plane across the radial direction (along / cross track).
+    const scope = document.getElementById('scope');
+    function drawScope() {
+        const dpr = window.devicePixelRatio || 1;
+        const w = scope.clientWidth;
+        const h = scope.clientHeight;
+        if (scope.width !== Math.round(w * dpr)) {
+            scope.width = Math.round(w * dpr);
+            scope.height = Math.round(h * dpr);
+        }
+        const ctx = scope.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const R = Math.min(w, h) / 2 - 10;
+        const maxKm = 40;
+        const rad = (km) => R * Math.sqrt(Math.min(km, maxKm) / maxKm);
+        const a = sat('KST-203').orbit;
+        const now = globe.getTime();
+        const rel = (t) => {
+            const p = O.eci(a, t);
+            const v = O.eciVelocity(a, t);
+            const q = O.eci(frag, t);
+            const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+            const rn = Math.hypot(...p);
+            const R0 = p.map((x) => x / rn);
+            const C = norm(cross(p, v));
+            const A = cross(C, R0);
+
+            return {along: dot(d, A), cross: dot(d, C), radial: dot(d, R0), dist: Math.hypot(...d)};
+        };
+        const toXY = (r) => {
+            const lat = Math.hypot(r.along, r.cross);
+            const k = lat < 1e-9 ? 0 : rad(lat) / lat;
+
+            return [cx + r.along * k, cy - r.cross * k];
+        };
+
+        ctx.strokeStyle = 'rgba(150,175,220,.18)';
+        ctx.fillStyle = 'rgba(150,175,220,.55)';
+        ctx.font = '9px ui-monospace, monospace';
+        for (const km of [1, 5, 20]) {
+            const labelled = km !== 1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad(km), 0, Math.PI * 2);
+            ctx.stroke();
+            if (labelled) ctx.fillText(`${km} km`, cx + rad(km) * 0.72 + 2, cy - rad(km) * 0.72);
+        }
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+        ctx.stroke();
+        ctx.fillText('along →', cx + R - 42, cy + 11);
+        ctx.fillText('cross', cx + 4, cy - R + 8);
+
+        const c = state.conj;
+        const color = document.getElementById('alert').classList.contains('cleared') ? '#4de3b0' : '#ff4d5e';
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.8;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        for (let s = -20; s <= 20; s += 0.5) {
+            const [x, y] = toXY(rel(c.time + s * 1000));
+            if (s === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+
+        const r = rel(now);
+        const [x, y] = toXY(r);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#e8f3ff';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(230,237,248,.8)';
+        ctx.fillText(`distance ${fmtKm(r.dist)} · radial ${r.radial >= 0 ? '+' : '−'}${fmtKm(Math.abs(r.radial))}`, 8, h - 8);
+    }
+
+    // ---- passes -----------------------------------------------------------------------------------
+    function computePasses(force) {
+        const now = globe.getTime();
+        if (!force && state.window && now < state.window + 2 * HOUR && now >= state.window) {
+            return;
+        }
+        const from = now - 15 * MIN;
+        const to = now + 12 * HOUR;
+        const out = [];
+
+        for (const s of SATS) {
+            if (s.status === 'off') {
+                continue;
+            }
+            for (const st of STATIONS.filter((x) => !x.offline)) {
+                for (const p of O.passes(s.orbit, st, from, to, {minElevation: 10, step: 45})) {
+                    if (p.los >= now - MIN) {
+                        out.push({...p, sat: s.id, station: st.id});
+                    }
+                }
+            }
+        }
+        out.sort((a, b) => a.aos - b.aos);
+        state.passes = out;
+        state.window = now;
+        state.risk = null;
+    }
+
+    // ---- risk chart -------------------------------------------------------------------------------
+    const RISK_COLORS = ['#5ed0ff', '#ffb648', '#a68bff', '#4de3b0'];
+    const riskChart = new G.LineChart(document.getElementById('risk'), {
+        theme: {background: 'transparent', band: '', grid: 'rgba(150,175,220,.08)', text: '#6f7b95', axis: 'rgba(150,175,220,.2)'},
+        legend: false,
+        yRange: {min: 0, max: 40},
+        yFormat: (v) => `${v}%`
+    });
+
+    // Weather per station: a smooth made-up rain-fade curve (0…1), seeded per station.
+    const WEATHER = new Map(STATIONS.map((s, i) => {
+        const r = G.Random.mulberry32(97 + i * 13);
+        return [s.id, [r() * 6, r() * 6, 0.25 + r() * 0.7, r()]];
+    }));
+    function rain(station, t) {
+        const [p1, p2, amp, base] = WEATHER.get(station);
+        const h = (t - START) / HOUR;
+        const v = 0.5 + 0.5 * Math.sin(h / 2.3 + p1) * Math.sin(h / 3.7 + p2);
+
+        return Math.max(0, Math.min(1, base * 0.35 + amp * v * v));
+    }
+
+    function riskSeries() {
+        const from = Math.floor(state.window / HOUR) * HOUR;
+        const stations = STATIONS.filter((s) => !s.offline);
+        const rows = stations.map((st) => {
+            const values = [];
+            let passes = 0;
+            for (let h = 0; h <= 12; h++) {
+                const a = from + h * HOUR;
+                const b = a + HOUR;
+                const inHour = state.passes.filter((p) => p.station === st.id && p.aos < b && p.los > a);
+                const low = inHour.filter((p) => p.maxElevation < 20).length;
+                const busy = Math.max(0, inHour.length - (st.antennas ?? 2));
+                const v = 2.5 + rain(st.id, a + HOUR / 2) * 24 + busy * 2.5 + low * 1.2;
+                values.push(Math.round(Math.min(39, v) * 10) / 10);
+                if (h < 12) {
+                    passes += inHour.length;
+                }
+            }
+            return {st, values, passes, peak: Math.max(...values)};
+        });
+        rows.sort((a, b) => b.peak - a.peak);
+
+        return {from, rows: rows.slice(0, 4)};
+    }
+
+    function drawRisk() {
+        const {from, rows} = riskSeries();
+        const labels = Array.from({length: 13}, (_, h) => (h % 3 === 0 ? hhmm(from + h * HOUR) : ''));
+        const nowIdx = Math.max(0, Math.min(12, Math.round((globe.getTime() - from) / HOUR)));
+
+        riskChart.setXLabels(labels);
+        riskChart.setSeries(rows.map((r, i) => ({
+            name: r.st.label, y: r.values, color: RISK_COLORS[i], width: i === 0 ? 2 : 1.4,
+            fill: i === 0 ? ['rgba(94,208,255,.22)', 'rgba(94,208,255,0)'] : undefined,
+            highlight: nowIdx
+        })));
+        document.getElementById('riskLabels').innerHTML = rows.map((r, i) =>
+            `<div style="border-color:${RISK_COLORS[i]}" data-st="${r.st.id}"><b>${r.st.label}</b>${r.st.place}<br>` +
+            `<em style="color:${RISK_COLORS[i]}">${r.values[nowIdx]}%</em> now · ${r.passes} passes</div>`).join('');
+    }
+
+    document.getElementById('riskLabels').addEventListener('click', (e) => {
+        const el = e.target.closest('[data-st]');
+        if (el) {
+            globe.select(el.dataset.st);
+            globe.focusOn(el.dataset.st);
+        }
+    });
+
+    // ---- table ------------------------------------------------------------------------------------
+    const PAGE = 6;
+    function renderTable() {
+        const now = globe.getTime();
+        const q = state.query.toLowerCase();
+        const head = document.getElementById('thead');
+        const body = document.getElementById('tbody');
+        let rows;
+
+        if (state.table === 'passes') {
+            const focus = SATS.some((s) => s.id === state.selected) ? state.selected : null;
+            const stFocus = stationById.has(state.selected) ? state.selected : null;
+            rows = state.passes.filter((p) => p.los >= now
+                && (focus === null || p.sat === focus) && (stFocus === null || p.station === stFocus)
+                && (q === '' || `${p.sat} ${stationById.get(p.station).label} ${stationById.get(p.station).place}`.toLowerCase().includes(q)));
+            head.innerHTML = '<tr><th>SATELLITE</th><th>STATION</th><th>AOS</th><th>MAX EL</th><th>DUR</th><th>PATH</th></tr>';
+            const page = paginate(rows);
+            body.innerHTML = page.map((p) => {
+                const st = stationById.get(p.station);
+                const live = p.aos <= now && p.los >= now;
+                return `<tr data-sat="${p.sat}" data-st="${p.station}" class="${live ? 'live' : ''}">` +
+                    `<td>${p.sat}</td><td title="${st.place}">${st.label}</td>` +
+                    `<td class="m">${live ? '<span style="color:var(--teal)">LIVE</span>' : hhmm(p.aos, true)}</td>` +
+                    `<td class="m"><span class="elbar"><i style="width:${Math.round(p.maxElevation / 0.9)}%"></i></span>${Math.round(p.maxElevation)}°</td>` +
+                    `<td class="m">${Math.round((p.los - p.aos) / 60000)}m</td>` +
+                    `<td class="m">${O.compass(p.aosAzimuth)}→${O.compass(p.losAzimuth)}</td></tr>`;
+            }).join('') || '<tr><td colspan="6" style="color:var(--sub)">No passes in the next 12 hours.</td></tr>';
+        } else {
+            const links = globe.getLinks();
+            rows = [...SATS, ...DEBRIS].filter((s) => q === '' || `${s.id} ${s.group}`.toLowerCase().includes(q));
+            head.innerHTML = '<tr><th>OBJECT</th><th>GROUP</th><th>STATUS</th><th>ALT</th><th>CONTACT</th><th>NEXT AOS</th></tr>';
+            const page = paginate(rows);
+            body.innerHTML = page.map((s) => {
+                const contact = links.filter((l) => l.satellite === s.id).map((l) => stationById.get(l.station).label);
+                const next = state.passes.find((p) => p.sat === s.id && p.aos > now);
+                const alt = O.subpoint(s.orbit, now).alt;
+                return `<tr data-sat="${s.id}"><td>${s.id}</td><td><small>${s.group}</small></td><td>${chip(s)}</td>` +
+                    `<td class="m">${Math.round(alt)} km</td><td>${contact.length ? `<span class="dot" style="background:var(--teal)"></span>${contact.join(', ')}` : '<small>—</small>'}</td>` +
+                    `<td class="m">${s.kind === 'debris' ? '<small>—</small>' : next ? hhmm(next.aos, true) : '<small>—</small>'}</td></tr>`;
+            }).join('');
+        }
+    }
+
+    function paginate(rows) {
+        const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+        state.page = Math.min(state.page, pages - 1);
+        const start = state.page * PAGE;
+        document.getElementById('fInfo').textContent = rows.length === 0 ? '0 rows' : `${start + 1}–${Math.min(rows.length, start + PAGE)} of ${rows.length}`;
+        document.getElementById('fPage').textContent = `Page ${state.page + 1} of ${pages}`;
+
+        return rows.slice(start, start + PAGE);
+    }
+
+    document.getElementById('tbody').addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-sat]');
+        if (!tr) {
+            return;
+        }
+        globe.select(tr.dataset.sat);
+        if (tr.dataset.st) {
+            globe.highlight([tr.dataset.st]);
+            globe.focusOn(tr.dataset.st);
+        } else {
+            globe.highlight(null);
+            globe.focusOn(tr.dataset.sat);
+        }
+    });
+    document.getElementById('search').addEventListener('input', (e) => { state.query = e.target.value; state.page = 0; renderTable(); });
+    document.getElementById('fPrev').onclick = () => { state.page = Math.max(0, state.page - 1); renderTable(); };
+    document.getElementById('fNext').onclick = () => { state.page++; renderTable(); };
+    document.getElementById('tableTabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-t]');
+        if (b) {
+            setTable(b.dataset.t);
+        }
+    });
+    function setTable(t) {
+        state.table = t;
+        state.page = 0;
+        document.querySelectorAll('#tableTabs button').forEach((x) => x.classList.toggle('on', x.dataset.t === t));
+        renderTable();
+    }
+
+    // ---- selection panels -------------------------------------------------------------------------
+    function findObject(id) {
+        return SATS.find((s) => s.id === id) ?? DEBRIS.find((s) => s.id === id) ?? null;
+    }
+
+    function chip(s) {
+        if (s.kind === 'debris') {
+            return '<span class="chip off">TRACKED</span>';
+        }
+        const map = {warn: ['warn', 'DEGRADED'], alert: ['alert', 'CONJUNCTION'], off: ['off', 'SAFE MODE']};
+        const [cls, text] = map[s.status] ?? ['', 'NOMINAL'];
+
+        return `<span class="chip ${cls}">${text}</span>`;
+    }
+
+    function battery(s, now) {
+        if (s.kind === 'debris') {
+            return null;
+        }
+        let b = s.status === 'off' ? 46 : 74;
+        const drain = s.status === 'warn' ? 4.6 : 2.6;
+        for (let t = now - 96 * MIN; t <= now; t += 3 * MIN) {
+            b += O.inShadow(O.ecef(s.orbit, t), t) ? -drain : 2.2;
+            b = Math.max(18, Math.min(100, b));
+        }
+
+        return b;
+    }
+
+    function craftSvg(accent, debris) {
+        if (debris) {
+            return `<svg viewBox="0 0 220 130"><g transform="translate(110 65) rotate(-18)" fill="#3a4254" stroke="#8a93a6" stroke-width="1.2">
+                <path d="M-34 -10 L6 -22 L30 -6 L22 14 L-12 20 L-30 8 Z"/><path d="M-12 -14 L-4 18 M8 -20 L16 12" stroke="#5d6882"/>
+                <path d="M30 -6 L48 -14 L44 -2 Z" fill="#2a303e"/></g></svg>`;
+        }
+        const cells = (x) => Array.from({length: 4}, (_, i) => `<line x1="${x + 14 * (i + 1)}" y1="-15" x2="${x + 14 * (i + 1)}" y2="15"/>`).join('');
+
+        return `<svg viewBox="0 0 220 130"><defs>
+            <linearGradient id="pn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d5f9e"/><stop offset="1" stop-color="#10274a"/></linearGradient>
+            <linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset=".5" stop-color="#b8892f"/><stop offset="1" stop-color="#6e4f18"/></linearGradient></defs>
+            <g transform="translate(110 66) rotate(-14) skewX(-10)">
+            <g stroke="#7fb6ff" stroke-width=".6" opacity=".95">
+              <rect x="-100" y="-15" width="70" height="30" fill="url(#pn)"/>${cells(-100)}<line x1="-100" y1="0" x2="-30" y2="0"/>
+              <rect x="30" y="-15" width="70" height="30" fill="url(#pn)"/>${cells(30)}<line x1="30" y1="0" x2="100" y2="0"/></g>
+            <rect x="-30" y="-2" width="60" height="4" fill="#9aa6bd"/>
+            <rect x="-17" y="-20" width="34" height="40" rx="3" fill="url(#gd)" stroke="#f7e3a6" stroke-width=".8"/>
+            <path d="M-17 -6 H17 M-17 8 H17" stroke="#7b5a1d" stroke-width=".8"/>
+            <ellipse cx="0" cy="-27" rx="11" ry="4" fill="#dfe8f7" stroke="#8a93a6"/><line x1="0" y1="-27" x2="0" y2="-20" stroke="#8a93a6"/>
+            <circle cx="0" cy="26" r="3" fill="${accent}"/></g></svg>`;
+    }
+
+    let shownArt = '';
+    function renderSelection() {
+        const now = globe.getTime();
+        const s = findObject(state.selected);
+        const card = document.getElementById('satcard');
+
+        if (s === null) {
+            card.classList.remove('on');
+            return;
+        }
+
+        const color = s.kind === 'debris' ? '#ff8a5c' : s.status === 'alert' ? '#ff4d5e' : s.status === 'warn' ? '#ffb648' : '#5ed0ff';
+        const g = O.subpoint(s.orbit, now);
+        const lit = !O.inShadow(O.ecef(s.orbit, now), now);
+        const links = globe.getLinks().filter((l) => l.satellite === s.id);
+        const next = state.passes.find((p) => p.sat === s.id && p.aos > now);
+        const count = state.passes.filter((p) => p.sat === s.id && p.aos < now + 12 * HOUR).length;
+        const batt = battery(s, now);
+        const artKey = `${s.id}:${color}`;
+
+        card.classList.add('on');
+        document.getElementById('scGroup').textContent = s.group;
+        document.getElementById('scName').textContent = s.id;
+        if (shownArt !== artKey) {
+            shownArt = artKey;
+            document.getElementById('scArt').innerHTML = craftSvg(color, s.kind === 'debris');
+            document.getElementById('tArt').innerHTML = craftSvg(color, s.kind === 'debris');
+        }
+        document.getElementById('scStatus').innerHTML = chip(s);
+        document.getElementById('scOver').textContent = `${fmtLat(g.lat)} ${fmtLon(g.lon)}`;
+        document.getElementById('scAlt').textContent = `${g.alt.toFixed(1)} km`;
+        document.getElementById('scSun').innerHTML = lit ? '<span style="color:#ffd166">☀ sunlit</span>' : '<span style="color:var(--sub)">● eclipse</span>';
+        document.getElementById('scContact').innerHTML = links.length
+            ? links.map((l) => `${stationById.get(l.station).label} ${Math.round(l.elevation)}°`).join(', ')
+            : '<span style="color:var(--sub)">none</span>';
+
+        document.getElementById('tName').firstChild.textContent = s.id;
+        document.getElementById('tSub').textContent = s.note ?? `${s.group} · ${s.mission ?? 'no telemetry'}`;
+        document.getElementById('tPeriod').textContent = `${(O.period(s.orbit) / 60).toFixed(1)} min`;
+        document.getElementById('tInc').textContent = `${s.orbit.inclination.toFixed(1)}°`;
+        document.getElementById('tSpeed').innerHTML = `${(O.speed(s.orbit) * 3.6).toFixed(1)}<small>k km/h</small>`;
+        document.getElementById('tGround').innerHTML = `${(O.groundSpeed(s.orbit) * 3.6).toFixed(1)}<small>k km/h</small>`;
+        document.getElementById('tBatt').textContent = batt === null ? '—' : `${Math.round(batt)} %`;
+        document.getElementById('tBattBar').style.width = `${batt ?? 0}%`;
+        document.getElementById('tBattBar').style.background = batt !== null && batt < 40 ? 'var(--amber)' : '';
+        document.getElementById('tAos').textContent = s.kind === 'debris' ? '—' : next ? `${countdown(next.aos - now)} ${stationById.get(next.station).label}` : '—';
+        document.getElementById('tPasses').textContent = s.kind === 'debris' ? '—' : String(count);
+    }
+
+    // Leader line from the floating card to the selected object on the globe.
+    const leader = document.getElementById('leader');
+    function drawLeader() {
+        const card = document.getElementById('satcard');
+        const p = findObject(state.selected) ? globe.pointOf(state.selected) : null;
+
+        if (!p || !p.visible || !card.classList.contains('on')) {
+            leader.innerHTML = '';
+            return;
+        }
+
+        const stage = document.getElementById('stage').getBoundingClientRect();
+        const r = card.getBoundingClientRect();
+        const x0 = r.left - stage.left;
+        const y0 = r.top - stage.top + 46;
+        const inside = p.x > x0 - 20 && p.y > r.top - stage.top && p.y < r.bottom - stage.top;
+
+        if (inside) {
+            leader.innerHTML = '';
+            return;
+        }
+
+        const mx = x0 - 26;
+        leader.innerHTML = `<polyline points="${x0},${y0} ${mx},${y0} ${p.x},${p.y}" fill="none" stroke="rgba(94,208,255,.55)" stroke-width="1" stroke-dasharray="3 3"/>` +
+            `<circle cx="${x0}" cy="${y0}" r="2.5" fill="#5ed0ff"/>`;
+    }
+
+    // ---- HUD + clock --------------------------------------------------------------------------------
+    function renderHud() {
+        const now = globe.getTime();
+        const links = globe.getLinks();
+        const next = state.passes.find((p) => p.aos > now);
+
+        document.getElementById('clock').textContent = new Date(now).toISOString().slice(0, 19).replace('T', ' ');
+        document.getElementById('hTracked').textContent = String(SATS.length + DEBRIS.length);
+        document.getElementById('hContact').textContent = String(new Set(links.map((l) => l.satellite)).size);
+        document.getElementById('hStations').textContent = `${STATIONS.filter((s) => !s.offline).length}/${STATIONS.length}`;
+        document.getElementById('hNext').textContent = next ? countdown(next.aos - now) : '—';
+        const c = state.conj;
+        document.getElementById('cjIn').textContent = c.time > now ? countdown(c.time - now) : 'passed';
+    }
+
+    // ---- wiring -------------------------------------------------------------------------------------
+    let lastSlow = 0;
+    let lastHour = -1;
+    globe.on('frame', ({time}) => {
+        drawLeader();
+        const t = performance.now();
+        if (t - lastSlow < 250) {
+            return;
+        }
+        lastSlow = t;
+        computePasses(false);
+        if (state.conj && !state.burned && time > state.conj.time + 60000 && !document.getElementById('alert').classList.contains('cleared')) {
+            assess();
+        }
+        renderHud();
+        renderSelection();
+        drawScope();
+        const hour = Math.floor(time / HOUR);
+        if (state.risk === null || hour !== lastHour) {
+            state.risk = true;
+            lastHour = hour;
+            drawRisk();
+        }
+        renderTable();
+    });
+
+    globe.on('select', ({id}) => {
+        state.selected = id;
+        state.page = 0;
+        globe.highlight(null);
+        refresh(true);
+    });
+
+    function refresh(all) {
+        renderSelection();
+        renderTable();
+        renderHud();
+        if (all) {
+            drawScope();
+            drawLeader();
+        }
+    }
+
+    document.getElementById('scClose').onclick = () => globe.select(null);
+    document.getElementById('cjShow').onclick = () => {
+        globe.select('KST-203');
+        globe.focus({lat: state.conj.where.lat, lon: state.conj.where.lon, zoom: 1.6});
+    };
+    document.getElementById('cjBurn').onclick = burn;
+
+    // Layers
+    const bind = (id, fn) => document.getElementById(id).addEventListener('change', (e) => fn(e.target.checked));
+    bind('lOrbits', (on) => globe.setOrbits(on ? 'all' : 'selected'));
+    bind('lLinks', (on) => globe.setLinks(on ? 'all' : 'none'));
+    bind('lTrack', (on) => globe.setTrack(on));
+    bind('lNames', (on) => globe.setLabels(on ? 'all' : 'selected'));
+    bind('lFollow', (on) => globe.setFollow(on));
+    bind('lTrue', (on) => globe.setAltitudeScale(on ? 1 : 2.4));
+    document.getElementById('lOrbits').checked = Q.get('orbits') === 'all';
+    if (Q.get('follow') === '1') {
+        document.getElementById('lFollow').checked = true;
+        globe.setFollow(true);
+    }
+
+    // Clock controls
+    const speeds = document.getElementById('speeds');
+    const markSpeed = () => speeds.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === globe.getSpeed()));
+    speeds.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-speed]');
+        if (b) {
+            globe.setSpeed(Number(b.dataset.speed));
+            markSpeed();
+        }
+    });
+    const pauseBtn = document.getElementById('pause');
+    const markPause = () => { pauseBtn.textContent = globe.paused ? '▶' : '❚❚'; };
+    pauseBtn.onclick = () => { globe.setPaused(!globe.paused); markPause(); };
+    markSpeed();
+    markPause();
+
+    // Zoom + view pad
+    document.getElementById('zIn').onclick = () => globe.focus({...globe.getView(), zoom: globe.getView().zoom * 1.4}, 300);
+    document.getElementById('zOut').onclick = () => globe.focus({...globe.getView(), zoom: globe.getView().zoom / 1.4}, 300);
+    document.getElementById('zHome').onclick = () => globe.resetView();
+
+    const pad = document.getElementById('pad');
+    const knob = pad.querySelector('i');
+    let padVec = null;
+    let padRaf = 0;
+    const padStep = () => {
+        if (padVec === null) {
+            padRaf = 0;
+            return;
+        }
+        const v = globe.getView();
+        globe.setView({lon: v.lon + padVec[0] * 2.2, lat: v.lat - padVec[1] * 1.6});
+        document.getElementById('lFollow').checked = false;
+        globe.setFollow(false);
+        padRaf = requestAnimationFrame(padStep);
+    };
+    const padMove = (e) => {
+        const r = pad.getBoundingClientRect();
+        let dx = (e.clientX - r.left - r.width / 2) / (r.width / 2 - 11);
+        let dy = (e.clientY - r.top - r.height / 2) / (r.height / 2 - 11);
+        const len = Math.hypot(dx, dy);
+        if (len > 1) {
+            dx /= len;
+            dy /= len;
+        }
+        padVec = [dx, dy];
+        knob.style.transform = `translate(${dx * 22}px, ${dy * 22}px)`;
+        if (!padRaf) {
+            padRaf = requestAnimationFrame(padStep);
+        }
+    };
+    pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); padMove(e); });
+    pad.addEventListener('pointermove', (e) => { if (padVec !== null) padMove(e); });
+    const padEnd = () => { padVec = null; knob.style.transform = ''; };
+    pad.addEventListener('pointerup', padEnd);
+    pad.addEventListener('pointercancel', padEnd);
+
+    // Header tabs
+    document.getElementById('tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-tab]');
+        if (!b) {
+            return;
+        }
+        document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        const t = b.dataset.tab;
+        if (t === 'overview') {
+            globe.resetView();
+        } else if (t === 'conjunctions') {
+            document.getElementById('cjShow').click();
+        } else {
+            setTable(t);
+        }
+    });
+
+    // ---- format helpers -------------------------------------------------------------------------------
+    function hhmm(ms, sec) {
+        return new Date(ms).toISOString().slice(11, sec ? 19 : 16);
+    }
+    function countdown(ms) {
+        const s = Math.max(0, Math.round(ms / 1000));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+    function fmtKm(km) {
+        return Math.abs(km) < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 2 : 1)} km`;
+    }
+    function fmtLat(v) { return `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'N' : 'S'}`; }
+    function fmtLon(v) { return `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'E' : 'W'}`; }
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    function norm(a) { const l = Math.hypot(...a); return a.map((x) => x / l); }
+
+    // ---- start ----------------------------------------------------------------------------------------
+    computePasses(true);
+    assess();
+    if (state.table === 'fleet') {
+        setTable('fleet');
+    }
+    globe.select(findObject(state.selected) || stationById.has(state.selected) ? state.selected : null);
+    state.selected = globe.getSelection();
+    drawRisk();
+    refresh(true);
+})();
+</script>
+</body>
+</html>
