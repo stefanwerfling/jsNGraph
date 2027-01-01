@@ -58,6 +58,7 @@ export class WorkflowGestures {
     private readonly onUp = (e: PointerEvent): void => this.handleUp(e);
     private readonly onWheel = (e: WheelEvent): void => this.handleWheel(e);
     private readonly onDbl = (e: MouseEvent): void => this.handleDblClick(e);
+    private readonly onMenu = (e: MouseEvent): void => this.handleContextMenu(e);
     private readonly onOver = (e: PointerEvent): void => this.handleOver(e);
     private readonly onLeave = (): void => {
         this.lastPointer = null;
@@ -80,6 +81,7 @@ export class WorkflowGestures {
         root.addEventListener('pointercancel', this.onUp);
         root.addEventListener('wheel', this.onWheel, {passive: false});
         root.addEventListener('dblclick', this.onDbl);
+        root.addEventListener('contextmenu', this.onMenu);
         root.addEventListener('pointerover', this.onOver);
         root.addEventListener('pointerleave', this.onLeave);
     }
@@ -103,6 +105,7 @@ export class WorkflowGestures {
         root.removeEventListener('pointercancel', this.onUp);
         root.removeEventListener('wheel', this.onWheel);
         root.removeEventListener('dblclick', this.onDbl);
+        root.removeEventListener('contextmenu', this.onMenu);
         root.removeEventListener('pointerover', this.onOver);
         root.removeEventListener('pointerleave', this.onLeave);
     }
@@ -798,6 +801,54 @@ export class WorkflowGestures {
                 this.editor.editConnectionLabel(connId);
             }
         }
+    }
+
+    /**
+     * Right click (or the context-menu key) on a node, a connection or the background: the matching
+     * `*ContextMenu` event with world coordinates. A node outside the selection becomes the selection
+     * first. The browser menu is suppressed only when the host listens to that event.
+     */
+    private handleContextMenu(e: MouseEvent): void {
+        const target = e.target as HTMLElement;
+
+        if (WorkflowGestures.isField(target) || WorkflowGestures.isBodyControl(target)) {
+            return;
+        }
+
+        const rect = this.host.root.getBoundingClientRect();
+        const w = this.viewport.camera.toWorld(e.clientX - rect.left, e.clientY - rect.top);
+        const nodeId = target.closest<HTMLDivElement>('[data-wf-node]')?.dataset.wfNode;
+
+        if (nodeId !== undefined) {
+            if (!this.host.events.has('nodeContextMenu')) {
+                return;
+            }
+            e.preventDefault();
+            if (!this.host.selection().has(nodeId)) {
+                this.host.setSelection(new Set([nodeId]), null);
+            }
+            this.host.events.emit('nodeContextMenu', {id: nodeId, x: w.x, y: w.y, originalEvent: e});
+            return;
+        }
+
+        const connId = target.closest<HTMLElement | SVGElement>('[data-wf-conn]')?.dataset.wfConn;
+
+        if (connId !== undefined) {
+            if (!this.host.events.has('connectionContextMenu')) {
+                return;
+            }
+            e.preventDefault();
+            this.host.setSelection(new Set(), connId);
+            this.host.events.emit('connectionContextMenu', {id: connId, x: w.x, y: w.y, originalEvent: e});
+            return;
+        }
+
+        if (target.closest('[data-wf-note],[data-wf-group],[data-wf-group-head]') !== null || !this.host.events.has('backgroundContextMenu')) {
+            return;
+        }
+
+        e.preventDefault();
+        this.host.events.emit('backgroundContextMenu', {x: w.x, y: w.y, originalEvent: e});
     }
 
 }

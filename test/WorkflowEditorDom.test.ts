@@ -108,6 +108,37 @@ describe('WorkflowEditor DOM', () => {
         expect(clicks.mock.calls[0]![0]).toMatchObject({x: 30, y: 40});
     });
 
+    it('context menu events on a node, a connection and the background', () => {
+        const ed = editor();
+        const nodes = vi.fn();
+        const conns = vi.fn();
+        const bg = vi.fn();
+        const menu = (el: Element): MouseEvent => {
+            const ev = new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 30, clientY: 40});
+
+            el.dispatchEvent(ev);
+            return ev;
+        };
+
+        // without a listener the browser menu stays
+        expect(menu(q(ed, '[data-wf-node="n1"]')!).defaultPrevented).toBe(false);
+
+        ed.on('nodeContextMenu', nodes);
+        ed.on('connectionContextMenu', conns);
+        ed.on('backgroundContextMenu', bg);
+
+        expect(menu(q(ed, '[data-wf-node="n2"]')!).defaultPrevented).toBe(true);
+        expect(nodes.mock.calls[0]![0]).toMatchObject({id: 'n2'});
+        expect(ed.getSelection().nodes).toEqual(['n2']);
+
+        menu(q(ed, '[data-wf-conn="c1"]')!);
+        expect(conns.mock.calls[0]![0]).toMatchObject({id: 'c1'});
+        expect(ed.getSelection().connection).toBe('c1');
+
+        menu(ed.element);
+        expect(bg.mock.calls[0]![0]).toMatchObject({x: 30, y: 40});
+    });
+
     it('keys: select all, delete with bridging, undo, redo, disable', () => {
         const ed = editor();
 

@@ -49,5 +49,6 @@ export type {
     WorkflowChange,
     WorkflowEditorOptions,
     WorkflowClickEvent,
+    WorkflowMenuEvent,
     WorkflowEditorEvents
 } from './workflow/WorkflowTypes';

@@ -265,6 +265,12 @@ export interface WorkflowClickEvent {
     originalEvent: MouseEvent;
 }
 
+export interface WorkflowMenuEvent extends WorkflowClickEvent {
+    /** World coordinates of the click. */
+    x: number;
+    y: number;
+}
+
 export interface WorkflowEditorEvents extends Record<string, unknown> {
     change: WorkflowChange;
     selectionChange: WorkflowSelection;
@@ -273,6 +279,13 @@ export interface WorkflowEditorEvents extends Record<string, unknown> {
     connectionClick: WorkflowClickEvent;
     connectionDblClick: WorkflowClickEvent;
     backgroundClick: {x: number; y: number; originalEvent: MouseEvent};
+    /** Right click on a node (it is selected first when it was not). `x`/`y`: world coordinates.
+     *  The browser menu is suppressed only while a listener is registered. */
+    nodeContextMenu: WorkflowMenuEvent;
+    /** Right click on a connection (it becomes the selected connection). */
+    connectionContextMenu: WorkflowMenuEvent;
+    /** Right click on the empty canvas. */
+    backgroundContextMenu: {x: number; y: number; originalEvent: MouseEvent};
     /**
      * "+" on a free port was pressed. The host opens its node picker and
      * answers with `addNodeFrom(port, dir, {type})`. `at` is the port's

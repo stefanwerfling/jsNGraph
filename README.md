@@ -209,6 +209,7 @@ editor.setDocument({nodes, connections, notes, groups});
 editor.on('change', (c) => save(editor.getDocument()));  // one event per gesture: move, connect, group …
 editor.on('addRequest', (e) => openPicker(e, (type) => editor.addNodeFrom(e.port, e.dir, {type})));
 editor.on('nodeDblClick', (e) => openParameters(e.id));
+editor.on('nodeContextMenu', (e) => openMenu(e.originalEvent, e.id));   // also connection-/backgroundContextMenu
 
 // Run status is display only — your engine feeds it while it executes:
 editor.startRecording();
