@@ -1,0 +1,2074 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — git client</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+    body {
+        --page: #101216; --bar: #15181e; --side: #13161b; --panel: #171a20; --card: #1d2128; --card2: #232832; --line: rgba(255, 255, 255, .07);
+        --line2: rgba(255, 255, 255, .13); --ink: #e6e8ee; --sub: #9aa1b1; --faint: #60677a; --accent: #5e8cff; --accent-ink: #ffffff;
+        --add: #3ddc84; --add-bg: rgba(61, 220, 132, .11); --add-bg2: rgba(61, 220, 132, .26); --del: #ff6b6b; --del-bg: rgba(255, 107, 107, .11);
+        --del-bg2: rgba(255, 107, 107, .26); --mod: #ffb020; --ren: #a970ff; --hunk: rgba(94, 140, 255, .1);
+        --tk-kw: #c792ea; --tk-str: #a5d98c; --tk-num: #f9a66c; --tk-com: #6c7488; --tk-fn: #82aaff; --tk-tag: #f07178;
+        --shadow: 0 14px 44px rgba(0, 0, 0, .5); color-scheme: dark;
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    body.light {
+        --page: #eef0f3; --bar: #f8f9fb; --side: #f4f5f8; --panel: #ffffff; --card: #f4f6f9; --card2: #eaedf2; --line: rgba(20, 30, 60, .09);
+        --line2: rgba(20, 30, 60, .16); --ink: #1d2230; --sub: #5d6678; --faint: #9aa2b2; --accent: #3c6ef0;
+        --add: #17924f; --add-bg: rgba(30, 170, 90, .1); --add-bg2: rgba(30, 170, 90, .24); --del: #d63b3b; --del-bg: rgba(220, 60, 60, .09);
+        --del-bg2: rgba(220, 60, 60, .22); --mod: #b57600; --ren: #7b45d8; --hunk: rgba(60, 110, 240, .08);
+        --tk-kw: #8a3fd1; --tk-str: #2f7d32; --tk-num: #b5541c; --tk-com: #98a0b0; --tk-fn: #2a5bd7; --tk-tag: #c2314a;
+        --shadow: 0 14px 44px rgba(20, 30, 60, .18); color-scheme: light;
+    }
+    html, body { background: var(--page); color: var(--ink); height: 100%; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    #nav { background: var(--bar); border-bottom: 1px solid var(--line); }
+    #nav .brand { color: var(--ink); }
+    button { font-family: inherit; }
+    svg.i { width: 15px; height: 15px; flex: none; }
+
+    /* ── toolbar ── */
+    .tb { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: var(--bar); border-bottom: 1px solid var(--line); min-width: 0; }
+    .chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+        font-size: 12.5px; cursor: pointer; min-width: 0; white-space: nowrap; }
+    .chip small { display: block; color: var(--faint); font-size: 10px; }
+    .chip b { font-weight: 650; display: block; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .chip .mark { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, #5e8cff, #a970ff); display: grid; place-items: center; color: #fff; flex: none; }
+    .chip:hover { border-color: var(--line2); }
+    .tbtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 50px; padding: 4px 7px; border: 0; background: none; color: var(--sub);
+        font-size: 10.5px; border-radius: 8px; cursor: pointer; position: relative; }
+    .tbtn:hover { background: var(--card); color: var(--ink); }
+    .tbtn:disabled { opacity: .4; cursor: default; background: none; }
+    .tbtn svg { width: 17px; height: 17px; }
+    .tbtn .n { position: absolute; top: 0; right: 4px; font-size: 9.5px; font-weight: 700; background: var(--accent); color: #fff; border-radius: 8px; padding: 0 5px; line-height: 15px; }
+    .tbtn.spin svg { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .sep { width: 1px; height: 28px; background: var(--line); margin: 0 4px; flex: none; }
+    .grow { flex: 1; }
+    .search { position: relative; width: 280px; min-width: 120px; }
+    .search input { width: 100%; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+        padding: 7px 78px 7px 30px; outline: none; }
+    .search input:focus { border-color: var(--accent); }
+    .search > svg { position: absolute; left: 9px; top: 8px; width: 14px; height: 14px; color: var(--faint); }
+    .search .hits { position: absolute; right: 48px; top: 8px; font-size: 11px; color: var(--faint); }
+    .search .nav { position: absolute; right: 5px; top: 4px; display: flex; }
+    .search .nav button { width: 21px; height: 23px; border: 0; background: none; color: var(--sub); cursor: pointer; border-radius: 5px; font-size: 13px; }
+    .search .nav button:hover { background: var(--card2); color: var(--ink); }
+    .ibtn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--sub); display: grid; place-items: center; cursor: pointer; flex: none; }
+    .ibtn:hover { color: var(--ink); }
+    .ibtn svg { width: 16px; height: 16px; }
+    #sideBtn { display: none; }
+
+    /* ── shell ── */
+    .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr) 380px; }
+    .side { background: var(--side); border-right: 1px solid var(--line); overflow: auto; padding: 10px 8px 20px; font-size: 12.5px; }
+    .side .filter { width: 100%; font: inherit; font-size: 12px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px;
+        padding: 6px 9px; outline: none; margin-bottom: 8px; }
+    .sec h5 { margin: 10px 4px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); font-weight: 650; display: flex;
+        align-items: center; gap: 5px; cursor: pointer; }
+    .sec h5 small { margin-left: auto; font-weight: 500; }
+    .sec h5 .chev { transition: transform .15s; font-size: 9px; }
+    .sec.closed h5 .chev { transform: rotate(-90deg); }
+    .sec.closed .items { display: none; }
+    .sub { margin: 6px 6px 2px 14px; font-size: 11px; color: var(--sub); display: flex; gap: 6px; align-items: center; }
+    .item { display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 10px; border-radius: 6px; cursor: pointer; color: var(--sub); min-width: 0; }
+    .item.deep { padding-left: 22px; }
+    .item:hover { background: var(--card); color: var(--ink); }
+    .item.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); }
+    .item .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .item .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item.head .nm { color: var(--ink); font-weight: 650; }
+    .item .ab { margin-left: auto; font-size: 10.5px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .item .ab i { font-style: normal; }
+    .item .ab .up { color: var(--add); }
+    .item .ab .dn { color: var(--mod); }
+    .item .eye { margin-left: 2px; width: 20px; height: 20px; border: 0; border-radius: 5px; background: none; color: var(--faint); display: grid; place-items: center;
+        cursor: pointer; opacity: 0; flex: none; }
+    .item:hover .eye, .item .eye.on { opacity: 1; }
+    .item .eye.on { color: var(--accent); }
+    .item .eye svg { width: 13px; height: 13px; }
+    .item .ab + .eye { margin-left: 0; }
+    .item .nm + .eye { margin-left: auto; }
+
+    .center { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+    #graph { flex: 1; min-height: 0; }
+    .focusbar { display: none; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+        border-bottom: 1px solid var(--line); color: var(--ink); }
+    .focusbar.on { display: flex; }
+    .focusbar button { margin-left: auto; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; }
+
+    /* ── diff ── */
+    .diff { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--panel); z-index: 5; }
+    .diff.on { display: flex; }
+    .dhead { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12.5px; min-width: 0; }
+    .dhead .path { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .dhead .path b { color: var(--ink); }
+    .dhead .path span { color: var(--sub); }
+    .dhead .stat { font-size: 11.5px; white-space: nowrap; }
+    .dhead .stat .a { color: var(--add); }
+    .dhead .stat .d { color: var(--del); }
+    .seg { display: flex; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; flex: none; }
+    .seg button { border: 0; background: none; color: var(--sub); font-size: 11.5px; padding: 4px 10px; cursor: pointer; }
+    .seg button.on { background: var(--card2); color: var(--ink); font-weight: 600; }
+    .dbody { flex: 1; overflow: auto; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .dtable { border-collapse: collapse; width: 100%; min-width: 560px; table-layout: fixed; }
+    .dtable td { padding: 0 8px; white-space: pre; vertical-align: top; overflow: hidden; text-overflow: ellipsis; }
+    .dtable td.code { text-align: left; }
+    .dtable td.no { text-align: right; color: var(--faint); user-select: none; padding: 0 6px; }
+    .dtable td.sg { padding: 0 2px 0 4px; user-select: none; color: var(--faint); }
+    .dtable tr.add td { background: var(--add-bg); }
+    .dtable tr.add td.sg, .dtable td.add.sg { color: var(--add); }
+    .dtable tr.del td { background: var(--del-bg); }
+    .dtable tr.del td.sg, .dtable td.del.sg { color: var(--del); }
+    .dtable tr.add td.no { background: var(--add-bg2); }
+    .dtable tr.del td.no { background: var(--del-bg2); }
+    .dtable td.add { background: var(--add-bg); }
+    .dtable td.add.no { background: var(--add-bg2); }
+    .dtable td.del { background: var(--del-bg); }
+    .dtable td.del.no { background: var(--del-bg2); }
+    .dtable td.gap { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); }
+    .dtable tr.hunk td { background: var(--hunk); color: var(--sub); padding: 3px 10px; }
+    .dtable.split td.mid { border-left: 1px solid var(--line); }
+    .dempty { padding: 40px; text-align: center; color: var(--sub); font-family: Inter, system-ui, sans-serif; }
+    .tk-kw { color: var(--tk-kw); } .tk-str { color: var(--tk-str); } .tk-num { color: var(--tk-num); } .tk-com { color: var(--tk-com); font-style: italic; }
+    .tk-fn { color: var(--tk-fn); } .tk-tag { color: var(--tk-tag); } .tk-h { color: var(--tk-fn); font-weight: 700; }
+
+    /* ── details ── */
+    .detail { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; min-width: 0; font-size: 12.5px; }
+    .dsec { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .kick { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); font-weight: 650; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .kick .sha { font: 600 11px ui-monospace, Menlo, monospace; color: var(--sub); text-transform: none; letter-spacing: 0; cursor: pointer; background: var(--card);
+        border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+    .kick .sha:hover { color: var(--ink); }
+    .subj { font-size: 15px; font-weight: 650; line-height: 1.35; margin: 0 0 6px; letter-spacing: -.01em; word-break: break-word; }
+    .body { color: var(--sub); white-space: pre-wrap; line-height: 1.5; margin: 0; font-size: 12.5px; }
+    .who { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0d0f14; flex: none; }
+    .who small { display: block; color: var(--faint); font-size: 11px; margin-top: 1px; }
+    .meta { display: grid; grid-template-columns: 74px 1fr; gap: 5px 10px; margin-top: 12px; font-size: 12px; }
+    .meta dt { color: var(--faint); }
+    .meta dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+    .lnk { font: 11.5px ui-monospace, Menlo, monospace; color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; }
+    .lnk:hover { text-decoration: underline; }
+    .pill { font-size: 10.5px; font-weight: 600; border-radius: 4px; padding: 1px 6px; background: var(--card2); color: var(--sub); white-space: nowrap; cursor: pointer; }
+    .fhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .fhead .kick { margin: 0; }
+    .fhead .tot { margin-left: auto; font-size: 11.5px; color: var(--sub); }
+    .fhead .tot .a { color: var(--add); } .fhead .tot .d { color: var(--del); }
+    .frow { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: 6px; cursor: pointer; min-width: 0; }
+    .frow:hover { background: var(--card); }
+    .frow.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .st { flex: none; width: 17px; height: 17px; border-radius: 4px; display: grid; place-items: center; font: 700 10px ui-monospace, Menlo, monospace; font-style: normal; }
+    .st.A { color: var(--add); background: var(--add-bg); } .st.M { color: var(--mod); background: color-mix(in srgb, var(--mod) 14%, transparent); }
+    .st.D { color: var(--del); background: var(--del-bg); } .st.R { color: var(--ren); background: color-mix(in srgb, var(--ren) 14%, transparent); }
+    .frow .p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); direction: rtl; text-align: left; min-width: 0; flex: 1; }
+    .frow .p b { color: var(--ink); font-weight: 550; }
+    .frow .n { font-size: 11px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bar5 { display: inline-flex; gap: 1px; margin-left: 4px; vertical-align: -1px; }
+    .bar5 i { width: 6px; height: 8px; border-radius: 1px; background: var(--line2); }
+    .bar5 i.a { background: var(--add); } .bar5 i.d { background: var(--del); }
+    .sbtn { flex: none; border: 1px solid var(--line2); background: var(--panel); color: var(--sub); border-radius: 5px; font-size: 10.5px; padding: 2px 7px; cursor: pointer; opacity: 0; }
+    .frow:hover .sbtn { opacity: 1; }
+    .sbtn:hover { color: var(--ink); border-color: var(--accent); }
+    .stage h6 { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--sub); font-weight: 650; }
+    .stage h6 button { margin-left: auto; border: 0; background: none; color: var(--accent); font-size: 11.5px; cursor: pointer; padding: 0; }
+    .stage h6 button:disabled { color: var(--faint); cursor: default; }
+    .stage .none { color: var(--faint); font-size: 12px; padding: 4px 0; }
+    .cmsg { display: flex; flex-direction: column; gap: 8px; }
+    .cmsg .in { position: relative; }
+    .cmsg input[type=text], .cmsg textarea { width: 100%; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+        border-radius: 7px; padding: 8px 46px 8px 10px; outline: none; resize: vertical; }
+    .cmsg textarea { min-height: 70px; padding-right: 10px; }
+    .cmsg input:focus, .cmsg textarea:focus { border-color: var(--accent); }
+    .cmsg .cnt { position: absolute; right: 9px; top: 9px; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+    .cmsg .cnt.over { color: var(--mod); }
+    .cmsg label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
+    .primary { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 9px 12px; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+    .primary:disabled { opacity: .45; cursor: default; }
+    .ghost { border: 1px solid var(--line2); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+    .ghost:hover { border-color: var(--accent); }
+    .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .clean { text-align: center; padding: 40px 20px; color: var(--sub); }
+    .clean svg { width: 34px; height: 34px; color: var(--add); margin-bottom: 8px; }
+
+    /* ── status bar, menu, popover, toasts ── */
+    .status { flex: none; display: flex; align-items: center; gap: 14px; padding: 0 12px; height: 25px; font-size: 11.5px; color: var(--sub); background: var(--bar);
+        border-top: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+    .status b { color: var(--ink); font-weight: 600; }
+    .status .up { color: var(--add); } .status .dn { color: var(--mod); }
+    .status .dirty { color: var(--mod); }
+    .menu { position: fixed; z-index: 100; min-width: 220px; background: var(--card); border: 1px solid var(--line2); border-radius: 9px; box-shadow: var(--shadow);
+        padding: 5px; display: none; font-size: 12.5px; }
+    .menu.on { display: block; }
+    .menu .mh { padding: 5px 9px 6px; font-size: 11px; color: var(--faint); border-bottom: 1px solid var(--line); margin-bottom: 4px; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+    .menu button { display: flex; width: 100%; align-items: center; gap: 9px; padding: 6px 9px; border: 0; background: none; color: var(--ink); border-radius: 6px;
+        text-align: left; cursor: pointer; font-size: 12.5px; }
+    .menu button:hover { background: var(--card2); }
+    .menu button:disabled { color: var(--faint); cursor: default; background: none; }
+    .menu button kbd { margin-left: auto; font: 10.5px ui-monospace, Menlo, monospace; color: var(--faint); }
+    .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+    .menu button.danger { color: var(--del); }
+    .pop { position: fixed; z-index: 101; width: 290px; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow);
+        padding: 12px; display: none; font-size: 12.5px; }
+    .pop.on { display: block; }
+    .pop label { display: block; font-weight: 650; margin-bottom: 4px; }
+    .pop small { display: block; color: var(--sub); margin-bottom: 8px; }
+    .pop input { width: 100%; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; padding: 7px 9px; outline: none; }
+    .pop input:focus { border-color: var(--accent); }
+    .pop .err { color: var(--del); font-size: 11.5px; min-height: 16px; margin-top: 4px; }
+    .pop .row { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+    .toasts { position: fixed; right: 14px; bottom: 36px; z-index: 110; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+    .toast { background: var(--card); border: 1px solid var(--line2); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: var(--shadow); padding: 9px 12px;
+        font-size: 12.5px; max-width: 360px; animation: tin .2s ease-out; }
+    .toast.ok { border-left-color: var(--add); } .toast.warn { border-left-color: var(--mod); } .toast.err { border-left-color: var(--del); }
+    .toast small { display: block; color: var(--sub); margin-top: 2px; }
+    @keyframes tin { from { transform: translateY(8px); opacity: 0; } }
+
+    @media (max-width: 1100px) {
+        .shell { grid-template-columns: 220px minmax(0, 1fr) 330px; }
+        .search { width: 200px; }
+        .tbtn span { display: none; }
+        .tbtn { min-width: 34px; }
+    }
+    @media (max-width: 820px) {
+        body { overflow: auto; height: auto; }
+        #nav { overflow-x: auto; }
+        .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: 58vh auto; }
+        .side { position: fixed; left: 0; top: 0; bottom: 0; width: 270px; z-index: 90; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow); }
+        body.side-open .side { transform: none; }
+        #sideBtn { display: grid; }
+        .detail { border-left: 0; border-top: 1px solid var(--line); }
+        .tb { flex-wrap: wrap; }
+        .tb .chip.repo small, .tb .sep { display: none; }
+        .search { order: 10; width: 100%; }
+        .tb .grow { display: none; }
+        .status { display: none; }
+        .dtable { min-width: 480px; }
+    }
+</style>
+</head>
+<body>
+<nav id="nav">
+    <span class="brand">jsNGraph</span>
+    <a href="index.html">Overview</a>
+    <a href="repodiagram.html">Repo diagram</a>
+    <a href="releases.html">Releases</a>
+    <a href="gitui.html" class="active">Git client</a>
+</nav>
+
+<div class="tb">
+    <button class="ibtn" id="sideBtn" title="Branches"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+    <div class="chip repo" title="Repository (invented)">
+        <span class="mark"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 10c2-3 4-3 6 0s4 3 6 0M2 6c2-3 4-3 6 0s4 3 6 0"/></svg></span>
+        <span><b>tidepool</b><small>~/code/tidepool</small></span>
+    </div>
+    <div class="chip" id="headChip" title="Checked-out branch">
+        <svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="5.5" r="1.6"/><path d="M4 5v6M12 7c0 3-8 2-8 4"/></svg>
+        <b id="headName">—</b>
+    </div>
+    <span class="sep"></span>
+    <button class="tbtn" id="fetchBtn" title="Fetch from origin"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8A5.5 5.5 0 1 1 11.5 3.8"/><path d="M13.5 2v3.5H10"/></svg><span>Fetch</span></button>
+    <button class="tbtn" id="pullBtn" title="Pull"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v10M4 8l4 4 4-4M3 14h10"/></svg><span>Pull</span><b class="n" id="pullN" hidden></b></button>
+    <button class="tbtn" id="pushBtn" title="Push"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 14V4M4 8l4-4 4 4M3 2h10"/></svg><span>Push</span><b class="n" id="pushN" hidden></b></button>
+    <span class="sep"></span>
+    <button class="tbtn" id="branchBtn" title="New branch at the selected commit"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><path d="M4 5v6M11 4v6M8 7h6"/></svg><span>Branch</span></button>
+    <button class="tbtn" id="stashBtn" title="Stash uncommitted changes"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="4" rx="1"/><path d="M3 7v6h10V7M6.5 9.5h3"/></svg><span>Stash</span></button>
+    <button class="tbtn" id="popBtn" title="Pop the newest stash"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="9" width="12" height="4" rx="1"/><path d="M8 7V1.5M5.5 4 8 1.5 10.5 4"/></svg><span>Pop</span></button>
+    <span class="grow"></span>
+    <div class="search">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+        <input id="q" type="text" placeholder="Search message, author, sha  (Ctrl F)" autocomplete="off" spellcheck="false">
+        <span class="hits" id="hits"></span>
+        <span class="nav"><button id="qPrev" title="Previous hit">‹</button><button id="qNext" title="Next hit">›</button></span>
+    </div>
+    <button class="ibtn" id="themeBtn" title="Light / dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></svg></button>
+</div>
+
+<div class="shell">
+    <aside class="side" id="side">
+        <input class="filter" id="refFilter" type="text" placeholder="Filter branches and tags" autocomplete="off">
+        <div id="refs"></div>
+    </aside>
+    <section class="center">
+        <div class="focusbar" id="focusbar"><span>Showing only the history of <b id="focusName"></b></span><button id="focusOff">Show all</button></div>
+        <div id="graph"></div>
+        <div class="diff" id="diff">
+            <div class="dhead">
+                <button class="ibtn" id="diffClose" title="Back to the graph (Esc)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 3 5 8l5 5"/></svg></button>
+                <i class="st" id="diffSt"></i>
+                <span class="path" id="diffPath"></span>
+                <span class="stat" id="diffStat"></span>
+                <span class="grow"></span>
+                <div class="seg"><button id="dPrev" title="Previous file ([)">‹</button><button id="dNext" title="Next file (])">›</button></div>
+                <div class="seg"><button data-view="unified" class="on">Unified</button><button data-view="split">Split</button></div>
+            </div>
+            <div class="dbody" id="diffBody"></div>
+        </div>
+    </section>
+    <aside class="detail" id="detail"></aside>
+</div>
+<div class="status" id="status"></div>
+<div class="menu" id="menu"></div>
+<div class="pop" id="pop"><label id="popLabel"></label><small id="popHint"></small><input id="popInput" type="text" spellcheck="false" autocomplete="off"><div class="err" id="popErr"></div>
+    <div class="row"><button class="ghost" id="popCancel">Cancel</button><button class="primary" id="popOk">Create</button></div></div>
+<div class="toasts" id="toasts"></div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+    const {CommitGraph, Random, GitLayout} = window.JSNGraph;
+    const params = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+
+    // ── invented repository "tidepool" (a static site generator) ──────────────
+    const NOW = Date.UTC(2027, 0, 2, 10, 40);
+    const T0 = performance.now();
+    const clock = () => NOW + Math.round(performance.now() - T0);
+    const MIN = 60000, HOUR = 3600000, DAY = 86400000;
+    const PEOPLE = {
+        mara: {name: 'Mara de Vries', email: 'mara@tidepool.dev'},
+        jonas: {name: 'Jonas Keller', email: 'jonas.keller@mailbox.test'},
+        priya: {name: 'Priya Nair', email: 'priya@nair.test'},
+        tomas: {name: 'Tomás Ibarra', email: 'tibarra@tidepool.dev'},
+        lin: {name: 'Lin Okafor', email: 'lin.okafor@tidepool.dev'},
+        sam: {name: 'Sam Whitlock', email: 'sam@whitlock.test'}
+    };
+    const ME = 'sam';
+    const AVATAR = ['#2ec4f0', '#f0508c', '#a970ff', '#ffb020', '#3ddc84', '#ff7043', '#5c8dff', '#e6d84a'];
+    const avatarColor = (name) => AVATAR[GitLayout.hash(name) % AVATAR.length];
+
+    const FEATURES = [
+        {name: 'incremental-builds', files: ['src/build/pipeline.ts', 'src/server/watch.ts', 'test/pipeline.test.ts'], add: 'src/build/cache.ts', msgs: [
+            'feat(build): cache parsed front matter between runs', 'feat(build): skip pages whose inputs did not change', 'fix(build): invalidate the cache when a layout changes',
+            'test(build): cover cache invalidation', 'perf(build): hash files in parallel', 'refactor(build): move cache keys into one place']},
+        {name: 'image-pipeline', files: ['src/build/assets.ts', 'src/config.ts', 'docs/config.md'], add: 'src/build/images.ts', msgs: [
+            'feat(assets): resize images to configured widths', 'feat(assets): emit srcset for responsive images', 'fix(assets): keep the aspect ratio of portrait images',
+            'docs: document image options', 'feat(assets): convert to webp when smaller']},
+        {name: 'rss-feeds', files: ['src/build/feeds.ts', 'src/config.ts', 'test/feeds.test.ts'], msgs: [
+            'feat(feeds): generate an RSS 2.0 feed per section', 'feat(feeds): add Atom output', 'fix(feeds): escape titles with ampersands', 'test(feeds): snapshot the default feed']},
+        {name: 'shortcodes', files: ['src/build/markdown.ts', 'test/markdown.test.ts', 'docs/getting-started.md'], add: 'src/build/shortcodes.ts', msgs: [
+            'feat(markdown): {{< figure >}} shortcode', 'feat(markdown): nested shortcodes', 'fix(markdown): keep whitespace inside code fences', 'docs: list built-in shortcodes']},
+        {name: 'dev-server-reload', files: ['src/server/dev.ts', 'src/server/watch.ts', 'src/theme/layout.html'], msgs: [
+            'feat(dev): reload the page after a rebuild', 'feat(dev): inject the reload client only in dev', 'fix(dev): debounce bursts of file events', 'fix(watch): ignore editor swap files']},
+        {name: 'sitemap', files: ['src/build/pipeline.ts', 'src/config.ts'], add: 'src/build/sitemap.ts', msgs: [
+            'feat(build): write sitemap.xml', 'feat(build): exclude drafts from the sitemap', 'fix(build): absolute URLs in the sitemap']},
+        {name: 'plugin-api', files: ['src/build/pipeline.ts', 'src/config.ts', 'docs/config.md', 'README.md'], add: 'src/plugins.ts', msgs: [
+            'feat(plugins): load plugins from the config', 'feat(plugins): transform hook per page', 'feat(plugins): afterBuild hook', 'docs: writing a plugin',
+            'fix(plugins): run hooks in declaration order']},
+        {name: 'syntax-highlight', files: ['src/build/markdown.ts', 'src/theme/tokens.css', 'package.json'], msgs: [
+            'feat(markdown): highlight fenced code at build time', 'feat(theme): token colours for light and dark', 'chore(deps): add the highlighter grammar set',
+            'fix(markdown): fall back to plain text for unknown languages']},
+        {name: 'config-schema', files: ['src/config.ts', 'src/cli.ts', 'test/pipeline.test.ts'], msgs: [
+            'feat(config): validate tidepool.config.ts against a schema', 'feat(cli): print config errors with the offending key', 'fix(config): allow a trailing slash in baseUrl']},
+        {name: 'link-checker', files: ['src/cli.ts', 'src/build/pipeline.ts'], add: 'src/build/links.ts', msgs: [
+            'feat(cli): tidepool check-links', 'feat(links): report broken anchors', 'perf(links): check external links concurrently', 'fix(links): follow relative links from index pages']},
+        {name: 'drafts', files: ['src/build/pipeline.ts', 'src/build/markdown.ts', 'docs/getting-started.md'], msgs: [
+            'feat(build): skip draft pages unless --drafts', 'feat(dev): show drafts with a badge', 'test(build): drafts stay out of feeds']},
+        {name: 'i18n', files: ['src/config.ts', 'src/build/pipeline.ts', 'src/theme/layout.html', 'docs/config.md'], add: 'src/build/i18n.ts', msgs: [
+            'feat(i18n): one tree per language', 'feat(i18n): hreflang links between translations', 'fix(i18n): fall back to the default language for missing pages',
+            'docs: translating a site']}
+    ];
+    const CHORES = [
+        ['docs: fix typos in getting started', ['docs/getting-started.md']], ['chore(deps): bump esbuild', ['package.json']], ['ci: cache node_modules between jobs', ['.github/workflows/ci.yml']],
+        ['refactor: split the CLI argument parser', ['src/cli.ts']], ['docs: add a FAQ entry on base paths', ['docs/config.md']], ['chore: tighten tsconfig strictness', ['tsconfig.json']],
+        ['test: run the suite on Node 22', ['.github/workflows/ci.yml']], ['docs(readme): new screenshot and badges', ['README.md']], ['chore(deps): bump vitest', ['package.json']],
+        ['fix(cli): exit code 1 when the build fails', ['src/cli.ts']], ['style: format with the new prettier config', ['src/build/markdown.ts', 'src/build/pipeline.ts']]
+    ];
+    const HOTFIXES = [
+        {name: 'hotfix/windows-paths', msgs: ['fix(build): normalise backslashes in output paths'], files: ['src/build/pipeline.ts']},
+        {name: 'hotfix/feed-dates', msgs: ['fix(feeds): RFC 822 dates in the RSS feed', 'test(feeds): date format'], files: ['src/build/feeds.ts', 'test/feeds.test.ts']}
+    ];
+
+    const R = new Random(Number(params.get('seed') ?? 7));
+    const commits = new Map();
+    let shaCount = 0;
+    const sha = () => {
+        let s = '';
+        for (let i = 0; i < 40; i++) {
+            s += '0123456789abcdef'[R.int(0, 15)];
+        }
+        shaCount++;
+        return s;
+    };
+    const mk = (parents, who, message, t, files) => {
+        const id = sha();
+        const p = PEOPLE[who];
+        commits.set(id, {id, parents, message, author: p.name, email: p.email, date: t, files: files ?? []});
+        return id;
+    };
+    const mod = (paths) => paths.map((path) => ({path, status: 'M'}));
+
+    // history
+    const refs = [];
+    const tags = [];
+    let t = Date.UTC(2026, 1, 2, 9, 12);
+    let main = mk([], 'mara', 'Initial commit', t, [{path: 'README.md', status: 'A'}, {path: 'package.json', status: 'A'}, {path: 'tsconfig.json', status: 'A'}]);
+    t += 3 * HOUR;
+    main = mk([main], 'mara', 'feat: markdown to HTML with front matter', t, [{path: 'src/build/markdown.ts', status: 'A'}, {path: 'src/cli.ts', status: 'A'},
+        {path: 'test/markdown.test.ts', status: 'A'}]);
+    t += DAY;
+    main = mk([main], 'jonas', 'feat: build pipeline and config file', t, [{path: 'src/build/pipeline.ts', status: 'A'}, {path: 'src/config.ts', status: 'A'},
+        {path: 'test/pipeline.test.ts', status: 'A'}]);
+    t += 2 * HOUR;
+    main = mk([main], 'mara', 'ci: build and test on push', t, [{path: '.github/workflows/ci.yml', status: 'A'}]);
+    t += DAY;
+    main = mk([main], 'lin', 'feat: default theme and layout', t, [{path: 'src/theme/layout.html', status: 'A'}, {path: 'src/theme/tokens.css', status: 'A'},
+        {path: 'src/server/dev.ts', status: 'A'}, {path: 'src/server/watch.ts', status: 'A'}, {path: 'src/build/assets.ts', status: 'A'}]);
+    t += 5 * HOUR;
+    main = mk([main], 'mara', 'docs: getting started', t, [{path: 'docs/getting-started.md', status: 'A'}, {path: 'docs/config.md', status: 'A'}, {path: 'CHANGELOG.md', status: 'A'}]);
+    tags.push({name: 'v0.1.0', target: main});
+    let develop = main;
+    let minor = 1;
+    let patch = 0;
+    let pr = 11;
+    let nextFeature = 0;
+    let hotfixAt = [95, 205];
+    let sinceRelease = 0;
+    let lastRelease = 0;
+    const open = [];
+    const authors = ['mara', 'jonas', 'priya', 'tomas', 'lin', 'sam'];
+    const STOP = NOW - 11 * DAY;
+    let day = 0;
+    t = Date.UTC(2026, 1, 9, 9, 0);
+    while (t < STOP) {
+        const dow = new Date(t).getUTCDay();
+        if (dow !== 0 && dow !== 6) {
+            let m = t + R.int(20, 90) * MIN;
+            const step = () => (m += R.int(15, 110) * MIN);
+            if (open.length < 3 && R.chance(0.2)) {
+                const f = FEATURES[nextFeature % FEATURES.length];
+                const name = nextFeature < FEATURES.length ? f.name : `${f.name}-${Math.floor(nextFeature / FEATURES.length) + 1}`;
+                nextFeature++;
+                open.push({f, name, who: R.pick(authors), base: develop, tip: develop, n: 0, goal: R.int(2, Math.min(5, f.msgs.length)), used: 0});
+            }
+            for (const br of open) {
+                if (R.chance(0.42)) {
+                    const who = br.n > 0 && R.chance(0.15) ? R.pick(authors) : br.who;
+                    const msg = br.f.msgs[br.used % br.f.msgs.length];
+                    const files = br.used === 0 && br.f.add ? [{path: br.f.add, status: 'A'}, ...mod(br.f.files.slice(0, R.int(1, 2)))]
+                        : mod(R.shuffle(br.f.files).slice(0, R.int(1, Math.min(3, br.f.files.length))));
+                    br.tip = mk([br.tip], who, msg + (R.chance(0.3) ? `\n\n${['Covers the common case; edge cases follow.', 'Measured on the docs site: about 40 % faster.', 'Follows the discussion in the issue.', 'Keeps the old behaviour behind a flag for now.'][R.int(0, 3)]}` : ''), step(), files);
+                    br.used++;
+                    br.n++;
+                }
+            }
+            if (R.chance(0.13)) {
+                const [msg, files] = R.pick(CHORES);
+                develop = mk([develop], R.pick(authors), msg, step(), mod(files));
+                sinceRelease++;
+            }
+            for (let i = open.length - 1; i >= 0; i--) {
+                const br = open[i];
+                if (br.n >= br.goal && R.chance(0.45)) {
+                    const merger = R.pick(['mara', 'jonas']);
+                    develop = mk([develop, br.tip], merger, `Merge pull request #${pr++} from ${br.who}/feature/${br.name}\n\n${br.f.msgs[0].replace(/^\w+(\([^)]*\))?: /, '')}`, step());
+                    if (br.name === 'plugin-api') {
+                        refs.push({name: `origin/feature/${br.name}`, kind: 'remote', target: br.tip});
+                    }
+                    open.splice(i, 1);
+                    sinceRelease += 2;
+                }
+            }
+            if (hotfixAt.length && day >= hotfixAt[0]) {
+                hotfixAt.shift();
+                const h = HOTFIXES[patch % HOTFIXES.length];
+                let tip = main;
+                for (const msg of h.msgs) {
+                    tip = mk([tip], 'tomas', msg, step(), mod(h.files));
+                }
+                patch++;
+                main = mk([main, tip], 'mara', `Merge branch '${h.name}'`, step());
+                tags.push({name: `v0.${minor}.${patch}`, target: main});
+                develop = mk([develop, tip], 'mara', `Merge branch '${h.name}' into develop`, step());
+            }
+            if (sinceRelease >= 9 && day - lastRelease > 28 && R.chance(0.35)) {
+                minor++;
+                patch = 0;
+                const ver = minor >= 5 ? `v1.${minor - 5}.0` : `v0.${minor}.0`;
+                develop = mk([develop], 'mara', `chore(release): ${ver}`, step(), mod(['CHANGELOG.md', 'package.json']));
+                main = mk([main, develop], 'mara', `Release ${ver}`, step());
+                tags.push({name: ver, target: main});
+                sinceRelease = 0;
+                lastRelease = day;
+            }
+        }
+        t += DAY;
+        day++;
+    }
+    // close what is still open
+    for (const br of open) {
+        develop = mk([develop, br.tip], 'jonas', `Merge pull request #${pr++} from ${br.who}/feature/${br.name}`, (t += 2 * HOUR));
+    }
+    // the present: scripted, so the picture has something to do
+    const at = (daysAgo, h, m) => NOW - daysAgo * DAY + (h - 10) * HOUR + (m - 40) * MIN;
+    develop = mk([develop], 'lin', 'docs: explain the build cache', at(10, 11, 5), mod(['docs/config.md']));
+    let dark = develop;
+    dark = mk([dark], 'priya', 'feat(theme): dark mode tokens', at(9, 14, 20), [{path: 'src/theme/dark.css', status: 'A'}, ...mod(['src/theme/tokens.css'])]);
+    dark = mk([dark], 'priya', 'feat(theme): toggle remembers the choice', at(8, 10, 2), mod(['src/theme/layout.html', 'src/theme/dark.css']));
+    develop = mk([develop], 'tomas', 'fix(dev): port fallback when 4000 is taken', at(7, 16, 45), mod(['src/server/dev.ts']));
+    dark = mk([dark], 'priya', 'fix(theme): contrast of links in dark mode', at(6, 9, 30), mod(['src/theme/dark.css']));
+    let search = develop;
+    search = mk([search], 'sam', 'feat(search): build a page index at build time', at(6, 15, 10), [{path: 'src/search/index.ts', status: 'A'}, {path: 'src/search/tokenize.ts', status: 'A'}]);
+    search = mk([search], 'sam', 'feat(search): tokenizer with stemming for en/de', at(5, 11, 40), mod(['src/search/tokenize.ts']));
+    const searchPushed = search;
+    develop = mk([develop], 'jonas', 'chore(deps): bump esbuild to 0.25', at(4, 9, 15), mod(['package.json']));
+    const stashBase = develop;
+    search = mk([search], 'sam', 'feat(search): write search.json next to the site', at(3, 17, 5), mod(['src/search/index.ts', 'src/build/pipeline.ts']));
+    const stash0 = mk([stashBase], 'sam', `WIP on develop: ${stashBase.slice(0, 7)} chore(deps): bump esbuild to 0.25`, at(3, 12, 30), mod(['README.md']));
+    let rss = develop;
+    rss = mk([rss], 'sam', 'fix(feeds): use the page date, not the file time', at(2, 14, 50), mod(['src/build/feeds.ts', 'test/feeds.test.ts']));
+    search = mk([search], 'sam', 'feat(search): rank title hits above body hits', at(1, 10, 25), mod(['src/search/index.ts']));
+    let odev = develop;
+    odev = mk([odev], 'mara', 'fix(build): keep query strings in asset URLs', at(1, 15, 5), mod(['src/build/assets.ts']));
+    odev = mk([odev], 'jonas', 'test(build): asset URL cases', at(0, 9, 50), mod(['test/pipeline.test.ts']));
+
+    refs.push(
+        {name: 'main', kind: 'branch', target: main, upstream: 'origin/main'}, {name: 'origin/main', kind: 'remote', target: main},
+        {name: 'develop', kind: 'branch', target: develop, upstream: 'origin/develop'}, {name: 'origin/develop', kind: 'remote', target: odev},
+        {name: 'feature/search-index', kind: 'branch', target: search, upstream: 'origin/feature/search-index'},
+        {name: 'origin/feature/search-index', kind: 'remote', target: searchPushed},
+        {name: 'origin/feature/dark-mode', kind: 'remote', target: dark},
+        {name: 'fix/rss-dates', kind: 'branch', target: rss}
+    );
+    for (const tg of tags) {
+        refs.push({name: tg.name, kind: 'tag', target: tg.target});
+    }
+
+    const repo = {
+        head: 'feature/search-index',
+        stashes: [stash0],
+        wip: {
+            unstaged: [{path: 'src/search/index.ts', status: 'M', seed: 'wip1'}, {path: 'src/search/tokenize.ts', status: 'M', seed: 'wip2'},
+                {path: 'test/search.test.ts', status: 'A', seed: 'wip3'}],
+            staged: [{path: 'docs/config.md', status: 'M', seed: 'wip4'}]
+        },
+        lastFetch: NOW - 23 * MIN
+    };
+    if (params.get('wip') === '0') {
+        repo.wip.unstaged = [];
+        repo.wip.staged = [];
+    }
+
+    // ── file contents + diffs (generated, stable per commit and file) ─────────
+    const BASE = {
+        'src/build/pipeline.ts': `import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
+import { renderMarkdown } from './markdown';
+import { copyAssets } from './assets';
+import { Config } from '../config';
+
+export interface Page {
+    source: string;
+    output: string;
+    title: string;
+    date: Date | null;
+    draft: boolean;
+    html: string;
+}
+
+export async function build(config: Config): Promise<Page[]> {
+    const files = await collect(config.contentDir, '.md');
+    const pages: Page[] = [];
+
+    for (const file of files) {
+        const text = await readFile(file, 'utf8');
+        const page = await renderMarkdown(text, file, config);
+
+        if (page.draft && !config.drafts) {
+            continue;
+        }
+        pages.push(page);
+    }
+
+    for (const page of pages) {
+        const out = join(config.outDir, page.output);
+
+        await mkdir(dirname(out), { recursive: true });
+        await writeFile(out, applyLayout(page, config), 'utf8');
+    }
+    await copyAssets(config);
+    console.log(\`built \${pages.length} pages in \${relative(process.cwd(), config.outDir)}\`);
+
+    return pages;
+}
+
+function applyLayout(page: Page, config: Config): string {
+    return config.layout
+        .replace('{{title}}', page.title)
+        .replace('{{content}}', page.html);
+}`,
+        'src/build/markdown.ts': `import { parseFrontMatter } from './frontmatter';
+import { Config } from '../config';
+import type { Page } from './pipeline';
+
+const HEADING = /^(#{1,6})\\s+(.*)$/;
+const FENCE = /^\`\`\`(\\w+)?$/;
+
+export async function renderMarkdown(text: string, file: string, config: Config): Promise<Page> {
+    const { data, body } = parseFrontMatter(text);
+    const lines = body.split('\\n');
+    const out: string[] = [];
+    let inFence = false;
+
+    for (const line of lines) {
+        if (FENCE.test(line)) {
+            out.push(inFence ? '</code></pre>' : '<pre><code>');
+            inFence = !inFence;
+            continue;
+        }
+        if (inFence) {
+            out.push(escapeHtml(line));
+            continue;
+        }
+
+        const h = HEADING.exec(line);
+
+        if (h) {
+            out.push(\`<h\${h[1].length}>\${inline(h[2])}</h\${h[1].length}>\`);
+        } else if (line.trim() !== '') {
+            out.push(\`<p>\${inline(line)}</p>\`);
+        }
+    }
+
+    return {
+        source: file,
+        output: file.replace(config.contentDir, '').replace(/\\.md$/, '/index.html'),
+        title: String(data.title ?? 'Untitled'),
+        date: data.date ? new Date(String(data.date)) : null,
+        draft: data.draft === true,
+        html: out.join('\\n')
+    };
+}
+
+function inline(text: string): string {
+    return escapeHtml(text)
+        .replace(/\`([^\`]+)\`/g, '<code>$1</code>')
+        .replace(/\\*\\*([^*]+)\\*\\*/g, '<strong>$1</strong>');
+}
+
+function escapeHtml(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+}`,
+        'src/search/index.ts': `import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tokenize } from './tokenize';
+import type { Page } from '../build/pipeline';
+
+export interface SearchEntry {
+    url: string;
+    title: string;
+    terms: Record<string, number>;
+}
+
+export function indexPage(page: Page): SearchEntry {
+    const terms: Record<string, number> = {};
+    const text = page.html.replace(/<[^>]+>/g, ' ');
+
+    for (const term of tokenize(page.title)) {
+        terms[term] = (terms[term] ?? 0) + 5;
+    }
+    for (const term of tokenize(text)) {
+        terms[term] = (terms[term] ?? 0) + 1;
+    }
+
+    return { url: '/' + page.output.replace(/index\\.html$/, ''), title: page.title, terms };
+}
+
+export async function writeIndex(pages: Page[], outDir: string): Promise<number> {
+    const entries = pages.filter((p) => !p.draft).map(indexPage);
+
+    await writeFile(join(outDir, 'search.json'), JSON.stringify(entries), 'utf8');
+
+    return entries.length;
+}
+
+export function score(entry: SearchEntry, query: string[]): number {
+    let total = 0;
+
+    for (const q of query) {
+        total += entry.terms[q] ?? 0;
+    }
+
+    return total;
+}`,
+        'src/search/tokenize.ts': `const STOP = new Set(['a', 'an', 'and', 'the', 'of', 'to', 'in', 'der', 'die', 'das', 'und']);
+const SUFFIXES = ['ing', 'ed', 'es', 's', 'en', 'er'];
+
+export function tokenize(text: string): string[] {
+    return text
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length > 1 && !STOP.has(w))
+        .map(stem);
+}
+
+export function stem(word: string): string {
+    for (const suffix of SUFFIXES) {
+        if (word.length > suffix.length + 3 && word.endsWith(suffix)) {
+            return word.slice(0, -suffix.length);
+        }
+    }
+
+    return word;
+}`,
+        'src/config.ts': `export interface Config {
+    title: string;
+    baseUrl: string;
+    contentDir: string;
+    outDir: string;
+    layout: string;
+    drafts: boolean;
+    images: { widths: number[]; webp: boolean };
+    feeds: { sections: string[]; limit: number };
+}
+
+export const DEFAULTS: Config = {
+    title: 'My site',
+    baseUrl: '/',
+    contentDir: 'content',
+    outDir: 'public',
+    layout: '',
+    drafts: false,
+    images: { widths: [480, 960, 1600], webp: true },
+    feeds: { sections: ['blog'], limit: 20 }
+};
+
+export async function loadConfig(path: string): Promise<Config> {
+    const mod = await import(path);
+    const user = mod.default ?? {};
+
+    return { ...DEFAULTS, ...user, images: { ...DEFAULTS.images, ...user.images } };
+}`,
+        'src/build/feeds.ts': `import type { Page } from './pipeline';
+import { Config } from '../config';
+
+export function rss(pages: Page[], section: string, config: Config): string {
+    const items = pages
+        .filter((p) => p.output.startsWith(section + '/') && p.date !== null)
+        .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))
+        .slice(0, config.feeds.limit)
+        .map((p) => item(p, config));
+
+    return [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<rss version="2.0"><channel>',
+        \`<title>\${escape(config.title)}</title>\`,
+        \`<link>\${config.baseUrl}</link>\`,
+        ...items,
+        '</channel></rss>'
+    ].join('\\n');
+}
+
+function item(page: Page, config: Config): string {
+    const url = new URL(page.output, config.baseUrl).href;
+
+    return \`<item><title>\${escape(page.title)}</title><link>\${url}</link><pubDate>\${page.date?.toUTCString()}</pubDate></item>\`;
+}
+
+function escape(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+}`,
+        'src/theme/tokens.css': `:root {
+    --bg: #ffffff;
+    --ink: #1d2230;
+    --muted: #667085;
+    --accent: #2f6fed;
+    --code-bg: #f4f6f9;
+    --radius: 8px;
+    --measure: 68ch;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.6 system-ui, sans-serif;
+}
+
+main {
+    max-width: var(--measure);
+    margin: 0 auto;
+    padding: 2rem 1rem;
+}
+
+pre {
+    background: var(--code-bg);
+    border-radius: var(--radius);
+    padding: 1rem;
+    overflow: auto;
+}`,
+        'docs/config.md': `# Configuration
+
+Tidepool reads \`tidepool.config.ts\` from the project root.
+
+## Options
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| \`title\` | \`My site\` | Site title in the layout and feeds |
+| \`baseUrl\` | \`/\` | Prefix for every generated URL |
+| \`contentDir\` | \`content\` | Where the Markdown lives |
+| \`outDir\` | \`public\` | Where the site is written |
+| \`drafts\` | \`false\` | Build pages marked \`draft: true\` |
+
+## Images
+
+Images are resized to every width in \`images.widths\`.
+Set \`images.webp\` to \`false\` to keep the original format only.
+
+## Feeds
+
+One RSS feed is written per section listed in \`feeds.sections\`.`,
+        'package.json': `{
+  "name": "tidepool",
+  "version": "1.3.0",
+  "description": "A small static site generator",
+  "type": "module",
+  "bin": { "tidepool": "./dist/cli.js" },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "vitest run",
+    "dev": "node dist/cli.js dev"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}`,
+        '.github/workflows/ci.yml': `name: ci
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: \${{ matrix.node }}
+      - run: npm ci
+      - run: npm test`
+    };
+    const POOL = {
+        ts: ['    const started = performance.now();', '    if (!entry) {', '        return null;', '    }', '    const key = hash(file);',
+            '    cache.set(key, result);', '    log.debug(`skipped ${file}`);', '    const options = { ...defaults, ...overrides };', '    for (const [name, value] of entries) {',
+            '        results.push(await transform(name, value));', '    return results.filter(Boolean);', '    throw new Error(`unknown option: ${name}`);',
+            '    const limit = config.limit ?? 20;', '    await Promise.all(tasks);', '    const changed = previous !== current;', 'export const VERSION = 3;'],
+        css: ['    color-scheme: light dark;', '    --accent: #3c6ef0;', '    border: 1px solid var(--line);', '    gap: 0.75rem;', '    font-size: 0.9375rem;',
+            '@media (prefers-color-scheme: dark) {', '    --bg: #14161b;', '}'],
+        md: ['Run `tidepool build --drafts` to include drafts.', '', '## Caching', 'The cache lives in `.tidepool/cache` and is safe to delete.',
+            '> **Note:** paths are relative to the project root.', '- `images.webp` — also write WebP files', 'See [plugins](./plugins.md) for hooks.'],
+        json: ['    "lint": "eslint src",', '    "esbuild": "^0.25.0",', '    "preview": "node dist/cli.js serve",', '  "engines": { "node": ">=20" },'],
+        yml: ['      - run: npm run lint', '        node: [20, 22, 24]', '      - uses: actions/cache@v4', '          cache: npm'],
+        html: ['    <meta name="color-scheme" content="light dark">', '    <link rel="alternate" type="application/rss+xml" href="/feed.xml">',
+            '    <script type="module" src="/__reload.js"><\/script>', '    <nav class="site-nav">{{nav}}</nav>']
+    };
+    const langOf = (path) => {
+        const ext = path.split('.').pop();
+        return ({ts: 'ts', js: 'ts', css: 'css', md: 'md', json: 'json', yml: 'yml', yaml: 'yml', html: 'html'})[ext] ?? 'ts';
+    };
+    const baseOf = (path) => {
+        if (BASE[path]) {
+            return BASE[path].split('\n');
+        }
+        const lang = langOf(path);
+        const name = path.split('/').pop().replace(/\.\w+$/, '');
+        const r = new Random(GitLayout.hash(path));
+        if (lang === 'md') {
+            return [`# ${name.replace(/-/g, ' ')}`, '', 'This page belongs to the tidepool docs.', '', '## Usage', '', '```sh', `npx tidepool ${name}`, '```', '', ...r.shuffle(POOL.md).slice(0, 4)];
+        }
+        if (lang === 'css') {
+            return [`/* ${name} */`, ':root {', ...r.shuffle(POOL.css.filter((l) => l.startsWith('    '))).slice(0, 4), '}', '', '.page {', '    margin: 0 auto;', '}'];
+        }
+        if (lang === 'html') {
+            return ['<!doctype html>', '<html lang="{{lang}}">', '<head>', '    <meta charset="utf-8">', '    <title>{{title}}</title>', '</head>', '<body>', '    <main>{{content}}</main>', '</body>', '</html>'];
+        }
+        const fn = name.replace(/[-.](\w)/g, (_, c) => c.toUpperCase());
+        if (path.startsWith('test/')) {
+            return ['import { describe, expect, it } from \'vitest\';', `import { ${fn.replace('Test', '')} } from '../src/${name.replace('.test', '')}';`, '',
+                `describe('${name.replace('.test', '')}', () => {`, '    it(\'handles the basic case\', () => {', `        expect(${fn.replace('Test', '')}('input')).toMatchSnapshot();`, '    });', '',
+                '    it(\'rejects bad input\', () => {', `        expect(() => ${fn.replace('Test', '')}('')).toThrow();`, '    });', '});'];
+        }
+        return ['import { Config } from \'../config\';', '', `export interface ${fn[0].toUpperCase() + fn.slice(1)}Options {`, '    enabled: boolean;', '    limit: number;', '}', '',
+            `export async function ${fn}(config: Config): Promise<void> {`, '    const started = performance.now();', '', '    if (!config) {', '        return;', '    }',
+            ...r.shuffle(POOL.ts).slice(0, 5), '}'];
+    };
+    const tweak = (line, r) => {
+        if (/\d+/.test(line) && r.chance(0.5)) {
+            return line.replace(/\d+/, (n) => String(Number(n) + r.int(1, 9)));
+        }
+        if (/'[^']+'/.test(line) && r.chance(0.6)) {
+            return line.replace(/'([^']+)'/, (_, s) => `'${s}${r.pick(['s', '-next', 'Dir', 'Path'])}'`);
+        }
+        return line.replace(/(\w+)(\s*[=:(])/, (_, w, rest) => `${w}${r.pick(['Next', 'Safe', 'All', 'Fast'])}${rest}`);
+    };
+    const diffCache = new Map();
+    /** Hunks of one file change: [{oldStart, oldLines, newStart, newLines, lines: [{t: ' '|'+'|'-', text, o, n}]}]. */
+    const diffOf = (commitId, file) => {
+        const key = `${file.seed ?? commitId}:${file.path}:${file.revertOf ?? file.status}:${file.revertOf ? 'r' : ''}`;
+        if (diffCache.has(key)) {
+            return diffCache.get(key);
+        }
+        const base = baseOf(file.path);
+        const r = new Random(GitLayout.hash(key));
+        const lang = langOf(file.path);
+        let hunks = [];
+        // a revert is the original change turned around
+        const status = file.revertOf ?? file.status;
+        if (status === 'A' || status === 'D') {
+            const sign = status === 'A' ? '+' : '-';
+            hunks.push({oldStart: status === 'A' ? 0 : 1, oldLines: status === 'A' ? 0 : base.length, newStart: status === 'A' ? 1 : 0, newLines: status === 'A' ? base.length : 0,
+                lines: base.map((text, i) => ({t: sign, text, o: sign === '-' ? i + 1 : null, n: sign === '+' ? i + 1 : null}))});
+        } else {
+            const count = Math.min(3, Math.max(1, Math.floor(base.length / 14)), r.int(1, 3));
+            const spots = [];
+            const span = Math.floor(base.length / count);
+            for (let h = 0; h < count; h++) {
+                spots.push(Math.min(base.length - 1, h * span + r.int(2, Math.max(2, span - 4))));
+            }
+            let delta = 0;
+            let last = -1;
+            for (const at of spots) {
+                if (at <= last + 3) {
+                    continue;
+                }
+                const del = r.int(0, Math.min(3, base.length - at));
+                const add = del === 0 ? r.int(1, 4) : r.int(del === 1 ? 1 : 0, 4);
+                const pre = Math.max(last + 1, at - 3);
+                const post = Math.min(base.length, at + del + 3);
+                const lines = [];
+                let o = pre + 1;
+                for (let i = pre; i < at; i++) {
+                    lines.push({t: ' ', text: base[i], o: o, n: o + delta});
+                    o++;
+                }
+                const removed = base.slice(at, at + del);
+                removed.forEach((text) => lines.push({t: '-', text, o: o++, n: null}));
+                const pool = POOL[lang] ?? POOL.ts;
+                const added = [];
+                removed.forEach((text) => {
+                    if (added.length < add) {
+                        added.push(tweak(text, r));
+                    }
+                });
+                while (added.length < add) {
+                    added.push(r.pick(pool));
+                }
+                let n = at + 1 + delta;
+                added.forEach((text) => lines.push({t: '+', text, o: null, n: n++}));
+                for (let i = at + del; i < post; i++) {
+                    lines.push({t: ' ', text: base[i], o: i + 1, n: n++});
+                }
+                const oldLines = lines.filter((l) => l.t !== '+').length;
+                const newLines = lines.filter((l) => l.t !== '-').length;
+                hunks.push({oldStart: pre + 1, oldLines, newStart: pre + 1 + delta, newLines, lines});
+                delta += add - del;
+                last = post - 1;
+            }
+        }
+        if (file.revertOf) {
+            hunks = hunks.map((h) => ({oldStart: h.newStart, oldLines: h.newLines, newStart: h.oldStart, newLines: h.oldLines,
+                lines: h.lines.map((l) => ({t: l.t === '+' ? '-' : l.t === '-' ? '+' : ' ', text: l.text, o: l.n, n: l.o}))}));
+        }
+        const add = hunks.reduce((s, h) => s + h.lines.filter((l) => l.t === '+').length, 0);
+        const del = hunks.reduce((s, h) => s + h.lines.filter((l) => l.t === '-').length, 0);
+        const d = {hunks, add, del, lang};
+        diffCache.set(key, d);
+        return d;
+    };
+
+    // ── model helpers ─────────────────────────────────────────────────────────
+    const ref = (name) => refs.find((r) => r.name === name);
+    const isBranch = (name) => ref(name)?.kind === 'branch';
+    const headTarget = () => (isBranch(repo.head) ? ref(repo.head).target : repo.head);
+    const headLabel = () => (isBranch(repo.head) ? repo.head : `detached at ${repo.head.slice(0, 7)}`);
+    const wipFiles = () => [...repo.wip.staged, ...repo.wip.unstaged];
+    const dirty = () => wipFiles().length > 0;
+    const subject = (c) => c.message.split('\n')[0];
+    const short = (id) => id.slice(0, 7);
+    let seedN = 10;
+
+    const filesCache = new Map();
+    const filesOf = (id) => {
+        if (id === CommitGraph.WIP_ID) {
+            return [...repo.wip.staged.map((f) => ({...f, area: 'staged'})), ...repo.wip.unstaged.map((f) => ({...f, area: 'unstaged'}))];
+        }
+        const c = commits.get(id);
+        if (!c) {
+            return [];
+        }
+        if (c.parents.length < 2) {
+            return c.files;
+        }
+        if (filesCache.has(id)) {
+            return filesCache.get(id);
+        }
+        // a merge shows what it brought in: the merged side's changes since the merge base
+        const q = graph.getQuery();
+        const seen = new Map();
+        for (const other of q.range(c.parents[0], c.parents[1]).reverse()) {
+            for (const f of commits.get(other)?.files ?? []) {
+                if (!seen.has(f.path)) {
+                    seen.set(f.path, {...f, seed: `${id}:${other}`});
+                }
+            }
+        }
+        const list = [...seen.values()].sort((a, b) => a.path.localeCompare(b.path));
+        filesCache.set(id, list);
+        return list;
+    };
+
+    const reachable = () => {
+        const keep = new Set();
+        const stack = [...refs.map((r) => r.target), headTarget(), ...repo.stashes];
+        while (stack.length) {
+            const id = stack.pop();
+            if (!id || keep.has(id) || !commits.has(id)) {
+                continue;
+            }
+            keep.add(id);
+            stack.push(...commits.get(id).parents);
+        }
+        return keep;
+    };
+
+    // ── graph ─────────────────────────────────────────────────────────────────
+    const rel = (ms) => {
+        const d = clock() - ms;
+        if (d < MIN) {
+            return 'just now';
+        }
+        if (d < HOUR) {
+            return `${Math.floor(d / MIN)} min ago`;
+        }
+        if (d < DAY) {
+            return `${Math.floor(d / HOUR)} h ago`;
+        }
+        if (d < 7 * DAY) {
+            const n = Math.floor(d / DAY);
+            return n === 1 ? 'yesterday' : `${n} days ago`;
+        }
+        return new Date(ms).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+    };
+    const graph = new CommitGraph($('graph'), {theme: params.get('theme') === 'light' ? 'light' : 'dark', dateFormat: rel, maxRefs: 3});
+
+    const publish = () => {
+        const keep = reachable();
+        const list = [...commits.values()].filter((c) => keep.has(c.id));
+        const stashRefs = repo.stashes.map((id, i) => ({name: `stash@{${i}}`, kind: 'stash', target: id}));
+        graph.setData({
+            commits: list,
+            refs: [...refs, ...stashRefs],
+            head: repo.head,
+            wip: dirty() ? {label: `Uncommitted changes`, files: wipFiles().length} : null
+        });
+        filesCache.clear();
+        if (focus !== null) {
+            graph.setFocus(focus);
+        }
+        renderSide();
+        renderBar();
+        runSearch(false);
+    };
+
+    // ── sidebar ───────────────────────────────────────────────────────────────
+    const closed = new Set();
+    let focus = null;
+    const ICON = {
+        branch: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="5.5" r="1.6"/><path d="M4 5v6M12 7c0 3-8 2-8 4"/></svg>',
+        check: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8.5l3 3 7-7"/></svg>',
+        tag: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h6l6 6-6 6-6-6z"/><circle cx="5.5" cy="5.5" r="1.2"/></svg>',
+        cloud: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 12.5h7a3 3 0 0 0 .4-6 4 4 0 0 0-7.6-1A3.5 3.5 0 0 0 4.5 12.5z"/></svg>',
+        stash: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="4" rx="1"/><path d="M3 7v6h10V7M6.5 9.5h3"/></svg>',
+        eye: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>'
+    };
+    const aheadBehind = (r) => {
+        const up = r.upstream && ref(r.upstream);
+        if (!up) {
+            return null;
+        }
+        return graph.getQuery().aheadBehind(r.target, up.target);
+    };
+    const abHtml = (ab) => (ab === null || (ab.ahead === 0 && ab.behind === 0) ? ''
+        : `<span class="ab">${ab.ahead ? `<i class="up">↑${ab.ahead}</i> ` : ''}${ab.behind ? `<i class="dn">↓${ab.behind}</i>` : ''}</span>`);
+    const renderSide = () => {
+        const f = $('refFilter').value.trim().toLowerCase();
+        const match = (name) => f === '' || name.toLowerCase().includes(f);
+        const dot = (target) => `<i class="dot" style="background:${graph.colorOf(target) ?? 'var(--faint)'}"></i>`;
+        const item = (r, label, extra, deep) => `<div class="item${deep ? ' deep' : ''}${r.name === repo.head ? ' head' : ''}${graph.getSelection() === r.target ? ' on' : ''}" data-ref="${esc(r.name)}">`
+            + `${r.name === repo.head ? ICON.check : dot(r.target)}<span class="nm" title="${esc(r.name)}">${esc(label)}</span>${extra}`
+            + `${r.kind === 'stash' ? '' : `<button class="eye${focus === r.name ? ' on' : ''}" data-eye="${esc(r.name)}" title="Show only this history">${ICON.eye}</button>`}</div>`;
+        const locals = refs.filter((r) => r.kind === 'branch' && match(r.name)).sort((a, b) => a.name.localeCompare(b.name));
+        const remotes = refs.filter((r) => r.kind === 'remote' && match(r.name)).sort((a, b) => a.name.localeCompare(b.name));
+        const tagList = refs.filter((r) => r.kind === 'tag' && match(r.name)).sort((a, b) => b.name.localeCompare(a.name, undefined, {numeric: true}));
+        const stashList = repo.stashes.map((id, i) => ({name: `stash@{${i}}`, kind: 'stash', target: id})).filter((r) => match(r.name + subject(commits.get(r.target))));
+        const sec = (key, title, count, body) => `<div class="sec${closed.has(key) ? ' closed' : ''}" data-sec="${key}"><h5><span class="chev">▾</span>${title}<small>${count}</small></h5><div class="items">${body}</div></div>`;
+        $('refs').innerHTML = [
+            sec('local', 'Local', locals.length, locals.map((r) => item(r, r.name, abHtml(aheadBehind(r)))).join('')),
+            sec('remote', 'Remote', remotes.length, `<div class="sub">${ICON.cloud} origin</div>` + remotes.map((r) => item(r, r.name.replace(/^origin\//, ''), '', true)).join('')),
+            sec('tags', 'Tags', tagList.length, tagList.map((r) => item(r, r.name, '')).join('')),
+            sec('stash', 'Stashes', stashList.length, stashList.map((r) => item(r, subject(commits.get(r.target)).replace(/^WIP on [^:]+: \w+ /, `${r.name}: `), '')).join(''))
+        ].join('');
+    };
+    $('refs').addEventListener('click', (e) => {
+        const eye = e.target.closest('[data-eye]');
+        if (eye) {
+            e.stopPropagation();
+            setFocus(focus === eye.dataset.eye ? null : eye.dataset.eye);
+            return;
+        }
+        const h = e.target.closest('h5');
+        if (h) {
+            const key = h.parentElement.dataset.sec;
+            closed.has(key) ? closed.delete(key) : closed.add(key);
+            renderSide();
+            return;
+        }
+        const it = e.target.closest('.item');
+        if (it) {
+            const r = ref(it.dataset.ref) ?? {target: repo.stashes[Number(it.dataset.ref.replace(/\D/g, ''))]};
+            if (r.target) {
+                graph.select(r.target, {emit: true, scroll: false});
+                graph.scrollTo(r.target, 'center');
+            }
+            document.body.classList.remove('side-open');
+        }
+    });
+    $('refs').addEventListener('dblclick', (e) => {
+        const it = e.target.closest('.item');
+        const r = it && ref(it.dataset.ref);
+        if (r) {
+            checkoutRef(r);
+        }
+    });
+    $('refs').addEventListener('contextmenu', (e) => {
+        const it = e.target.closest('.item');
+        const r = it && ref(it.dataset.ref);
+        if (r) {
+            e.preventDefault();
+            refMenu(r, e.clientX, e.clientY);
+        }
+    });
+    $('refFilter').addEventListener('input', renderSide);
+    const setFocus = (name) => {
+        focus = name;
+        graph.setFocus(name);
+        $('focusbar').classList.toggle('on', name !== null);
+        $('focusName').textContent = name ?? '';
+        renderSide();
+    };
+    $('focusOff').addEventListener('click', () => setFocus(null));
+
+    // ── status + toolbar state ────────────────────────────────────────────────
+    const renderBar = () => {
+        $('headName').textContent = headLabel();
+        const h = ref(repo.head);
+        const ab = h ? aheadBehind(h) : null;
+        const up = h && h.upstream && ref(h.upstream);
+        $('pullN').hidden = !(ab && ab.behind);
+        $('pullN').textContent = ab ? ab.behind : '';
+        $('pushN').hidden = !(ab && ab.ahead);
+        $('pushN').textContent = ab ? ab.ahead : '';
+        $('pushBtn').title = !h ? 'Detached HEAD: nothing to push' : up ? 'Push' : `Publish ${h.name} to origin`;
+        $('pushBtn').disabled = !h;
+        $('pullBtn').disabled = !up;
+        $('stashBtn').disabled = !dirty();
+        $('popBtn').disabled = repo.stashes.length === 0;
+        const n = graph.getLayout().order.length - (dirty() ? 1 : 0);
+        $('status').innerHTML = [
+            `<span>⎇ <b>${esc(headLabel())}</b>${ab && ab.ahead ? ` <span class="up">↑${ab.ahead}</span>` : ''}${ab && ab.behind ? ` <span class="dn">↓${ab.behind}</span>` : ''}</span>`,
+            up ? `<span>tracking ${esc(up.name)}</span>` : h ? '<span>no upstream</span>' : '',
+            dirty() ? `<span class="dirty">● ${wipFiles().length} changed file${wipFiles().length === 1 ? '' : 's'} (${repo.wip.staged.length} staged)</span>` : '<span>working tree clean</span>',
+            `<span>last fetch ${rel(repo.lastFetch)}</span>`,
+            `<span class="grow"></span><span>${n} commits · ${refs.filter((r) => r.kind === 'branch').length} branches · ${refs.filter((r) => r.kind === 'tag').length} tags</span>`
+        ].join('');
+    };
+    setInterval(renderBar, 30000);
+
+    // ── details panel ─────────────────────────────────────────────────────────
+    let openFile = null; // {commit, index}
+    const fileName = (path) => {
+        const i = path.lastIndexOf('/');
+        return i < 0 ? `<b>${esc(path)}</b>` : `${esc(path.slice(0, i + 1))}<b>${esc(path.slice(i + 1))}</b>`;
+    };
+    const bar5 = (a, d) => {
+        const total = a + d;
+        if (total === 0) {
+            return '';
+        }
+        const na = Math.round((a / total) * 5);
+        return `<span class="bar5">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < na ? 'a' : 'd'}"></i>`).join('')}</span>`;
+    };
+    const fileRow = (id, f, i, button) => {
+        const d = diffOf(id, f);
+        const on = openFile && openFile.commit === id && openFile.index === i;
+        // dir/ in rtl would move the slash, so wrap the text in an ltr bdi
+        return `<div class="frow${on ? ' on' : ''}" data-i="${i}"><i class="st ${f.status}">${f.status}</i><span class="p"><bdi>${fileName(f.path)}</bdi></span>`
+            + `<span class="n">${d.add ? `+${d.add}` : ''} ${d.del ? `−${d.del}` : ''}${bar5(d.add, d.del)}</span>${button ?? ''}</div>`;
+    };
+    const renderDetail = () => {
+        const id = graph.getSelection();
+        const el = $('detail');
+        if (id === null) {
+            el.innerHTML = `<div class="clean">Select a commit to see what it changed.<br><small>↑ ↓ walk · Enter opens the first file · right-click for actions</small></div>`;
+            return;
+        }
+        if (id === CommitGraph.WIP_ID) {
+            renderWip();
+            return;
+        }
+        const c = commits.get(id);
+        const files = filesOf(id);
+        let add = 0;
+        let del = 0;
+        files.forEach((f) => {
+            const d = diffOf(id, f);
+            add += d.add;
+            del += d.del;
+        });
+        const q = graph.getQuery();
+        const inRefs = q.containing(id, refs.filter((r) => r.kind !== 'tag'));
+        const tagged = refs.filter((r) => r.kind === 'tag' && r.target === id);
+        const [subj, ...rest] = c.message.split('\n');
+        const body = rest.join('\n').trim();
+        el.innerHTML = `<div class="dsec">
+            <div class="kick">${c.parents.length > 1 ? 'Merge commit' : 'Commit'} <span class="sha" id="copySha" title="Copy full SHA">${short(id)}</span></div>
+            <h2 class="subj">${esc(subj)}</h2>${body ? `<p class="body">${esc(body)}</p>` : ''}
+            <div class="who"><span class="av" style="background:${avatarColor(c.author)}">${GitLayout.initials(c.author)}</span>
+                <div><b>${esc(c.author)}</b><small>${esc(c.email)} · ${new Date(c.date).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})}</small></div></div>
+            <dl class="meta">
+                <dt>Parents</dt><dd>${c.parents.map((p) => `<button class="lnk" data-go="${p}">${short(p)}</button>`).join(' ') || '<span style="color:var(--faint)">none (root)</span>'}</dd>
+                <dt>In</dt><dd>${inRefs.slice(0, 8).map((r) => `<span class="pill" data-go="${r.target}">${esc(r.name)}</span>`).join('') || '<span style="color:var(--faint)">only reachable from a stash</span>'}${inRefs.length > 8 ? `<span class="pill">+${inRefs.length - 8}</span>` : ''}</dd>
+                ${tagged.length ? `<dt>Tags</dt><dd>${tagged.map((r) => `<span class="pill">${esc(r.name)}</span>`).join('')}</dd>` : ''}
+            </dl>
+            <div class="acts"><button class="ghost" data-act="branch">New branch here</button><button class="ghost" data-act="merge"${isBranch(repo.head) && !q.isAncestor(id, headTarget()) ? '' : ' disabled'}>Merge into ${esc(isBranch(repo.head) ? repo.head : 'HEAD')}</button></div>
+        </div>
+        <div class="dsec"><div class="fhead"><span class="kick">${files.length} file${files.length === 1 ? '' : 's'} changed${c.parents.length > 1 ? ' (brought in by the merge)' : ''}</span>
+            <span class="tot"><span class="a">+${add}</span> <span class="d">−${del}</span></span></div>
+            <div id="files">${files.map((f, i) => fileRow(id, f, i)).join('') || '<div class="none" style="color:var(--faint)">No file changes.</div>'}</div></div>`;
+    };
+    const renderWip = () => {
+        const el = $('detail');
+        const files = filesOf(CommitGraph.WIP_ID);
+        const staged = files.filter((f) => f.area === 'staged');
+        const unstaged = files.filter((f) => f.area === 'unstaged');
+        const keepSummary = $('summary')?.value ?? '';
+        const keepDesc = $('desc')?.value ?? '';
+        const keepAmend = $('amend')?.checked ?? false;
+        const rows = (list, btn) => list.map((f) => fileRow(CommitGraph.WIP_ID, f, files.indexOf(f), `<button class="sbtn" data-stage="${files.indexOf(f)}">${btn}</button>`)).join('');
+        el.innerHTML = `<div class="dsec"><div class="kick">Working tree</div><h2 class="subj">Uncommitted changes</h2>
+                <p class="body">on <b style="color:var(--ink)">${esc(headLabel())}</b> · ${files.length} file${files.length === 1 ? '' : 's'}</p></div>
+            <div class="dsec stage"><h6>Unstaged files (${unstaged.length})<button data-act="stage-all"${unstaged.length ? '' : ' disabled'}>Stage all</button></h6>
+                ${rows(unstaged, 'Stage') || '<div class="none">Nothing left to stage.</div>'}</div>
+            <div class="dsec stage"><h6>Staged files (${staged.length})<button data-act="unstage-all"${staged.length ? '' : ' disabled'}>Unstage all</button></h6>
+                ${rows(staged, 'Unstage') || '<div class="none">Stage files to commit them.</div>'}</div>
+            <div class="dsec cmsg">
+                <div class="in"><input type="text" id="summary" placeholder="Summary (required)" spellcheck="false"><span class="cnt" id="cnt">0/72</span></div>
+                <textarea id="desc" placeholder="Description"></textarea>
+                <label><input type="checkbox" id="amend"> Amend the previous commit</label>
+                <button class="primary" id="commitBtn"></button>
+            </div>`;
+        $('summary').value = keepSummary;
+        $('desc').value = keepDesc;
+        $('amend').checked = keepAmend;
+        const sync = () => {
+            const n = $('summary').value.length;
+            $('cnt').textContent = `${n}/72`;
+            $('cnt').classList.toggle('over', n > 72);
+            const k = repo.wip.staged.length;
+            const amend = $('amend').checked;
+            $('commitBtn').disabled = $('summary').value.trim() === '' || (k === 0 && !amend);
+            $('commitBtn').textContent = amend ? `Amend ${short(headTarget())}${k ? ` with ${k} file${k === 1 ? '' : 's'}` : ''}` : `Commit ${k || 'no'} file${k === 1 ? '' : 's'} to ${isBranch(repo.head) ? repo.head : 'HEAD'}`;
+        };
+        $('summary').addEventListener('input', sync);
+        $('amend').addEventListener('change', () => {
+            if ($('amend').checked && $('summary').value.trim() === '') {
+                const last = commits.get(headTarget());
+                const [s, ...b] = last.message.split('\n');
+                $('summary').value = s;
+                $('desc').value = b.join('\n').trim();
+            }
+            sync();
+        });
+        $('commitBtn').addEventListener('click', doCommit);
+        $('summary').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('commitBtn').disabled) {
+                doCommit();
+            }
+        });
+        sync();
+    };
+    $('detail').addEventListener('click', (e) => {
+        const sb = e.target.closest('[data-stage]');
+        if (sb) {
+            e.stopPropagation();
+            const f = filesOf(CommitGraph.WIP_ID)[Number(sb.dataset.stage)];
+            moveFile(f.path, f.area === 'staged' ? 'unstaged' : 'staged');
+            return;
+        }
+        const act = e.target.closest('[data-act]');
+        if (act && !act.disabled) {
+            const id = graph.getSelection();
+            ({
+                'stage-all': () => moveAll('staged'), 'unstage-all': () => moveAll('unstaged'),
+                branch: () => askBranch(id, act), merge: () => mergeInto(id, short(id))
+            })[act.dataset.act]?.();
+            return;
+        }
+        const go = e.target.closest('[data-go]');
+        if (go) {
+            graph.select(go.dataset.go, {emit: true, scroll: false});
+            graph.scrollTo(go.dataset.go, 'center');
+            return;
+        }
+        if (e.target.closest('#copySha')) {
+            copy(graph.getSelection());
+            return;
+        }
+        const row = e.target.closest('.frow');
+        if (row) {
+            showDiff(graph.getSelection(), Number(row.dataset.i));
+        }
+    });
+    const moveFile = (path, to) => {
+        const from = to === 'staged' ? 'unstaged' : 'staged';
+        const i = repo.wip[from].findIndex((f) => f.path === path);
+        if (i >= 0) {
+            repo.wip[to].push(...repo.wip[from].splice(i, 1));
+            repo.wip[to].sort((a, b) => a.path.localeCompare(b.path));
+        }
+        openFile = null;
+        closeDiff();
+        renderWip();
+        renderBar();
+    };
+    const moveAll = (to) => {
+        const from = to === 'staged' ? 'unstaged' : 'staged';
+        repo.wip[to].push(...repo.wip[from].splice(0));
+        repo.wip[to].sort((a, b) => a.path.localeCompare(b.path));
+        closeDiff();
+        renderWip();
+        renderBar();
+    };
+
+    // ── diff view ─────────────────────────────────────────────────────────────
+    let diffView = params.get('view') === 'split' ? 'split' : 'unified';
+    const KW = {
+        ts: 'import|export|from|const|let|var|function|return|if|else|for|of|in|async|await|new|class|extends|interface|type|public|private|static|readonly|true|false|null|undefined|throw|try|catch|default|continue|break|while|typeof',
+        yml: 'true|false|on|null', json: 'true|false|null', css: 'media|import', html: '', md: ''
+    };
+    const hl = (text, lang) => {
+        if (lang === 'md') {
+            if (/^#{1,6}\s/.test(text)) {
+                return `<span class="tk-h">${esc(text)}</span>`;
+            }
+            return esc(text).replace(/`([^`]+)`/g, '<span class="tk-str">`$1`</span>').replace(/\*\*([^*]+)\*\*/g, '<b>**$1**</b>');
+        }
+        const kw = KW[lang] ? `\\b(?:${KW[lang]})\\b` : '(?!)';
+        const com = lang === 'yml' ? '#.*$' : lang === 'html' ? '<!--.*?-->' : lang === 'css' ? '\\/\\*.*?\\*\\/' : '\\/\\/.*$|\\/\\*.*?\\*\\/';
+        const tag = lang === 'html' ? '<\\/?[a-zA-Z][\\w-]*|\\/?>' : lang === 'yml' ? '^\\s*-?\\s*[\\w.-]+(?=:)' : lang === 'json' ? '"[^"]*"(?=\\s*:)' : lang === 'css' ? '--[\\w-]+|[\\w-]+(?=\\s*:)' : '(?!)';
+        const re = new RegExp(`(${com})|(${tag})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\`)|(\\b\\d+(?:\\.\\d+)?\\b|#[0-9a-fA-F]{3,6}\\b)|(${kw})|([A-Za-z_$][\\w$]*(?=\\())`, 'g');
+        let out = '';
+        let last = 0;
+        text.replace(re, (m, c, tg, s, n, k, fn, off) => {
+            out += esc(text.slice(last, off));
+            const cls = c ? 'com' : tg ? 'tag' : s ? 'str' : n ? 'num' : k ? 'kw' : 'fn';
+            out += `<span class="tk-${cls}">${esc(m)}</span>`;
+            last = off + m.length;
+            return m;
+        });
+        return out + esc(text.slice(last));
+    };
+    const showDiff = (id, index) => {
+        const files = filesOf(id);
+        const f = files[index];
+        if (!f) {
+            return;
+        }
+        openFile = {commit: id, index};
+        const d = diffOf(id, f);
+        $('diff').classList.add('on');
+        $('diffSt').className = `st ${f.status}`;
+        $('diffSt').textContent = f.status;
+        $('diffPath').innerHTML = `<span>${fileName(f.path)}</span> <span>· ${id === CommitGraph.WIP_ID ? (f.area === 'staged' ? 'staged' : 'working tree') : short(id)}</span>`;
+        $('diffStat').innerHTML = `<span class="a">+${d.add}</span> <span class="d">−${d.del}</span> · ${index + 1} / ${files.length}`;
+        document.querySelectorAll('.seg [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === diffView));
+        $('diffBody').innerHTML = renderHunks(d);
+        $('diffBody').scrollTop = 0;
+        document.querySelectorAll('#detail .frow').forEach((r) => r.classList.toggle('on', Number(r.dataset.i) === index));
+    };
+    const renderHunks = (d) => {
+        if (d.hunks.length === 0) {
+            return '<div class="dempty">No changes in this file.</div>';
+        }
+        const rows = [];
+        const code = (l) => hl(l.text, d.lang) || ' ';
+        for (const h of d.hunks) {
+            const head = `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@`;
+            if (diffView === 'unified') {
+                rows.push(`<tr class="hunk"><td colspan="4">${head}</td></tr>`);
+                for (const l of h.lines) {
+                    const cls = l.t === '+' ? 'add' : l.t === '-' ? 'del' : '';
+                    rows.push(`<tr class="${cls}"><td class="no">${l.o ?? ''}</td><td class="no">${l.n ?? ''}</td><td class="sg">${l.t === ' ' ? '' : l.t === '-' ? '−' : '+'}</td><td class="code">${code(l)}</td></tr>`);
+                }
+            } else {
+                rows.push(`<tr class="hunk"><td colspan="6">${head}</td></tr>`);
+                // pair runs of removals with the additions after them
+                let i = 0;
+                while (i < h.lines.length) {
+                    const l = h.lines[i];
+                    if (l.t === ' ') {
+                        rows.push(`<tr><td class="no">${l.o}</td><td class="sg"></td><td class="code">${code(l)}</td><td class="no mid">${l.n}</td><td class="sg"></td><td class="code">${code(l)}</td></tr>`);
+                        i++;
+                        continue;
+                    }
+                    const dels = [];
+                    const adds = [];
+                    while (i < h.lines.length && h.lines[i].t === '-') {
+                        dels.push(h.lines[i++]);
+                    }
+                    while (i < h.lines.length && h.lines[i].t === '+') {
+                        adds.push(h.lines[i++]);
+                    }
+                    for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
+                        const a = dels[k];
+                        const b = adds[k];
+                        const left = a ? `<td class="no del">${a.o}</td><td class="sg del">−</td><td class="code del">${code(a)}</td>` : '<td class="no gap"></td><td class="gap"></td><td class="code gap"></td>';
+                        const right = b ? `<td class="no mid add">${b.n}</td><td class="sg add">+</td><td class="code add">${code(b)}</td>` : '<td class="no mid gap"></td><td class="gap"></td><td class="code gap"></td>';
+                        rows.push(`<tr>${left}${right}</tr>`);
+                    }
+                }
+            }
+        }
+        const cols = diffView === 'unified' ? '<col style="width:48px"><col style="width:48px"><col style="width:20px"><col>'
+            : '<col style="width:48px"><col style="width:20px"><col><col style="width:48px"><col style="width:20px"><col>';
+        return `<table class="dtable ${diffView}"><colgroup>${cols}</colgroup>${rows.join('')}</table>`;
+    };
+    const closeDiff = () => {
+        $('diff').classList.remove('on');
+        openFile = null;
+        document.querySelectorAll('#detail .frow.on').forEach((r) => r.classList.remove('on'));
+    };
+    const stepFile = (dir) => {
+        if (!openFile) {
+            return;
+        }
+        const n = filesOf(openFile.commit).length;
+        showDiff(openFile.commit, (openFile.index + dir + n) % n);
+    };
+    $('diffClose').addEventListener('click', () => {
+        closeDiff();
+        graph.element.focus();
+    });
+    $('dPrev').addEventListener('click', () => stepFile(-1));
+    $('dNext').addEventListener('click', () => stepFile(1));
+    document.querySelectorAll('.seg [data-view]').forEach((b) => b.addEventListener('click', () => {
+        diffView = b.dataset.view;
+        if (openFile) {
+            showDiff(openFile.commit, openFile.index);
+        }
+    }));
+
+    // ── git operations (simulated on the in-page model) ───────────────────────
+    const toast = (text, kind = 'ok', sub = '') => {
+        const el = document.createElement('div');
+        el.className = `toast ${kind}`;
+        el.innerHTML = `${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+        $('toasts').appendChild(el);
+        setTimeout(() => el.remove(), 3600);
+    };
+    const copy = (text) => {
+        navigator.clipboard?.writeText(text).then(() => toast('Copied SHA', 'ok', text), () => toast('Clipboard not available', 'warn', text));
+    };
+    const moveHead = (id) => {
+        if (isBranch(repo.head)) {
+            ref(repo.head).target = id;
+        } else {
+            repo.head = id;
+        }
+    };
+    const selectNew = (id) => {
+        publish();
+        graph.select(id, {emit: true, scroll: false});
+        graph.scrollTo(id);
+    };
+    const doCommit = () => {
+        const summary = $('summary').value.trim();
+        const desc = $('desc').value.trim();
+        const amend = $('amend').checked;
+        const message = desc ? `${summary}\n\n${desc}` : summary;
+        const staged = repo.wip.staged.splice(0);
+        const me = PEOPLE[ME];
+        let id;
+        if (amend) {
+            const old = commits.get(headTarget());
+            const files = [...old.files.filter((f) => !staged.some((s) => s.path === f.path)), ...staged];
+            id = sha();
+            commits.set(id, {...old, id, message, date: clock(), files});
+            moveHead(id);
+            const upstream = isBranch(repo.head) && ref(ref(repo.head).upstream ?? '');
+            toast(`Amended ${short(old.id)} → ${short(id)}`, 'ok', upstream && graph.getQuery().isAncestor(old.id, upstream.target)
+                ? `${upstream.name} still has the old commit: pushing now needs --force` : '');
+        } else {
+            id = sha();
+            commits.set(id, {id, parents: [headTarget()], message, author: me.name, email: me.email, date: clock(), files: staged});
+            moveHead(id);
+            toast(`Committed ${staged.length} file${staged.length === 1 ? '' : 's'} to ${headLabel()}`, 'ok', `${short(id)} ${summary}`);
+        }
+        $('summary').value = '';
+        $('desc').value = '';
+        selectNew(dirty() ? CommitGraph.WIP_ID : id);
+    };
+    const checkoutRef = (r) => {
+        if (r.kind === 'branch') {
+            if (r.name === repo.head) {
+                return;
+            }
+            repo.head = r.name;
+            toast(`Switched to ${r.name}`, 'ok', dirty() ? 'Your uncommitted changes came along.' : '');
+        } else if (r.kind === 'remote') {
+            const local = r.name.replace(/^origin\//, '');
+            const existing = ref(local);
+            if (existing && existing.kind === 'branch') {
+                repo.head = local;
+                toast(`Switched to ${local}`);
+            } else {
+                refs.push({name: local, kind: 'branch', target: r.target, upstream: r.name});
+                repo.head = local;
+                toast(`Created ${local} tracking ${r.name}`, 'ok', 'and switched to it');
+            }
+        } else {
+            repo.head = r.target;
+            toast(`HEAD is now detached at ${r.name}`, 'warn', 'Create a branch to keep commits you make here.');
+        }
+        publish();
+        graph.scrollTo(headTarget(), 'center');
+    };
+    const checkoutCommit = (id) => {
+        const b = refs.find((r) => r.kind === 'branch' && r.target === id);
+        if (b) {
+            checkoutRef(b);
+            return;
+        }
+        repo.head = id;
+        toast(`HEAD is now detached at ${short(id)}`, 'warn', 'Create a branch to keep commits you make here.');
+        publish();
+    };
+    const mergeInto = (target, label) => {
+        if (!isBranch(repo.head)) {
+            toast('Check out a branch to merge into', 'warn');
+            return;
+        }
+        const q = graph.getQuery();
+        const head = headTarget();
+        if (q.isAncestor(target, head)) {
+            toast('Already up to date', 'warn', `${label} is already part of ${repo.head}`);
+            return;
+        }
+        if (q.isAncestor(head, target)) {
+            moveHead(target);
+            toast(`Fast-forwarded ${repo.head} to ${label}`, 'ok', `${q.aheadBehind(target, head).ahead} new commit(s)`);
+            selectNew(target);
+            return;
+        }
+        const me = PEOPLE[ME];
+        const id = sha();
+        const name = refs.find((r) => r.target === target && r.kind !== 'tag')?.name ?? short(target);
+        commits.set(id, {id, parents: [head, target], message: `Merge ${name.startsWith('origin/') ? 'remote-tracking ' : ''}branch '${name}' into ${repo.head}`, author: me.name, email: me.email,
+            date: clock(), files: []});
+        moveHead(id);
+        toast(`Merged ${name} into ${repo.head}`, 'ok', `${short(id)} · merge base ${short(q.mergeBase(head, target) ?? '')}`);
+        selectNew(id);
+    };
+    const cherryPick = (id) => {
+        const c = commits.get(id);
+        const nid = sha();
+        commits.set(nid, {id: nid, parents: [headTarget()], message: `${subject(c)}\n\n(cherry picked from commit ${id})`, author: c.author, email: c.email, date: clock(),
+            files: c.files.map((f) => ({...f, seed: f.seed ?? id}))});
+        moveHead(nid);
+        toast(`Cherry-picked ${short(id)} onto ${headLabel()}`, 'ok', subject(c));
+        selectNew(nid);
+    };
+    const revert = (id) => {
+        const c = commits.get(id);
+        const me = PEOPLE[ME];
+        const nid = sha();
+        commits.set(nid, {id: nid, parents: [headTarget()], message: `Revert "${subject(c)}"\n\nThis reverts commit ${id}.`, author: me.name, email: me.email, date: clock(),
+            files: filesOf(id).map((f) => ({path: f.path, seed: f.seed ?? id, revertOf: f.status, status: f.status === 'A' ? 'D' : f.status === 'D' ? 'A' : f.status}))});
+        moveHead(nid);
+        toast(`Reverted ${short(id)}`, 'ok', subject(c));
+        selectNew(nid);
+    };
+    const createBranch = (name, at, checkout) => {
+        refs.push({name, kind: 'branch', target: at});
+        if (checkout) {
+            repo.head = name;
+        }
+        toast(`Created branch ${name}`, 'ok', `at ${short(at)}${checkout ? ' and switched to it' : ''}`);
+        publish();
+    };
+    const createTag = (name, at) => {
+        refs.push({name, kind: 'tag', target: at});
+        toast(`Tagged ${short(at)} as ${name}`);
+        publish();
+    };
+    const deleteRef = (r) => {
+        if (r.name === repo.head) {
+            toast('Cannot delete the checked-out branch', 'err');
+            return;
+        }
+        const q = graph.getQuery();
+        const merged = refs.some((o) => o !== r && (o.kind === 'branch' || o.kind === 'remote') && q.isAncestor(r.target, o.target));
+        refs.splice(refs.indexOf(r), 1);
+        if (focus === r.name) {
+            setFocus(null);
+        }
+        toast(`Deleted ${r.kind === 'tag' ? 'tag' : 'branch'} ${r.name}`, merged || r.kind === 'tag' ? 'ok' : 'warn', merged || r.kind === 'tag' ? '' : 'Its commits were not merged anywhere and are gone from the graph.');
+        publish();
+    };
+    const stash = () => {
+        if (!dirty()) {
+            return;
+        }
+        const me = PEOPLE[ME];
+        const base = commits.get(headTarget());
+        const id = sha();
+        commits.set(id, {id, parents: [base.id], message: `WIP on ${isBranch(repo.head) ? repo.head : '(no branch)'}: ${short(base.id)} ${subject(base)}`, author: me.name, email: me.email,
+            date: clock(), files: wipFiles().map((f) => ({...f}))});
+        repo.stashes.unshift(id);
+        const n = wipFiles().length;
+        repo.wip.staged = [];
+        repo.wip.unstaged = [];
+        toast(`Stashed ${n} file${n === 1 ? '' : 's'}`, 'ok', 'stash@{0}');
+        closeDiff();
+        selectNew(id);
+    };
+    const pop = () => {
+        const id = repo.stashes.shift();
+        if (!id) {
+            return;
+        }
+        const c = commits.get(id);
+        for (const f of c.files) {
+            if (!wipFiles().some((w) => w.path === f.path)) {
+                repo.wip.unstaged.push({path: f.path, status: f.status, seed: f.seed ?? `stash:${id}`});
+            }
+        }
+        repo.wip.unstaged.sort((a, b) => a.path.localeCompare(b.path));
+        toast('Popped stash@{0}', 'ok', subject(c));
+        selectNew(CommitGraph.WIP_ID);
+    };
+
+    // remote side: teammates keep working
+    const REMOTE = [
+        [['origin/feature/dark-mode', 'priya', 'feat(theme): dark code blocks', ['src/theme/dark.css', 'src/build/markdown.ts']],
+            ['origin/develop', 'lin', 'docs: incremental builds in the README', ['README.md']]],
+        [['origin/feature/search-index', 'jonas', 'test(search): fixtures with umlauts', ['test/search.test.ts']]],
+        [['new:origin/feature/search-ranking:origin/develop', 'jonas', 'feat(search): BM25 ranking', ['src/search/index.ts']],
+            ['origin/develop', 'tomas', 'fix(cli): --port accepts 0', ['src/cli.ts']]],
+        [['origin/feature/search-ranking', 'jonas', 'perf(search): precompute idf', ['src/search/index.ts']], ['origin/feature/dark-mode', 'priya', 'docs: theming guide', ['docs/themes.md']]]
+    ];
+    let remoteStep = 0;
+    let fetching = false;
+    const fetchRemote = (quiet) => {
+        if (fetching) {
+            return;
+        }
+        const batch = REMOTE[remoteStep] ?? [['origin/develop', R.pick(['mara', 'lin', 'tomas']), R.pick(CHORES)[0], R.pick(CHORES)[1]]];
+        remoteStep++;
+        const apply = () => {
+            let n = 0;
+            const touched = [];
+            for (const [name, who, msg, files] of batch) {
+                let target;
+                let refName = name;
+                if (name.startsWith('new:')) {
+                    const [, rn, from] = name.split(':');
+                    refName = rn;
+                    target = ref(from)?.target;
+                    if (!target || ref(rn)) {
+                        continue;
+                    }
+                    refs.push({name: rn, kind: 'remote', target});
+                }
+                const r = ref(refName);
+                if (!r) {
+                    continue;
+                }
+                r.target = mk([r.target], who, msg, clock() - R.int(3, 40) * MIN, files.map((p) => ({path: p, status: p === 'docs/themes.md' ? 'A' : 'M'})));
+                n++;
+                touched.push(refName);
+            }
+            repo.lastFetch = clock();
+            publish();
+            if (!quiet) {
+                toast(n ? `Fetched ${n} commit${n === 1 ? '' : 's'} from origin` : 'Already up to date', 'ok', [...new Set(touched)].join(', '));
+            }
+        };
+        if (quiet) {
+            apply();
+            return;
+        }
+        fetching = true;
+        $('fetchBtn').classList.add('spin');
+        setTimeout(() => {
+            fetching = false;
+            $('fetchBtn').classList.remove('spin');
+            apply();
+        }, 650);
+    };
+    const pull = () => {
+        const h = ref(repo.head);
+        const up = h && h.upstream && ref(h.upstream);
+        if (!up) {
+            toast('No upstream to pull from', 'warn');
+            return;
+        }
+        const ab = aheadBehind(h);
+        if (ab.behind === 0) {
+            toast('Already up to date', 'ok', `${h.name} has everything from ${up.name}`);
+            return;
+        }
+        mergeInto(up.target, up.name);
+    };
+    const push = () => {
+        const h = ref(repo.head);
+        if (!h) {
+            return;
+        }
+        const up = h.upstream && ref(h.upstream);
+        if (!up) {
+            const name = `origin/${h.name}`;
+            refs.push({name, kind: 'remote', target: h.target});
+            h.upstream = name;
+            toast(`Published ${h.name}`, 'ok', `origin/${h.name} created, tracking set`);
+            publish();
+            return;
+        }
+        const ab = aheadBehind(h);
+        if (ab.behind > 0) {
+            toast('Push rejected (non-fast-forward)', 'err', `${up.name} has ${ab.behind} commit${ab.behind === 1 ? '' : 's'} you do not have. Pull first.`);
+            return;
+        }
+        if (ab.ahead === 0) {
+            toast('Everything up to date', 'ok');
+            return;
+        }
+        up.target = h.target;
+        toast(`Pushed ${ab.ahead} commit${ab.ahead === 1 ? '' : 's'} to ${up.name}`);
+        publish();
+    };
+
+    // ── menus + popover ───────────────────────────────────────────────────────
+    const menu = $('menu');
+    const showMenu = (title, items, x, y) => {
+        menu.innerHTML = `<div class="mh">${esc(title)}</div>` + items.map((it, i) => (it === '-' ? '<hr>'
+            : `<button data-i="${i}"${it.off ? ' disabled' : ''}${it.danger ? ' class="danger"' : ''}>${esc(it.label)}${it.key ? `<kbd>${it.key}</kbd>` : ''}</button>`)).join('');
+        menu.classList.add('on');
+        const w = menu.offsetWidth;
+        const h = menu.offsetHeight;
+        menu.style.left = `${Math.max(6, Math.min(x, innerWidth - w - 6))}px`;
+        menu.style.top = `${Math.max(6, Math.min(y, innerHeight - h - 6))}px`;
+        menu.onclick = (e) => {
+            const b = e.target.closest('button[data-i]');
+            if (b && !b.disabled) {
+                hideMenu();
+                items[Number(b.dataset.i)].run();
+            }
+        };
+        menu.anchor = {x, y};
+    };
+    const hideMenu = () => menu.classList.remove('on');
+    document.addEventListener('pointerdown', (e) => {
+        if (!menu.contains(e.target)) {
+            hideMenu();
+        }
+        if (!$('pop').contains(e.target) && !e.target.closest('#branchBtn') && !e.target.closest('.menu') && !e.target.closest('[data-act="branch"]')) {
+            hidePop();
+        }
+    });
+    const commitMenu = (id, x, y) => {
+        const c = commits.get(id);
+        const q = graph.getQuery();
+        const head = headTarget();
+        const onBranch = isBranch(repo.head);
+        const into = onBranch ? repo.head : 'HEAD';
+        showMenu(`${short(id)} · ${subject(c)}`, [
+            {label: 'Checkout this commit', run: () => checkoutCommit(id)},
+            {label: 'Create branch here…', run: () => askBranch(id, null, x, y)},
+            {label: 'Create tag here…', run: () => askTag(id, x, y)},
+            '-',
+            {label: `Merge into ${into}`, off: !onBranch || q.isAncestor(id, head), run: () => mergeInto(id, short(id))},
+            {label: `Cherry-pick onto ${into}`, off: q.isAncestor(id, head) || c.parents.length > 1, run: () => cherryPick(id)},
+            {label: 'Revert commit', off: !q.isAncestor(id, head) || c.parents.length > 1, run: () => revert(id)},
+            '-',
+            {label: 'Copy SHA', run: () => copy(id)}
+        ], x, y);
+    };
+    const refMenu = (r, x, y) => {
+        const q = graph.getQuery();
+        const onBranch = isBranch(repo.head);
+        const items = [];
+        if (r.kind === 'stash') {
+            return;
+        }
+        if (r.name !== repo.head) {
+            items.push({label: r.kind === 'remote' && !ref(r.name.replace(/^origin\//, '')) ? `Checkout as ${r.name.replace(/^origin\//, '')}` : 'Checkout', run: () => checkoutRef(r)});
+        }
+        items.push({label: `Merge into ${onBranch ? repo.head : 'HEAD'}`, off: !onBranch || r.name === repo.head || q.isAncestor(r.target, headTarget()), run: () => mergeInto(r.target, r.name)});
+        items.push({label: focus === r.name ? 'Show all branches' : 'Show only this history', run: () => setFocus(focus === r.name ? null : r.name)});
+        if (r.kind === 'branch' && r.name === repo.head) {
+            const up = r.upstream && ref(r.upstream);
+            items.push({label: up ? `Push to ${up.name}` : 'Publish to origin', run: push});
+        }
+        items.push({label: 'Create branch here…', run: () => askBranch(r.target, null, x, y)});
+        items.push('-');
+        items.push({label: `Delete ${r.kind === 'tag' ? 'tag' : r.kind === 'remote' ? 'remote branch' : 'branch'}`, danger: true, off: r.name === repo.head, run: () => deleteRef(r)});
+        showMenu(r.name, items, x, y);
+    };
+
+    let popDone = null;
+    const showPop = (label, hint, value, ok, anchor, onOk) => {
+        $('popLabel').textContent = label;
+        $('popHint').textContent = hint;
+        $('popInput').value = value;
+        $('popErr').textContent = '';
+        $('popOk').textContent = ok;
+        const pop = $('pop');
+        pop.classList.add('on');
+        let x = 0;
+        let y = 0;
+        if (anchor instanceof Element) {
+            const b = anchor.getBoundingClientRect();
+            x = b.left;
+            y = b.bottom + 6;
+        } else if (anchor) {
+            x = anchor.x;
+            y = anchor.y;
+        }
+        pop.style.left = `${Math.max(6, Math.min(x, innerWidth - pop.offsetWidth - 6))}px`;
+        pop.style.top = `${Math.max(6, Math.min(y, innerHeight - pop.offsetHeight - 6))}px`;
+        popDone = onOk;
+        setTimeout(() => {
+            $('popInput').focus();
+            $('popInput').select();
+        }, 0);
+    };
+    const hidePop = () => {
+        $('pop').classList.remove('on');
+        popDone = null;
+    };
+    const submitPop = () => {
+        const v = $('popInput').value.trim();
+        const err = popDone?.(v);
+        if (err) {
+            $('popErr').textContent = err;
+        } else {
+            hidePop();
+        }
+    };
+    $('popOk').addEventListener('click', submitPop);
+    $('popCancel').addEventListener('click', hidePop);
+    $('popInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            submitPop();
+        } else if (e.key === 'Escape') {
+            hidePop();
+        }
+    });
+    const validName = (v) => {
+        if (v === '') {
+            return 'Enter a name';
+        }
+        if (/\s|\.\.|[~^:?*[\\]|^\/|\/$|\.lock$/.test(v)) {
+            return 'Not a valid ref name (no spaces, .., ~ ^ : ? * [ \\)';
+        }
+        if (ref(v)) {
+            return `${v} already exists`;
+        }
+        return null;
+    };
+    const askBranch = (at, anchor, x, y) => {
+        const target = at && at !== CommitGraph.WIP_ID ? at : headTarget();
+        const c = commits.get(target);
+        showPop('New branch', `at ${short(target)} ${subject(c)}`, 'feature/', 'Create and check out', anchor ?? {x: x ?? 300, y: y ?? 100}, (v) => validName(v) ?? void createBranch(v, target, true));
+    };
+    const askTag = (at, x, y) => {
+        const last = refs.filter((r) => r.kind === 'tag').map((r) => r.name).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}))[0] ?? 'v0.0.0';
+        const next = last.replace(/(\d+)$/, (n) => String(Number(n) + 1));
+        showPop('New tag', `at ${short(at)} ${subject(commits.get(at))}`, next, 'Create tag', {x, y}, (v) => validName(v) ?? void createTag(v, at));
+    };
+
+    // ── search ────────────────────────────────────────────────────────────────
+    let hits = [];
+    let hitAt = -1;
+    const runSearch = (jump) => {
+        const q = $('q').value.trim().toLowerCase();
+        if (q === '') {
+            hits = [];
+            graph.highlight(null);
+            $('hits').textContent = '';
+            return;
+        }
+        const order = graph.getLayout().order;
+        hits = order.filter((id) => {
+            const c = commits.get(id);
+            return c && (id.startsWith(q) || c.message.toLowerCase().includes(q) || c.author.toLowerCase().includes(q));
+        });
+        graph.highlight(hits);
+        if (jump) {
+            hitAt = hits.length ? 0 : -1;
+            goHit();
+        }
+        $('hits').textContent = hits.length ? `${Math.max(0, hitAt) + 1}/${hits.length}` : 'none';
+    };
+    const goHit = () => {
+        const id = hits[hitAt];
+        if (id) {
+            graph.select(id, {emit: true, scroll: false});
+            graph.scrollTo(id, 'center');
+        }
+        $('hits').textContent = hits.length ? `${hitAt + 1}/${hits.length}` : 'none';
+    };
+    const stepHit = (dir) => {
+        if (hits.length) {
+            hitAt = (hitAt + dir + hits.length) % hits.length;
+            goHit();
+        }
+    };
+    $('q').addEventListener('input', () => runSearch(true));
+    $('q').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            stepHit(e.shiftKey ? -1 : 1);
+        } else if (e.key === 'Escape') {
+            $('q').value = '';
+            runSearch(false);
+            graph.element.focus();
+        }
+    });
+    $('qPrev').addEventListener('click', () => stepHit(-1));
+    $('qNext').addEventListener('click', () => stepHit(1));
+
+    // ── wiring ────────────────────────────────────────────────────────────────
+    graph.on('select', () => {
+        closeDiff();
+        renderDetail();
+        renderSide();
+    });
+    graph.on('commitDblClick', (hit) => {
+        if (hit.id === CommitGraph.WIP_ID) {
+            if (filesOf(hit.id).length) {
+                showDiff(hit.id, 0);
+            }
+            return;
+        }
+        if (filesOf(hit.id).length) {
+            showDiff(hit.id, 0);
+        }
+    });
+    graph.on('refDblClick', ({ref: r}) => {
+        const real = ref(r.name);
+        if (real) {
+            checkoutRef(real);
+        }
+    });
+    graph.on('contextMenu', (hit) => {
+        const box = graph.element.getBoundingClientRect();
+        const x = box.left + hit.x;
+        const y = box.top + hit.y;
+        if (hit.ref && ref(hit.ref.name)) {
+            refMenu(ref(hit.ref.name), x, y);
+        } else if (hit.id !== CommitGraph.WIP_ID) {
+            commitMenu(hit.id, x, y);
+        }
+    });
+    $('fetchBtn').addEventListener('click', () => fetchRemote(false));
+    $('pullBtn').addEventListener('click', pull);
+    $('pushBtn').addEventListener('click', push);
+    $('stashBtn').addEventListener('click', stash);
+    $('popBtn').addEventListener('click', pop);
+    $('branchBtn').addEventListener('click', (e) => askBranch(graph.getSelection(), e.currentTarget));
+    $('headChip').addEventListener('click', () => {
+        graph.select(dirty() ? CommitGraph.WIP_ID : headTarget(), {emit: true, scroll: false});
+        graph.scrollTo(headTarget(), 'center');
+    });
+    $('sideBtn').addEventListener('click', () => document.body.classList.toggle('side-open'));
+    const setTheme = (light) => {
+        document.body.classList.toggle('light', light);
+        graph.setTheme(light ? 'light' : 'dark');
+    };
+    $('themeBtn').addEventListener('click', () => setTheme(!document.body.classList.contains('light')));
+    document.addEventListener('keydown', (e) => {
+        const typing = e.target.closest?.('input, textarea');
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            $('q').focus();
+            $('q').select();
+            return;
+        }
+        if (typing) {
+            return;
+        }
+        if (e.key === 'Escape') {
+            hideMenu();
+            hidePop();
+            if ($('diff').classList.contains('on')) {
+                closeDiff();
+                graph.element.focus();
+            }
+        } else if (e.key === '[' || e.key === ']') {
+            stepFile(e.key === ']' ? 1 : -1);
+        }
+    });
+    const narrow = matchMedia('(max-width: 820px)');
+    const columns = () => graph.setColumns({author: !narrow.matches, date: true, sha: !narrow.matches}).setMaxGraphWidth(narrow.matches ? 120 : 240);
+    narrow.addEventListener('change', columns);
+    columns();
+
+    // ── start ─────────────────────────────────────────────────────────────────
+    if (params.get('theme') === 'light') {
+        setTheme(true);
+    }
+    publish();
+    for (let i = 0; i < Number(params.get('fetch') ?? 0); i++) {
+        fetchRemote(true);
+    }
+    const want = params.get('select');
+    const start = want === null ? (dirty() ? CommitGraph.WIP_ID : headTarget())
+        : want === 'wip' ? CommitGraph.WIP_ID : ref(want)?.target ?? [...commits.keys()].find((id) => id.startsWith(want)) ?? headTarget();
+    graph.select(start, {emit: true, scroll: false});
+    graph.scrollTo(start, 'center');
+    if (params.get('focus')) {
+        setFocus(params.get('focus'));
+    }
+    if (params.get('q')) {
+        $('q').value = params.get('q');
+        runSearch(true);
+    }
+    const file = params.get('file');
+    if (file !== null) {
+        const i = filesOf(graph.getSelection() ?? '').findIndex((f) => f.path === file || f.path.endsWith(file));
+        if (i >= 0) {
+            showDiff(graph.getSelection(), i);
+        }
+    }
+    window.git = {graph, repo, refs, commits, publish, fetch: () => fetchRemote(false), pull, push, stash, pop, mergeInto, checkoutRef: (n) => ref(n) && checkoutRef(ref(n))};
+})();
+</script>
+</body>
+</html>

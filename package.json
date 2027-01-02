@@ -99,6 +99,11 @@
       "import": "./dist/gantt.js",
       "require": "./dist/gantt.cjs"
     },
+    "./git": {
+      "types": "./dist/git.d.ts",
+      "import": "./dist/git.js",
+      "require": "./dist/git.cjs"
+    },
     "./vfx": {
       "types": "./dist/vfx.d.ts",
       "import": "./dist/vfx.js",

@@ -849,6 +849,34 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   common/bottlenose/spotted, humpback, fluke, pilot, sperm, shearwater, squid, boat; `DOLPHIN` tones, `BLOW_ANGLE`).
   `test/Ocean.test.ts`.
 
+- `git/` — commit history views (subpath `jsngraph/git`). `CommitGraph` (DOM rows + one canvas for the lanes): the graph list
+  of desktop git clients — `GitData {commits (id, parents first-parent first, message, author, email, date ISO | ms, data), refs
+  (name, kind branch | remote "origin/x" | tag | stash, target, color, upstream), head (branch name or commit id = detached), wip
+  {label, files} | null}`. One row per commit (ref pills — a local branch and its remote on the same commit share one pill with
+  both icons, HEAD ringed, "+n" past `maxRefs` —, subject, author, date via `dateFormat`, short sha); lanes drawn straight with
+  S-curves across one row gap, author initials in the dots (`avatars`), merges hollow, HEAD ringed, stubs for parents outside the
+  data; the uncommitted row (`CommitGraph.WIP_ID`) is a synthetic commit on HEAD, dashed. Virtual rows (only the visible ± 6
+  exist; the canvas is redrawn on scroll), so thousands of commits scroll. Click selects (`select`, `commitClick`), ↑/↓/PgUp/
+  PgDn/Home/End walk, double-click / Enter = `commitDblClick`, right-click = `contextMenu` (only when listened to, with the pill's
+  ref), pills emit `refClick` / `refDblClick`; `highlight(ids)` (search hits tinted, rest dimmed), `setFocus(ref)` (dims what the
+  ref does not reach), `scrollTo(id, 'nearest' | 'center')`, `pointOf`, `colorOf` (lane colour, e.g. for sidebar dots),
+  `getLayout`, `getQuery`, `getHeadCommit`, `setColumns`, `setMaxGraphWidth`, `setAvatars`, `setTheme` dark | light | auto,
+  `setStyleVars` (`--cg-*`, `:where()` sheet `CommitGraphStyles`). `setData` keeps the selection and the first visible commit in
+  place and flashes new rows. Lane colours: own `ref.color`, else `mainline` branches (default main/master/develop/dev) take
+  palette 0, 1, …, others hash the branch name at the track's tip (stable across commits). Gotcha: `.cg-root` is `height: 100%`
+  — give the container a height. Pure `GitLayout`: `order` (children before parents, newest first via a heap; 'topo' shows a
+  merged side line before its base continues; 'given'), `layout` (lanes like `git log --graph`: leftmost waiting lane or a free
+  one, first parent continues, further parents take the waiting lane or a new one, lanes waiting for the same commit join there;
+  `mainline` tips reserve lanes 0…k from the top), `path` (lane/row points), `visible`, `initials`, `hash`. Pure `GitQuery`
+  (`ancestors` cached, `isAncestor`, `mergeBase`, `aheadBehind`, `range` = `git log b..a`, `containing`, `firstParents`).
+  `test/Git.test.ts`. Example: `examples/gitui.html` (invented repo "tidepool", a static site generator: ~260 commits generated
+  with git-flow features/releases/hotfixes, tags, a stash, local ahead / behind its remote; sidebar local/remote/tags/stashes with
+  ahead/behind + focus eye, details with parents / containing branches / files +/−, generated unified + split diffs with a small
+  highlighter, staging area + commit / amend, simulated fetch (teammates' commits, a new remote branch), pull (ff or merge),
+  push (publish, rejected when behind), checkout / detached, branch / tag popovers, merge, cherry-pick, revert, delete, stash /
+  pop, search with hit stepping; `?select=<sha|ref|wip>&file=&view=split&focus=&q=&fetch=n&wip=0&theme=light&seed=`,
+  `window.git`).
+
 - `util.ts` (subpath `jsngraph/util`) — small shared helpers: `Random` (seeded; statics `mulberry32` / `parkMiller` /
   `lcg` return plain `() => number` — the examples use these instead of copying the formulas; an instance adds `range`,
   `int`, `chance`, `pick`, `normal`, `shuffle`, `fn`; `RectRandom` is now a `Random`, `GalaxyPainter.seeded` /
