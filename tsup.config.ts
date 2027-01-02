@@ -23,6 +23,7 @@ export default defineConfig([
             energy: 'src/energy.ts',
             office: 'src/office.ts',
             gantt: 'src/gantt.ts',
+            family: 'src/family.ts',
             git: 'src/git.ts',
             vfx: 'src/vfx.ts',
             atlas: 'src/atlas.ts',

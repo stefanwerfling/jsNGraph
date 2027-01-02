@@ -185,3 +185,9 @@ export { TransitMath } from './chart/TransitMath';
 export type { TransitAspect, TransitSeries, TransitPoint, TransitHit } from './chart/TransitMath';
 export { Ephemeris } from './chart/Ephemeris';
 export type { EphemerisBody } from './chart/Ephemeris';
+export { RecordAtlas } from './chart/RecordAtlas';
+export type { RecordAtlasOptions, RecordAtlasEvents, RecordAtlasColors, AtlasTarget } from './chart/RecordAtlas';
+export { RecordAtlasLayout } from './chart/RecordAtlasLayout';
+export type {
+    AtlasRect, AtlasCluster, AtlasRecord, AtlasHolder, AtlasStatus, AtlasEvent, RecordAtlasData, AtlasPlacement
+} from './chart/RecordAtlasLayout';

@@ -9,6 +9,7 @@ export * from './rect';
 export * from './workflow';
 export * from './netview';
 export * from './chart';
+export * from './family';
 export * from './records';
 export * from './widget';
 export * from './iso';

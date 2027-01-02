@@ -659,6 +659,47 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   note that astrology is not a science; `?t=&birth=1991-03-14T07:20&tz=&name=&aspects=&moon=1&select=next|n&play=1&year=&theme=
   light`, `window.cube`).
 
+  `RecordAtlas` (canvas, `jsngraph/chart`): a catalogue as one zoom map (after the document atlas of
+  kravtsovd/agentic-genealogy) — `RecordAtlasData {clusters (label, color, groups), records (group, label, from/to years,
+  holders, status, text, image), holderGroups, holders (group, label, text), statuses (colour of the corner dot), events,
+  range}`. Three bands: records as cards in clusters → groups (drawn sheets — ledger / photo card / form / letter by id hash —
+  or `image` via `ImageCache`; title + years + text inside once a card is wide), holders as cards with the count of lit
+  records they keep and a stripe of cluster shares, a time band with one bar per record per cluster lane, dashed events.
+  World = the view at zoom 1 (nothing rewraps), own clamped camera (wheel at the pointer, drag, pinch, double-click
+  `resetView`, geometric `flyTo` like the original), headings grow with zoom up to a cap and stay in view, the year row sticks
+  to the top while the band is scrolled, bar labels sit inside the visible part of a bar. Click a record / holder = `select`
+  (curves to its holders and its bar / from everything it keeps), a year = `setYear` (toggle), a heading = fly there.
+  `setFilter(pred)` + `setYear` dim the rest; holders count only lit records. `highlight`, `focus(id)` (record, holder, group,
+  cluster), `zoomBy`, `pointOf`, `getVisible`, `setColors` LIGHT (cream) / DARK; events `hover` {kind record|holder|year|group|
+  cluster|holderGroup, year}, `select`, `yearChange`, `viewChange`. Pure `RecordAtlasLayout`: `pack` (ordered treemap: every
+  split into runs, both directions, best aspect; √n runs above 11 items), `grid`, `axis` (cumulative year weights: base +
+  alive + start bump), `yearFraction`/`yearAt`, `ticks` (round years greedy coarse → fine), `place`; `test/RecordAtlas.test.ts`.
+  Example: `examples/docatlas.html` + `examples/docatlas-data.js` (the repo's MIT data with its licence header, sample images
+  left out): country / access / search filters, legend with counts = access filter, detail card (what, tip, holders / what a
+  place keeps + its search links), RU/EN content, light/dark; `?select=&fly=1&year=&country=&access=&q=&lang=ru&theme=dark`,
+  `window.atlas`.
+
+- `family/` — `FamilyTree` (subpath `jsngraph/family`): a family tree around one person (after the MyHeritage tree view, own
+  design + invented data). `FamilyData {people (given, surname, birthName, gender m/f/u, birth/death {date free text, place},
+  living, photo, hints), unions (partners, children, kind married/partners/divorced, date, place)}`. Pure `FamilyLayout`:
+  `index`, `parents` (father first) / `children` / `partners` / `siblings` (incl. half, by birth), `year`, `lifespan`; `view(data,
+  focus, {up, down, siblings, spouses, card sizes})` = hourglass: ancestors as a pedigree (father's side left, every couple
+  centred over its child, `moreUp` where cut off), focus row (older siblings left, partners right, younger siblings after them;
+  parents centred over the span of their children), descendants as tidy blocks (person + partners centred over their
+  children, `moreDown` = hidden children), plus the drawn unions; `lines(unions, boxes)` = couple line + knot, stem, bus and
+  drops from any boxes (the tween redraws them per frame); `relation(from, to)` = English name via the nearest common
+  ancestor (great-/2nd great-, half-, aunt/uncle, niece/nephew, nth cousin k times removed; husband/wife/former, in-laws,
+  aunt/uncle by marriage, step-parent); `path` (BFS over parent/child/partner). `FamilyTree` (DOM cards + one SVG on
+  `view/Camera`): portrait or initials tinted by gender, lifespan, née · place, hint badge, home marker, optional `caption`
+  per card (the page shows the relationship to the home person), ▲ / ▼ n buttons and double-click refocus with a tween
+  (cards glide, new ones grow out of a relative, leaving ones fade; the camera keeps the new focus where it was, then
+  glides it to the centre), `editable` "+" buttons → `addRequest {id, relation}` (host owns the data, `setData`); `select`,
+  `highlight`, `setDepth`, `setHome`, `setCaption`, `fit`/`resetView`/`focusCard`/`zoomBy` (explicit moves stop the auto-fit on
+  resize), `pointOf`, `getView`, themes via `--ft-*` + `:where()` sheet (`FamilyStyles`). `test/Family.test.ts`. Example:
+  `examples/familytree.html` (invented "Kinfold" with the Hartmann family, 52 people, 6 generations, a divorced great-
+  grandfather with a half-brother line; drawn SVG portraits, profile panel with facts / family / record hints, path to you,
+  add-relative dialog, search; `?focus=&select=&tab=&path=1&mode=pedigree|descendants&captions=0&theme=dark`, `window.tree`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

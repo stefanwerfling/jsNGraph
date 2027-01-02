@@ -79,6 +79,11 @@
       "import": "./dist/warehouse.js",
       "require": "./dist/warehouse.cjs"
     },
+    "./family": {
+      "types": "./dist/family.d.ts",
+      "import": "./dist/family.js",
+      "require": "./dist/family.cjs"
+    },
     "./arch": {
       "types": "./dist/arch.d.ts",
       "import": "./dist/arch.js",

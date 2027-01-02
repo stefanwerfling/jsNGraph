@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>jsNGraph — document atlas</title>
+<style>
+    :root {
+        --bg: #efe9dc; --paper: #fbf8f1; --panel: #f6f1e6; --ink: #23201b; --mute: #6f675a; --line: #d5cbb8; --hair: #e4dccb; --act: #7a3e12;
+        --serif: "PT Serif", Georgia, "Times New Roman", serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    :root[data-theme="dark"] { --bg: #121416; --paper: #1e2124; --panel: #181b1e; --ink: #ece7dc; --mute: #a39c8e; --line: #3a3e42; --hair: #2a2e32; --act: #f0a868; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px var(--sans); }
+    #app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+    header { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    header h1 { font: 700 18px var(--serif); margin: 0 8px 0 0; white-space: nowrap; }
+    header a.back { color: var(--mute); text-decoration: none; font-size: 12px; }
+    select, input, button, .btn { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+    button, .btn { cursor: pointer; text-decoration: none; }
+    button:hover, .btn:hover { border-color: var(--mute); }
+    button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    input[type="search"] { width: 190px; }
+    .sp { flex: 1; }
+    main { position: relative; min-height: 0; }
+    #atlas { position: absolute; inset: 0; }
+    #tools { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+    #tools button { width: 34px; height: 34px; padding: 0; font-size: 17px; background: var(--paper); box-shadow: 0 2px 8px #0002; }
+    #tip { position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; box-shadow: 0 4px 14px #0003;
+        max-width: 280px; display: none; z-index: 3; line-height: 1.35; }
+    #tip b { font-family: var(--serif); font-size: 13.5px; }
+    #tip small { display: block; color: var(--mute); }
+    #card { position: absolute; top: 10px; left: 10px; width: 360px; max-height: calc(100% - 20px); overflow: auto; background: var(--paper); border: 1px solid var(--line);
+        border-radius: 10px; box-shadow: 0 10px 34px #0003; padding: 14px 16px 16px; display: none; z-index: 4; line-height: 1.45; }
+    #card.open { display: block; }
+    #card.right { left: auto; right: 54px; }
+    #card .x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; font-size: 16px; color: var(--mute); }
+    #card .kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+    #card h2 { font: 700 19px/1.25 var(--serif); margin: 4px 30px 6px 0; }
+    #card .meta { color: var(--mute); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+    #card .acc { display: inline-flex; align-items: center; gap: 5px; }
+    #card .acc i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    #card p { margin: 10px 0 0; }
+    #card .tipbox { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--act); background: var(--panel); border-radius: 0 6px 6px 0; }
+    #card h3 { font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 14px 0 6px; }
+    #card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+    #card li button { width: 100%; text-align: left; border: 0; background: var(--panel); padding: 5px 8px; display: flex; gap: 8px; align-items: center; }
+    #card li button:hover { background: var(--hair); }
+    #card li button i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+    #card li button em { margin-left: auto; font-style: normal; color: var(--mute); font-size: 11.5px; white-space: nowrap; }
+    #card a { color: var(--act); }
+    footer { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); flex-wrap: wrap; }
+    #legend { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+    #legend button { border: 1px solid transparent; background: transparent; padding: 2px 7px; color: var(--ink); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+    #legend button i { width: 9px; height: 9px; border-radius: 50%; }
+    #legend button.on { border-color: var(--ink); }
+    #legend button.off { opacity: .4; }
+    footer a { color: var(--mute); }
+    @media (max-width: 720px) {
+        header h1 { font-size: 15px; width: 100%; }
+        input[type="search"] { width: 120px; flex: 1; }
+        #card, #card.right { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: 58%; }
+        #hint { display: none; }
+    }
+</style>
+</head>
+<body>
+<div id="app">
+    <header>
+        <a class="back" href="index.html">← jsNGraph</a>
+        <h1>Every document a family leaves</h1>
+        <select id="country" aria-label="Country"></select>
+        <select id="access" aria-label="Access"></select>
+        <input id="q" type="search" placeholder="Search" aria-label="Search documents and places">
+        <button id="year" hidden title="Clear the year filter"></button>
+        <button id="lang" title="Content language"></button>
+        <button id="theme" title="Theme">◐</button>
+        <span class="sp"></span>
+    </header>
+    <main>
+        <div id="atlas"></div>
+        <div id="tip"></div>
+        <aside id="card"></aside>
+        <div id="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zall" aria-label="Whole map">⤢</button></div>
+    </main>
+    <footer>
+        <span id="hint">Zoom with the wheel or two fingers · click a document, a place or a year · double-click for the whole map.</span>
+        <span>Data: <a href="https://github.com/kravtsovd/agentic-genealogy" target="_blank" rel="noopener">kravtsovd/agentic-genealogy</a> (MIT)</span>
+        <div id="legend"></div>
+    </footer>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script src="docatlas-data.js"></script>
+<script>
+(() => {
+    'use strict';
+    const {RecordAtlas} = window.JSNGraph;
+    const D = window.DOCATLAS;
+    const params = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+    const store = {get: (k) => { try { return localStorage.getItem('docatlas.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('docatlas.' + k, v); } catch { /* private mode */ } }};
+
+    let lang = params.get('lang') ?? store.get('lang') ?? 'en';
+    let theme = params.get('theme') ?? store.get('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const T = (o) => o ? (o[lang] || o.en || o.ru || '') : '';
+
+    // colours follow the original: cluster hues, access = traffic-light-ish
+    const HUE = {
+        light: {life: '#c46a12', count: '#2468b0', move: '#0d7f7c', war: '#a8352f', state: '#6a43ad', work: '#4d7a1f', memory: '#ab3479', ok: '#2e8b4a', mid: '#c98a00', wait: '#2f7fd1', miss: '#d0342c'},
+        dark: {life: '#f0a050', count: '#6cabec', move: '#4cc4bf', war: '#ee7d74', state: '#b295f0', work: '#9cc864', memory: '#ee86bb', ok: '#55c178', mid: '#e8b33a', wait: '#5aa3ee', miss: '#ef5d55'}
+    };
+    const ACC = {free: 'ok', paid: 'mid', ask: 'wait', kin: 'state', portal: 'memory', closed: 'miss', home: 'work'};
+    const hue = () => HUE[theme];
+
+    const groupName = new Map(D.clusters.flatMap((k) => k.groups.map((g) => [g.id, g.name])));
+    const clusterOfGroup = new Map(D.clusters.flatMap((k) => k.groups.map((g) => [g.id, k])));
+    const docById = new Map(D.docs.map((d) => [d.id, d]));
+    const placeById = new Map(D.places.map((p) => [p.id, p]));
+    const pgroupName = new Map(D.pgroups.map((g) => [g.id, g.name]));
+    const Y1 = 2026;
+
+    const build = () => ({
+        clusters: D.clusters.map((k) => ({id: k.id, label: T(k.name), color: hue()[k.id] ?? '#888', groups: k.groups.map((g) => ({id: g.id, label: T(g.name)}))})),
+        records: D.docs.map((d) => ({id: d.id, group: d.g, label: T(d.n), from: d.a, to: d.b, holders: d.pl, status: d.acc, text: T(d.w)})),
+        holderGroups: D.pgroups.map((g) => ({id: g.id, label: T(g.name)})),
+        holders: D.places.map((p) => ({id: p.id, group: p.g, label: T(p.n), text: T(p.w)})),
+        statuses: Object.entries(D.access).map(([id, label]) => ({id, label, color: hue()[ACC[id]]})),
+        events: D.events.map((e) => ({year: e.y, label: T(e)})),
+        range: [1500, Y1]
+    });
+
+    const bands = () => ({
+        what: {title: 'What was written down', sub: `${D.docs.length} document types`},
+        where: {title: 'Where it is kept', sub: `${D.places.length} kinds of places`},
+        when: {title: 'When it existed', sub: 'a year is as wide as the number of types alive in it – click a year'}
+    });
+
+    const applyTheme = () => {
+        document.documentElement.dataset.theme = theme;
+    };
+    applyTheme();
+    const atlas = new RecordAtlas($('atlas'), {data: build(), colors: theme, bands: bands()});
+    window.atlas = atlas;
+
+    // ── filters ────────────────────────────────────────────────────────────
+    const F = {country: params.get('country') ?? '', access: params.get('access') ?? '', q: (params.get('q') ?? '').toLowerCase()};
+    const hay = new Map(D.docs.map((d) => [d.id, [d.n.ru, d.n.en, d.w?.ru, d.w?.en, groupName.get(d.g)?.en, groupName.get(d.g)?.ru,
+        ...d.pl.map((p) => `${placeById.get(p)?.n.ru} ${placeById.get(p)?.n.en}`)].join(' ').toLowerCase()]));
+    const passes = (d) => (!F.country || d.cc.includes(F.country)) && (!F.access || d.acc === F.access) && (!F.q || F.q.split(/\s+/).every((w) => hay.get(d.id).includes(w)));
+    const refilter = () => {
+        const any = F.country || F.access || F.q;
+        atlas.setFilter(any ? (r) => passes(docById.get(r.id)) : null);
+        legend();
+    };
+    $('country').innerHTML = '<option value="">All countries</option>' + Object.entries(D.countries).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+    $('access').innerHTML = '<option value="">Any access</option>' + Object.entries(D.access).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+    $('country').value = F.country;
+    $('access').value = F.access;
+    $('q').value = F.q;
+    $('country').addEventListener('change', (e) => { F.country = e.target.value; refilter(); });
+    $('access').addEventListener('change', (e) => { F.access = e.target.value; refilter(); });
+    $('q').addEventListener('input', (e) => { F.q = e.target.value.trim().toLowerCase(); refilter(); });
+
+    const legend = () => {
+        const inView = (id) => D.docs.filter((d) => d.acc === id && passes({...d, acc: id}) && (atlas.getYear() === null || (d.a <= atlas.getYear() && d.b >= atlas.getYear()))).length;
+        $('legend').innerHTML = Object.entries(D.access).map(([id, label]) => `<button data-acc="${id}" class="${F.access === id ? 'on' : F.access ? 'off' : ''}"><i style="background:${hue()[ACC[id]]}"></i>${esc(label)} ${inView(id)}</button>`).join('');
+    };
+    $('legend').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) {
+            F.access = F.access === b.dataset.acc ? '' : b.dataset.acc;
+            $('access').value = F.access;
+            refilter();
+        }
+    });
+
+    atlas.on('yearChange', ({year}) => {
+        $('year').hidden = year === null;
+        $('year').textContent = year === null ? '' : `${year} ✕`;
+        legend();
+    });
+    $('year').addEventListener('click', () => atlas.setYear(null));
+
+    // ── hover tooltip ──────────────────────────────────────────────────────
+    const tip = $('tip');
+    const alive = (y) => D.docs.filter((d) => d.a <= y && d.b >= y).length;
+    atlas.on('hover', (h) => {
+        if (!h) {
+            tip.style.display = 'none';
+            return;
+        }
+        let html = '';
+        if (h.kind === 'record') {
+            const d = docById.get(h.id);
+            html = `<b>${esc(T(d.n))}</b><small>${d.a}–${d.b >= Y1 ? 'today' : d.b} · ${esc(D.access[d.acc])}</small>`;
+        } else if (h.kind === 'holder') {
+            const p = placeById.get(h.id);
+            const n = D.docs.filter((d) => d.pl.includes(p.id)).length;
+            html = `<b>${esc(T(p.n))}</b><small>${esc(T(pgroupName.get(p.g)))} · keeps ${n} document types</small>`;
+        } else if (h.kind === 'year') {
+            html = `<b>${h.year}</b><small>${alive(h.year)} document types existed · click to keep only them</small>`;
+        } else {
+            return void (tip.style.display = 'none');
+        }
+        tip.innerHTML = html;
+        tip.style.display = 'block';
+        const main = $('atlas').getBoundingClientRect();
+        const w = tip.offsetWidth, hh = tip.offsetHeight;
+        tip.style.left = `${Math.min(h.x + 14, main.width - w - 6)}px`;
+        tip.style.top = `${h.y + 18 + hh > main.height ? h.y - hh - 10 : h.y + 18}px`;
+    });
+
+    // ── detail card ────────────────────────────────────────────────────────
+    const card = $('card');
+    const accChip = (id) => `<span class="acc"><i style="background:${hue()[ACC[id]]}"></i>${esc(D.access[id])}</span>`;
+    const showCard = (sel) => {
+        if (!sel) {
+            card.classList.remove('open');
+            return;
+        }
+        if (sel.kind === 'record') {
+            const d = docById.get(sel.id), k = clusterOfGroup.get(d.g);
+            card.innerHTML = `<button class="x" data-close="1" aria-label="Close">✕</button>
+                <div class="kicker" style="color:${hue()[k.id]}">${esc(T(k.name))} · ${esc(T(groupName.get(d.g)))}</div>
+                <h2>${esc(T(d.n))}</h2>
+                <div class="meta"><span>${d.a}–${d.b >= Y1 ? 'today' : d.b}</span>${accChip(d.acc)}<span>${d.cc.map((c) => esc(D.countries[c] ?? c)).join(', ')}</span></div>
+                <p>${esc(T(d.w))}</p>${d.t ? `<div class="tipbox">${esc(T(d.t))}</div>` : ''}
+                <h3>Where it is kept · ${d.pl.length}</h3>
+                <ul>${d.pl.map((id) => placeById.get(id)).filter(Boolean).map((p) => `<li><button data-go="${p.id}"><i style="background:var(--mute)"></i>${esc(T(p.n))}<em>${esc(T(pgroupName.get(p.g)))}</em></button></li>`).join('')}</ul>`;
+        } else {
+            const p = placeById.get(sel.id);
+            const docs = D.docs.filter((d) => d.pl.includes(p.id));
+            card.innerHTML = `<button class="x" data-close="1" aria-label="Close">✕</button>
+                <div class="kicker" style="color:var(--mute)">${esc(T(pgroupName.get(p.g)))}</div>
+                <h2>${esc(T(p.n))}</h2>
+                ${p.w ? `<p>${esc(T(p.w))}</p>` : ''}${p.h ? `<div class="tipbox">${esc(T(p.h))}</div>` : ''}
+                ${p.l.length ? `<h3>Search</h3><ul>${p.l.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a></li>`).join('')}</ul>` : ''}
+                <h3>What it keeps · ${docs.length}</h3>
+                <ul>${docs.map((d) => `<li><button data-go="${d.id}"><i style="background:${hue()[clusterOfGroup.get(d.g).id]}"></i>${esc(T(d.n))}<em>${d.a}–${d.b >= Y1 ? 'today' : d.b}</em></button></li>`).join('')}</ul>`;
+        }
+        card.classList.add('open');
+        card.scrollTop = 0;
+        const pt = atlas.pointOf(sel.id), w = $('atlas').clientWidth;
+        card.classList.toggle('right', !!pt && pt.x < w / 2);
+    };
+    atlas.on('select', (sel) => {
+        showCard(sel);
+        const u = new URL(location.href);
+        if (sel) {
+            u.searchParams.set('select', sel.id);
+        } else {
+            u.searchParams.delete('select');
+        }
+        history.replaceState(null, '', u);
+    });
+    card.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) {
+            return;
+        }
+        if (b.dataset.close) {
+            atlas.select(null);
+        } else if (b.dataset.go) {
+            atlas.select(b.dataset.go).focus(b.dataset.go);
+        }
+    });
+    addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            atlas.select(null);
+        }
+    });
+
+    // ── tools ──────────────────────────────────────────────────────────────
+    $('zin').addEventListener('click', () => atlas.zoomBy(1.6));
+    $('zout').addEventListener('click', () => atlas.zoomBy(1 / 1.6));
+    $('zall').addEventListener('click', () => atlas.resetView());
+    const syncLang = () => {
+        $('lang').textContent = lang === 'en' ? 'RU' : 'EN';
+        document.documentElement.lang = lang;
+    };
+    $('lang').addEventListener('click', () => {
+        lang = lang === 'en' ? 'ru' : 'en';
+        store.set('lang', lang);
+        syncLang();
+        atlas.setData(build());
+        showCard(atlas.getSelection());
+    });
+    $('theme').addEventListener('click', () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        store.set('theme', theme);
+        applyTheme();
+        atlas.setColors(theme).setData(build());
+        legend();
+        showCard(atlas.getSelection());
+    });
+    syncLang();
+
+    // ── start ──────────────────────────────────────────────────────────────
+    refilter();
+    const y = Number(params.get('year'));
+    if (y) {
+        atlas.setYear(y);
+    }
+    const sel = params.get('select');
+    if (sel && (docById.has(sel) || placeById.has(sel))) {
+        atlas.select(sel);
+        if (params.get('fly') === '1') {
+            requestAnimationFrame(() => atlas.focus(sel, 0));
+        }
+    }
+})();
+</script>
+</body>
+</html>
