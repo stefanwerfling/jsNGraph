@@ -659,6 +659,31 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   note that astrology is not a science; `?t=&birth=1991-03-14T07:20&tz=&name=&aspects=&moon=1&select=next|n&play=1&year=&theme=
   light`, `window.cube`).
 
+  `TransitWheel` (canvas 3D, `jsngraph/chart`): a birth chart as a glowing wheel with time as depth (after a "ChartFlow 3D"
+  video, own design). `Camera3D` up 'z': the wheel stands in the x-z plane at y = 0 = the cursor time (ASC on the left,
+  longitude counter-clockwise), the future runs to +y (`span` days over 760 units, the past a short faded tail). Wheel: disc,
+  sign band tinted by element, the 64 Human Design gates (lit by natal and current transit positions), house ring + cusps
+  (AC/MC/DC/IC long), degree ticks, natal planets (spread when crowded) with natal aspect lines (blue harmonious, red tense).
+  Each `WheelBody` (default Moon … Pluto + mean node) has its own radius 106 + 3.8·i; its path = longitude over time at that
+  radius into the depth (fast bodies only about one turn ahead — `reach` —, else ten years of Sun make a coil), glow in dark;
+  month / quarter / year rings with labels; transit hits to the natal points (bodies + asc/mc, all five aspects, Moon and node
+  excluded) computed per calendar-year chunk (samples + hits cached, 48 chunks LRU) and drawn as diamonds, date pills for the
+  next `labels` hits. Text on the wheel through `Camera3DFrame.affine` at ×10 with a 0.1 scale (browsers clamp tiny font
+  sizes; note `ChartSurface.FONT` carries a size — use `FONT_FAMILY` in font strings). Views `setView('angle'|'tunnel'|'side'|
+  'front')` (portrait screens get a flatter angle and more distance; auto-fit until the user moves), `play`/`pause`/`setSpeed`
+  (days per second)/`advance`/`setTime`/`step(±1, body)` (hit to hit), `setSpan`, `setRange`, `select(body)` (line from the
+  centre + dashed lines to natal points within 3°), `info(id)` (position, gate.line + name, house, motion, retrograde, next
+  contacts), `hitsBetween`, `upcoming`, `hitLabel`, `highlight`, `setBodyVisible`, `setAspects`, `setHouseSystem`, `setBirth`,
+  `setPadding`, `bodyPoint`; events `hover` (body/natal/hit, canvas tooltip), `select`, `hitClick`, `natalClick`, `time {passed}`,
+  `playChange`, `viewChange`. Pure `NatalChart`: `julian`, `obliquity`, `gmst`, `houses` (ASC/MC, Placidus by semi-arc
+  iteration, Porphyry above ±66°, Equal, Whole sign), `houseOf`, `gate`/`gateStart` (gate 41 at 2° Aquarius, 5.625° each, six
+  lines), `meanNode`, `format` ("20°59' Gemini", rounds to whole minutes first), `motion`, `longitudeFn`, `aspects` (orbs),
+  `age`; `test/TransitWheel.test.ts`. Example: `examples/chartflow.html` (invented "HALO" and person Mara Lind, b. 11 Feb 1984
+  06:42 Lisbon; date card with age, "now / next" contact pill, planet panel with next contacts / show all, views, settings with
+  body + aspect chips, house system, birth form (9 cities), natal table and an honest note; timeline strip with contact dots
+  (slow movers, or all of the selected body), drag / click to scrub, speed and span steppers, Today / Birth / Reset; Venus on
+  25 Jun 2027 comes out at 20°44' Gemini, gate 45 like the video; `?t=&select=&view=&speed=&span=&theme=light&play=1&birth=
+  1984-02-11T06:42&tz=&city=&name=&settings=1`, `window.wheel`).
   `RecordAtlas` (canvas, `jsngraph/chart`): a catalogue as one zoom map (after the document atlas of
   kravtsovd/agentic-genealogy) — `RecordAtlasData {clusters (label, color, groups), records (group, label, from/to years,
   holders, status, text, image), holderGroups, holders (group, label, text), statuses (colour of the corner dot), events,

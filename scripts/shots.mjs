@@ -30,6 +30,7 @@ const query = {gomera: '?t=95', releases: '?select=lumen@3.0.0', storyboard: '#c
     agentoffice: '?still=1',
     docatlas: '?theme=light&lang=en',
     familytree: '?select=werner',
+    chartflow: '?t=2027-06-25&select=venus',
     warehouse: '?intro=0&fault=1',
     repodiagram: '?select=engine',
     office: '?live=0&t=10:15&select=A3',

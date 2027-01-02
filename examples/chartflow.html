@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>jsNGraph — chart flow</title>
+<style>
+    :root {
+        --bg: #040a2a; --panel: rgba(8, 18, 60, 0.78); --panel2: rgba(14, 30, 90, 0.6); --line: rgba(120, 170, 255, 0.22); --ink: #e8f1ff; --muted: #8aa0d6;
+        --accent: #4fd6ff; --hot: #ff5c7a; --cool: #4aa8ff;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+    }
+    :root[data-theme="light"] { --bg: #f3f6fc; --panel: rgba(255, 255, 255, 0.86); --panel2: rgba(230, 238, 252, 0.9); --line: rgba(40, 70, 140, 0.18); --ink: #18213a; --muted: #5d6c90; --accent: #1f7fd1; color-scheme: light; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; font-size: 13px; }
+    button, input, select { font: inherit; color: inherit; }
+    #wheel { position: fixed; inset: 0; }
+    .glass { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+    /* date */
+    .date { position: fixed; left: 22px; top: 16px; pointer-events: none; }
+    .date .brand { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+    .date .brand a { color: var(--muted); text-decoration: none; }
+    .date .brand a:hover { color: var(--ink); }
+    .date .big { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+    .date .day { font-size: 56px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .date .my { font-size: 17px; font-weight: 700; line-height: 1.15; }
+    .date .sub { margin-top: 6px; color: var(--muted); font-weight: 600; }
+    .date .sub b { color: var(--ink); font-weight: 600; }
+
+    /* event pill */
+    .event { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 10px; border-radius: 20px;
+        white-space: nowrap; cursor: pointer; max-width: calc(100vw - 420px); }
+    .event .g { display: inline-flex; gap: 3px; font-size: 15px; }
+    .event .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+    .event .d { color: var(--muted); font-weight: 600; }
+    .event .tag { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+
+    /* planet panel */
+    .info { position: fixed; left: 22px; top: 150px; width: 290px; padding: 14px 16px 12px; display: none; }
+    .info.open { display: block; }
+    .info .hd { display: flex; align-items: center; gap: 10px; }
+    .info .glyph { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; border: 1.5px solid currentColor; background: rgba(0, 0, 0, .25); }
+    .info h2 { margin: 0; font-size: 17px; }
+    .info .st { color: var(--muted); font-size: 12px; }
+    .info .x { margin-left: auto; border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 16px; }
+    .info dl { display: grid; grid-template-columns: 74px 1fr; gap: 6px 10px; margin: 14px 0 12px; }
+    .info dt { color: var(--muted); }
+    .info dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .info dd small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+    .info h3 { margin: 0 0 6px; font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+    .contact { width: 100%; display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; padding: 6px 6px; border: 0; background: none; border-radius: 8px;
+        text-align: left; cursor: pointer; }
+    .contact:hover { background: var(--panel2); }
+    .contact .ic { display: flex; gap: 4px; font-size: 13px; }
+    .contact .tx { font-size: 12px; line-height: 1.25; }
+    .contact .dt { color: var(--muted); font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .contact.past { opacity: .5; }
+    .more { margin-top: 8px; width: 100%; padding: 7px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; font-weight: 600; }
+    .list { max-height: 260px; overflow: auto; }
+
+    /* tools */
+    .tools { position: fixed; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+    .tools button { width: 34px; height: 34px; border-radius: 9px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: var(--muted); }
+    .tools button:hover, .tools button.on { background: var(--panel2); color: var(--ink); }
+    .tools svg { width: 18px; height: 18px; }
+    .tools hr { width: 22px; border: 0; border-top: 1px solid var(--line); margin: 2px auto; }
+    .views { position: fixed; right: 64px; top: 16px; display: flex; gap: 2px; padding: 4px; }
+    .views button { border: 0; background: none; padding: 6px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; }
+    .views button.on { background: var(--panel2); color: var(--ink); }
+
+    /* settings */
+    .settings { position: fixed; right: 64px; top: 60px; width: 300px; max-height: calc(100vh - 230px); overflow: auto; padding: 14px 16px; display: none; }
+    .settings.open { display: block; }
+    .settings h3 { margin: 12px 0 6px; font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+    .settings h3:first-child { margin-top: 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip { border: 1px solid var(--line); background: none; border-radius: 14px; padding: 4px 9px; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; font-size: 12px; }
+    .chip.off { opacity: .4; }
+    .chip i { width: 8px; height: 8px; border-radius: 50%; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .settings label { display: block; font-size: 11.5px; color: var(--muted); margin: 6px 0 3px; }
+    .settings input, .settings select { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); }
+    .settings .apply { margin-top: 10px; width: 100%; padding: 8px; border-radius: 9px; border: 0; background: var(--accent); color: #031126; font-weight: 700; cursor: pointer; }
+    .natal { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .natal td { padding: 3px 4px; border-bottom: 1px solid var(--line); }
+    .natal td:first-child { width: 22px; text-align: center; }
+    .note { color: var(--muted); font-size: 11.5px; line-height: 1.45; margin: 12px 0 0; }
+
+    /* timeline */
+    .timeline { position: fixed; left: 16px; right: 16px; bottom: 14px; padding: 8px 14px 10px; }
+    .track { position: relative; height: 50px; cursor: ew-resize; touch-action: none; }
+    .track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .ctrl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 4px; }
+    .ctrl .l, .ctrl .r { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .ctrl .r { justify-content: flex-end; flex-wrap: wrap; }
+    .sq { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; display: grid; place-items: center; }
+    .play { display: flex; align-items: center; gap: 8px; }
+    .play button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
+    .play button:hover { background: var(--panel2); }
+    .play .main { width: 42px; height: 42px; background: var(--ink); color: var(--bg); }
+    .play .main:hover { background: var(--accent); }
+    .play svg { width: 16px; height: 16px; }
+    .btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 14px; padding: 4px 11px; cursor: pointer; font-weight: 600; color: var(--ink); }
+    .btn:hover { border-color: var(--accent); }
+    .spd { min-width: 128px; text-align: center; color: var(--ink); }
+
+    @media (max-width: 860px) {
+        .event { top: auto; bottom: 178px; max-width: calc(100vw - 24px); }
+        .views { right: auto; left: 12px; top: 96px; bottom: auto; }
+        .date { left: 14px; top: 10px; }
+        .date .day { font-size: 40px; }
+        .info { left: 8px; right: 8px; width: auto; top: auto; bottom: 178px; max-height: 36vh; overflow: auto; padding: 10px 12px; }
+        .info dl { margin: 8px 0; }
+        .tools { right: 8px; top: 8px; }
+        .settings { right: 8px; left: 8px; width: auto; top: 60px; }
+        .timeline { left: 6px; right: 6px; bottom: 6px; padding: 6px 8px 8px; }
+        .ctrl { grid-template-columns: 1fr; justify-items: center; gap: 4px; }
+        .ctrl .r .btn:nth-child(n+4) { display: none; }
+        .spd { min-width: 110px; }
+    }
+</style>
+</head>
+<body>
+<div id="wheel"></div>
+
+<div class="date">
+    <div class="brand"><a href="index.html">← jsNGraph</a><span>·</span><span>HALO · Chart flow 3D</span></div>
+    <div class="big"><span class="day" id="dDay"></span><span class="my"><span id="dMonth"></span><br><span id="dYear"></span></span></div>
+    <div class="sub"><span id="dWeek"></span> · <b id="dAge"></b> · <span id="dName"></span></div>
+</div>
+
+<div class="event glass" id="event" title="Jump to this contact"><span class="tag" id="eTag"></span><span class="g" id="eGlyph"></span><span class="t" id="eText"></span><span class="d" id="eDate"></span></div>
+
+<aside class="info glass" id="info"></aside>
+
+<div class="views glass" id="views"><button data-view="angle" class="on">Angle</button><button data-view="tunnel">Tunnel</button><button data-view="side">Side</button><button data-view="front">Front</button></div>
+<div class="tools glass">
+    <button id="tSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    <button id="tFull" title="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="tLabels" title="Date pills on / off" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="4"/></svg></button>
+    <button id="tTheme" title="Light / dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <hr>
+    <button id="tIn" title="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="tOut" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+</div>
+<aside class="settings glass" id="settings"></aside>
+
+<div class="timeline glass">
+    <div class="track" id="track"><svg id="tl"></svg></div>
+    <div class="ctrl">
+        <div class="l"><button class="sq" id="spdDown">−</button><span class="spd" id="spd"></span><button class="sq" id="spdUp">+</button></div>
+        <div class="play">
+            <button id="toBirth" title="Back to birth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <button id="prev" title="Previous contact"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+            <button id="playBtn" class="main" title="Play / pause (space)"></button>
+            <button id="next" title="Next contact"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        </div>
+        <div class="r"><button class="btn" id="today">Today</button><button class="btn" id="birthBtn">Birth</button><button class="btn" id="resetView">Reset view</button><button class="btn" id="resetAll">Reset settings</button>
+            <span style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><button class="sq" id="spanDown">−</button><span id="spanLabel" class="spd" style="min-width:108px"></span><button class="sq" id="spanUp">+</button></span></div>
+    </div>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+    const {TransitWheel, NatalChart, TransitMath} = window.JSNGraph;
+    const params = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+    const T = '︎';
+    const DAY = 86400000;
+    // write only what changed: the clock ticks every frame while playing
+    const put = (el, prop, v) => { if (el[prop] !== v) { el[prop] = v; } };
+    const putHtml = (el, html) => { if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } };
+
+    // ── invented person (no real birth data) ──
+    const CITIES = {
+        lisbon: {label: 'Lisbon', lat: 38.72, lon: -9.14}, hamburg: {label: 'Hamburg', lat: 53.55, lon: 9.99}, vienna: {label: 'Vienna', lat: 48.21, lon: 16.37},
+        madrid: {label: 'Madrid', lat: 40.42, lon: -3.70}, oslo: {label: 'Oslo', lat: 59.91, lon: 10.75}, nyc: {label: 'New York', lat: 40.71, lon: -74.01},
+        tokyo: {label: 'Tokyo', lat: 35.68, lon: 139.69}, sydney: {label: 'Sydney', lat: -33.87, lon: 151.21}, saopaulo: {label: 'São Paulo', lat: -23.55, lon: -46.63}
+    };
+    const DEFAULT = {name: 'Mara Lind', birth: '1984-02-11T06:42', tz: 0, city: 'lisbon'};
+    const person = {
+        name: params.get('name') ?? DEFAULT.name, birth: params.get('birth') ?? DEFAULT.birth, tz: Number(params.get('tz') ?? DEFAULT.tz),
+        city: CITIES[params.get('city')] ? params.get('city') : DEFAULT.city
+    };
+    const birthOf = (p) => {
+        const [d, t = '12:00'] = p.birth.split('T');
+        const [Y, M, D] = d.split('-').map(Number), [h, m] = t.split(':').map(Number);
+        const c = CITIES[p.city];
+        return {time: Date.UTC(Y, M - 1, D, h, m) - p.tz * 3600000, lat: c.lat, lon: c.lon, label: p.name};
+    };
+
+    const SPEEDS = [0.25, 0.5, 1, 3, 7, 14, 30, 91, 182, 365];
+    const SPANS = [90, 180, 365, 730, 1825, 3650, 7300];
+    const speedLabel = (d) => d < 1 ? `${Math.round(d * 24)} hours per second` : d === 1 ? '1 day per second' : d === 7 ? '1 week per second' : d === 14 ? '2 weeks per second'
+        : d === 30 ? '1 month per second' : d === 91 ? '3 months per second' : d === 182 ? '6 months per second' : d === 365 ? '1 year per second' : `${d} days per second`;
+    const spanLabel = (d) => d < 365 ? `${Math.round(d / 30)} months in view` : d === 365 ? '1 year in view' : `${Math.round(d / 365)} years in view`;
+
+    let theme = params.get('theme') === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    const t0 = params.get('t') ? Date.parse(params.get('t') + (params.get('t').length <= 10 ? 'T12:00Z' : params.get('t').endsWith('Z') ? '' : 'Z')) : Date.now();
+    let speedIndex = Math.max(0, SPEEDS.indexOf(Number(params.get('speed') ?? 3)));
+    let spanIndex = Math.max(0, SPANS.indexOf(Number(params.get('span') ?? 3650)));
+    const phone = () => innerWidth < 860;
+    const pad = () => phone() ? {top: 80, bottom: 190, left: 0, right: 0} : {top: 70, bottom: 120, left: 0, right: 0};
+
+    const wheel = new TransitWheel($('wheel'), {
+        birth: birthOf(person), time: t0, speed: SPEEDS[speedIndex], span: SPANS[spanIndex], view: params.get('view') ?? 'angle',
+        theme: theme === 'light' ? {background: TransitWheel.LIGHT.background} : {background: TransitWheel.DARK.background}, padding: pad(),
+        hitFormat: (h, b, n) => `${b.label} ${h.aspect} ${n.label}`
+    });
+    window.wheel = wheel;
+    addEventListener('resize', () => wheel.setPadding(pad()));
+
+    const bodies = () => wheel.getBodies();
+    const bodyOf = (id) => bodies().find((b) => b.id === id);
+    const natalOf = (id) => wheel.getNatal().find((n) => n.id === id);
+    const asp = (id) => TransitMath.ASPECTS.find((a) => a.id === id);
+    const aspColor = (id) => id === 'trine' || id === 'sextile' ? 'var(--cool)' : id === 'conjunction' ? 'var(--accent)' : 'var(--hot)';
+    const fmt = new Intl.DateTimeFormat('en', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
+    const glyphs = (h) => {
+        const b = bodyOf(h.body), n = natalOf(h.point);
+        return `<span style="color:${b?.color}">${b?.glyph ?? ''}${T}</span><span style="color:${aspColor(h.aspect)}">${asp(h.aspect)?.glyph ?? ''}${T}</span><span style="color:${n?.color}">${n?.glyph ?? ''}${T}</span>`;
+    };
+
+    // ── date card + event pill ──
+    let eventHit = null;
+    const renderDate = () => {
+        const t = wheel.getTime(), d = new Date(t);
+        put($('dDay'), 'textContent', String(d.getUTCDate()));
+        put($('dMonth'), 'textContent', d.toLocaleString('en', {month: 'long', timeZone: 'UTC'}));
+        put($('dYear'), 'textContent', String(d.getUTCFullYear()));
+        put($('dWeek'), 'textContent', d.toLocaleString('en', {weekday: 'long', timeZone: 'UTC'}));
+        const age = NatalChart.age(wheel.getBirth().time, t);
+        put($('dAge'), 'textContent', age < 0 ? 'before birth' : `${age} years old`);
+        put($('dName'), 'textContent', person.name);
+        // the contact that just happened (≤ 3 days) or the next one
+        const recent = wheel.hitsBetween(t - 3 * DAY, t).pop();
+        const h = recent ?? wheel.upcoming(1)[0] ?? null;
+        eventHit = h;
+        if (h) {
+            put($('eTag'), 'textContent', recent ? 'Now' : 'Next');
+            putHtml($('eGlyph'), glyphs(h));
+            put($('eText'), 'textContent', wheel.hitLabel(h).replace(/ (\w+) /, (m, a) => ` ${a} `));
+            put($('eDate'), 'textContent', fmt.format(h.time));
+        }
+        $('event').style.display = h ? '' : 'none';
+    };
+    $('event').addEventListener('click', () => { if (eventHit) { wheel.pause(); wheel.setTime(eventHit.time); wheel.select(eventHit.body); } });
+
+    // ── planet panel ──
+    let showAll = false;
+    const renderInfo = () => {
+        const id = wheel.getSelection();
+        if (!id) { $('info').classList.remove('open'); return; }
+        const inf = wheel.info(id, wheel.getTime(), showAll ? 14 : 3);
+        if (!inf) { return; }
+        const contact = (h) => `<button class="contact${h.time < wheel.getTime() ? ' past' : ''}" data-t="${h.time}"><span class="ic">${glyphs(h)}</span>`
+            + `<span class="tx">${esc(wheel.hitLabel(h))}${h.passes > 1 ? ` <small style="color:var(--muted)">${h.pass}/${h.passes}</small>` : ''}</span><span class="dt">${fmt.format(h.time)}</span></button>`;
+        const html = `<div class="hd"><span class="glyph" style="color:${inf.color}">${inf.glyph}${T}</span><div><h2>${esc(inf.label)}</h2><div class="st">in transit${inf.retrograde ? ' · retrograde ℞' : ''}</div></div><button class="x" data-close="1">✕</button></div>`
+            + `<dl><dt>Position</dt><dd>${esc(inf.position)}</dd><dt>Gate</dt><dd>${inf.gate.gate}.${inf.gate.line}<small>${esc(inf.gate.name)}</small></dd>`
+            + `<dt>House</dt><dd>${inf.house}</dd><dt>Motion</dt><dd>${inf.motion >= 0 ? '' : '−'}${Math.abs(inf.motion).toFixed(2)}° per day</dd></dl>`
+            + (inf.next.length ? `<h3>Next contacts</h3><div class="${showAll ? 'list' : ''}">${inf.next.map(contact).join('')}</div><button class="more" data-all="1">${showAll ? 'Show fewer' : 'Show all'}</button>`
+                : '<h3>Next contacts</h3><div class="st">The Moon and the node are not tracked for contacts.</div>');
+        putHtml($('info'), html);
+        $('info').classList.add('open');
+    };
+    $('info').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) { return; }
+        if (b.dataset.close) { wheel.select(null); }
+        else if (b.dataset.all) { showAll = !showAll; renderInfo(); }
+        else if (b.dataset.t) { wheel.pause(); wheel.setTime(Number(b.dataset.t)); }
+    });
+    $('info').addEventListener('mouseover', (e) => {
+        const b = e.target.closest('.contact');
+        if (b) { const h = wheel.hitsBetween(Number(b.dataset.t) - 1, Number(b.dataset.t) + 1)[0]; if (h) { wheel.highlight([h.id, h.body, h.point]); } }
+    });
+    $('info').addEventListener('mouseleave', () => wheel.highlight(null));
+
+    // ── timeline ──
+    const FAST = new Set(['sun', 'mercury', 'venus', 'moon']);
+    let tlCache = {key: '', hits: []};
+    const renderTimeline = () => {
+        const svg = $('tl'), w = $('track').clientWidth, h = $('track').clientHeight;
+        if (!w) { return; }
+        const span = wheel.getSpan() * DAY, t = wheel.getTime();
+        const from = t - span * 0.5, to = t + span * 0.5;
+        const x = (ms) => ((ms - from) / (to - from)) * w;
+        // hits of the visible window, refetched only when the window moved a lot
+        const key = `${Math.floor(from / (span / 8))}|${span}|${[...bodies()].map((b) => wheel.isBodyVisible(b.id) ? 1 : 0).join('')}`;
+        if (tlCache.key !== key) { tlCache = {key, hits: wheel.hitsBetween(from - span / 8, to + span / 8)}; }
+        const order = bodies().map((b) => b.id);
+        const sel = wheel.getSelection();
+        let out = `<line x1="0" x2="${w}" y1="${h - 16}" y2="${h - 16}" stroke="var(--line)"/>`;
+        // ticks: years strong, quarters / months faint
+        const monthStep = span / DAY <= 400 ? 1 : span / DAY <= 2200 ? 3 : 6;
+        const d0 = new Date(from);
+        // year labels get room first, month labels only where they fit between them
+        const yearX = [];
+        for (let yy = d0.getUTCFullYear(); Date.UTC(yy, 0, 1) <= to; yy++) { yearX.push(x(Date.UTC(yy, 0, 1))); }
+        const placed = [];
+        for (let i = 0; i < yearX.length; i++) { if (!placed.some((p) => Math.abs(p - yearX[i]) < 30)) { placed.push(yearX[i]); } }
+        for (let y = d0.getUTCFullYear(), m = 0; ; m += monthStep) {
+            const tt = Date.UTC(y, m, 1);
+            if (tt > to) { break; }
+            if (tt < from) { continue; }
+            const X = x(tt).toFixed(1), yr = new Date(tt).getUTCMonth() === 0;
+            const room = yr ? placed.includes(x(tt)) : !placed.some((p) => Math.abs(p - x(tt)) < 30);
+            if (room && !yr) { placed.push(x(tt)); }
+            out += `<line x1="${X}" x2="${X}" y1="${h - 20}" y2="${h - (yr ? 10 : 13)}" stroke="var(--muted)" stroke-opacity="${yr ? .9 : .5}"/>`
+                + (!room ? '' : `<text x="${X}" y="${h - 1}" text-anchor="middle" font-size="${yr ? 11 : 10}" font-weight="${yr ? 700 : 500}" fill="${yr ? 'var(--ink)' : 'var(--muted)'}">${yr ? new Date(tt).getUTCFullYear() : new Date(tt).toLocaleString('en', {month: 'short', timeZone: 'UTC'})}</text>`);
+        }
+        // hits as dots, one faint lane per body
+        for (const hit of tlCache.hits) {
+            if (hit.time < from || hit.time > to || !wheel.isBodyVisible(hit.body)) { continue; }
+            // all contacts of the selected body, else only the slow movers (the fast ones would fill the strip)
+            if (sel ? hit.body !== sel : FAST.has(hit.body)) { continue; }
+            const b = bodyOf(hit.body), lane = order.indexOf(hit.body);
+            out += `<circle cx="${x(hit.time).toFixed(1)}" cy="${4 + lane * 2.6}" r="${hit.time > t ? 2 : 1.5}" fill="${b?.color}" fill-opacity="${hit.time > t ? .95 : .4}"/>`;
+        }
+        // today + birth markers
+        const now = Date.now(), birth = wheel.getBirth().time;
+        if (now > from && now < to) { out += `<line x1="${x(now)}" x2="${x(now)}" y1="0" y2="${h - 16}" stroke="var(--accent)" stroke-dasharray="2 3"/><text x="${x(now) + 4}" y="${h - 22}" font-size="10" fill="var(--accent)">Today</text>`; }
+        if (birth > from && birth < to) { out += `<line x1="${x(birth)}" x2="${x(birth)}" y1="0" y2="${h - 16}" stroke="var(--hot)" stroke-dasharray="2 3"/><text x="${x(birth) + 4}" y="${h - 22}" font-size="10" fill="var(--hot)">Birth</text>`; }
+        // cursor
+        out += `<line x1="${w / 2}" x2="${w / 2}" y1="-4" y2="${h - 12}" stroke="var(--ink)" stroke-width="1.6"/><circle cx="${w / 2}" cy="${h - 16}" r="4.5" fill="var(--ink)"/>`;
+        svg.innerHTML = out;
+    };
+    // drag the track to scrub
+    let scrub = null;
+    $('track').addEventListener('pointerdown', (e) => {
+        scrub = {x: e.clientX, t: wheel.getTime()};
+        $('track').setPointerCapture(e.pointerId);
+        wheel.pause();
+    });
+    $('track').addEventListener('pointermove', (e) => {
+        if (!scrub) { return; }
+        const w = $('track').clientWidth;
+        wheel.setTime(scrub.t - ((e.clientX - scrub.x) / w) * wheel.getSpan() * DAY);
+    });
+    const endScrub = (e) => {
+        if (scrub && Math.abs(e.clientX - scrub.x) < 3) {
+            // click = jump there
+            const r = $('track').getBoundingClientRect();
+            wheel.setTime(scrub.t + ((e.clientX - r.left) / r.width - 0.5) * wheel.getSpan() * DAY);
+        }
+        scrub = null;
+    };
+    $('track').addEventListener('pointerup', endScrub);
+    $('track').addEventListener('pointercancel', () => { scrub = null; });
+
+    // ── controls ──
+    const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+    const syncControls = () => {
+        putHtml($('playBtn'), wheel.playing ? PAUSE : PLAY);
+        put($('spd'), 'textContent', speedLabel(SPEEDS[speedIndex]));
+        put($('spanLabel'), 'textContent', spanLabel(SPANS[spanIndex]));
+        document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === wheel.getView()));
+    };
+    $('playBtn').addEventListener('click', () => wheel.playing ? wheel.pause() : wheel.play());
+    $('next').addEventListener('click', () => { wheel.pause(); wheel.step(1, wheel.getSelection() ?? undefined); });
+    $('prev').addEventListener('click', () => { wheel.pause(); wheel.step(-1, wheel.getSelection() ?? undefined); });
+    $('toBirth').addEventListener('click', () => { wheel.pause(); wheel.setTime(wheel.getBirth().time); });
+    $('birthBtn').addEventListener('click', () => { wheel.pause(); wheel.setTime(wheel.getBirth().time); });
+    $('today').addEventListener('click', () => { wheel.pause(); wheel.setTime(Date.now()); });
+    $('spdUp').addEventListener('click', () => { speedIndex = Math.min(SPEEDS.length - 1, speedIndex + 1); wheel.setSpeed(SPEEDS[speedIndex]); syncControls(); });
+    $('spdDown').addEventListener('click', () => { speedIndex = Math.max(0, speedIndex - 1); wheel.setSpeed(SPEEDS[speedIndex]); syncControls(); });
+    $('spanUp').addEventListener('click', () => { spanIndex = Math.min(SPANS.length - 1, spanIndex + 1); wheel.setSpan(SPANS[spanIndex]); syncControls(); renderTimeline(); });
+    $('spanDown').addEventListener('click', () => { spanIndex = Math.max(0, spanIndex - 1); wheel.setSpan(SPANS[spanIndex]); syncControls(); renderTimeline(); });
+    $('resetView').addEventListener('click', () => wheel.resetView());
+    $('resetAll').addEventListener('click', () => {
+        speedIndex = SPEEDS.indexOf(3); spanIndex = SPANS.indexOf(3650);
+        wheel.setSpeed(3).setSpan(3650).setLabels(4).select(null).setView('angle');
+        for (const b of bodies()) { wheel.setBodyVisible(b.id, true); }
+        wheel.setAspects(TransitMath.ASPECTS.map((a) => a.id)).setHouseSystem('placidus');
+        $('tLabels').classList.add('on');
+        syncControls(); renderSettings(); renderTimeline();
+    });
+    $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { wheel.setView(b.dataset.view); syncControls(); } });
+    $('tIn').addEventListener('click', () => wheel.zoomBy(0.8));
+    $('tOut').addEventListener('click', () => wheel.zoomBy(1.25));
+    $('tLabels').addEventListener('click', () => { const on = !$('tLabels').classList.contains('on'); $('tLabels').classList.toggle('on', on); wheel.setLabels(on ? 4 : 0); });
+    $('tFull').addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); });
+    $('tTheme').addEventListener('click', () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        wheel.setTheme({background: theme === 'light' ? TransitWheel.LIGHT.background : TransitWheel.DARK.background});
+        renderSettings();
+    });
+    $('tSettings').addEventListener('click', () => { $('settings').classList.toggle('open'); $('tSettings').classList.toggle('on', $('settings').classList.contains('open')); });
+
+    // ── settings: bodies, aspects, houses, birth data, natal table ──
+    let aspectsOn = new Set(TransitMath.ASPECTS.map((a) => a.id));
+    const renderSettings = () => {
+        const hs = wheel.getHouses();
+        const natal = wheel.getNatal();
+        const d = new Date(wheel.getBirth().time + person.tz * 3600000);
+        $('settings').innerHTML = '<h3>Transiting bodies</h3><div class="chips">'
+            + bodies().map((b) => `<button class="chip${wheel.isBodyVisible(b.id) ? '' : ' off'}" data-body="${b.id}"><i style="background:${b.color}"></i>${b.glyph}${T} ${esc(b.label)}</button>`).join('') + '</div>'
+            + '<h3>Contacts</h3><div class="chips">' + TransitMath.ASPECTS.map((a) => `<button class="chip${aspectsOn.has(a.id) ? '' : ' off'}" data-asp="${a.id}"><span style="color:${aspColor(a.id)}">${a.glyph}${T}</span> ${a.id}</button>`).join('') + '</div>'
+            + `<h3>Houses</h3><select id="hsys">${['placidus', 'porphyry', 'equal', 'whole'].map((s) => `<option value="${s}" ${hs.system === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}${s === 'whole' ? ' sign' : ''}</option>`).join('')}</select>`
+            + `<h3>Birth data</h3><form id="bform"><label>Name</label><input name="name" value="${esc(person.name)}"><div class="row"><div><label>Date</label><input name="date" type="date" value="${d.toISOString().slice(0, 10)}"></div>`
+            + `<div><label>Time (local)</label><input name="time" type="time" value="${d.toISOString().slice(11, 16)}"></div></div><div class="row"><div><label>UTC offset, h</label><input name="tz" type="number" step="0.5" value="${person.tz}"></div>`
+            + `<div><label>Place</label><select name="city">${Object.entries(CITIES).map(([k, c]) => `<option value="${k}" ${k === person.city ? 'selected' : ''}>${c.label}</option>`).join('')}</select></div></div><button class="apply">Recalculate chart</button></form>`
+            + `<h3>Natal chart · ${hs.system}</h3><table class="natal">${natal.map((n) => `<tr><td style="color:${n.color}">${n.glyph}${T}</td><td>${esc(n.label)}</td><td>${esc(NatalChart.format(n.longitude))}</td><td>${n.id === 'asc' || n.id === 'mc' ? '' : 'H' + n.house}</td><td>${n.gate.gate}.${n.gate.line}</td></tr>`).join('')}</table>`
+            + '<p class="note">Made-up person, computed positions: a simplified ephemeris (about a minute of arc for the Sun, a few for the planets), tropical zodiac, mean node. Astrology and Human Design are not science; this is a drawing of where the planets are.</p>';
+    };
+    $('settings').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) { return; }
+        if (b.dataset.body) { wheel.setBodyVisible(b.dataset.body, !wheel.isBodyVisible(b.dataset.body)); b.classList.toggle('off'); renderTimeline(); }
+        if (b.dataset.asp) {
+            if (aspectsOn.has(b.dataset.asp)) { aspectsOn.delete(b.dataset.asp); } else { aspectsOn.add(b.dataset.asp); }
+            wheel.setAspects([...aspectsOn]); b.classList.toggle('off'); tlCache.key = ''; renderTimeline(); renderInfo(); renderDate();
+        }
+    });
+    $('settings').addEventListener('change', (e) => { if (e.target.id === 'hsys') { wheel.setHouseSystem(e.target.value); renderSettings(); renderInfo(); } });
+    $('settings').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        person.name = String(f.get('name')).trim() || DEFAULT.name;
+        person.birth = `${f.get('date')}T${f.get('time') || '12:00'}`;
+        person.tz = Number(f.get('tz')) || 0;
+        person.city = String(f.get('city'));
+        wheel.setBirth(birthOf(person));
+        tlCache.key = '';
+        renderSettings(); renderDate(); renderInfo(); renderTimeline();
+    });
+
+    // ── wiring ──
+    let raf = 0;
+    wheel.on('time', () => {
+        if (raf) { return; }
+        raf = requestAnimationFrame(() => { raf = 0; renderDate(); renderInfo(); renderTimeline(); });
+    });
+    wheel.on('playChange', syncControls);
+    wheel.on('select', () => { showAll = false; renderInfo(); renderTimeline(); });
+    wheel.on('hitClick', ({hit}) => { wheel.pause(); wheel.setTime(hit.time); wheel.select(hit.body); });
+    wheel.on('viewChange', () => {});
+    addEventListener('keydown', (e) => {
+        if (e.target.closest('input, select, textarea')) { return; }
+        if (e.key === ' ') { e.preventDefault(); wheel.playing ? wheel.pause() : wheel.play(); }
+        else if (e.key === 'ArrowRight') { wheel.pause(); wheel.step(1, wheel.getSelection() ?? undefined); }
+        else if (e.key === 'ArrowLeft') { wheel.pause(); wheel.step(-1, wheel.getSelection() ?? undefined); }
+        else if (e.key === 'Escape') { wheel.select(null); }
+    });
+    addEventListener('resize', renderTimeline);
+
+    syncControls();
+    renderSettings();
+    renderDate();
+    renderTimeline();
+    if (params.get('select')) { wheel.select(params.get('select')); }
+    if (params.get('settings') === '1') { $('tSettings').click(); }
+    if (params.get('play') === '1') { wheel.play(); }
+})();
+</script>
+</body>
+</html>

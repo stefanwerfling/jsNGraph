@@ -183,6 +183,12 @@ export { TransitCube } from './chart/TransitCube';
 export type { TransitCubeOptions, TransitCubeEvents, TransitCubeColors, TransitBody, TransitNatal } from './chart/TransitCube';
 export { TransitMath } from './chart/TransitMath';
 export type { TransitAspect, TransitSeries, TransitPoint, TransitHit } from './chart/TransitMath';
+export { TransitWheel } from './chart/TransitWheel';
+export type {
+    TransitWheelOptions, TransitWheelEvents, TransitWheelColors, TransitWheelView, WheelBirth, WheelBody, WheelNatal, WheelInfo, WheelHoverKind
+} from './chart/TransitWheel';
+export { NatalChart } from './chart/NatalChart';
+export type { HouseSystem, NatalHouses, NatalGate, NatalAspect } from './chart/NatalChart';
 export { Ephemeris } from './chart/Ephemeris';
 export type { EphemerisBody } from './chart/Ephemeris';
 export { RecordAtlas } from './chart/RecordAtlas';
