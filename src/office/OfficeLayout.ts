@@ -10,14 +10,30 @@ export interface OfficePartBox {
 export interface OfficeWallPiece {
     room: string;
     box: OfficeBox;
+    side?: OfficeSide;
+    /** Drawn as a glass partition. */
+    glass?: boolean;
 }
 
-/** One drawn piece of a prop: a box, an upright cylinder (inscribed in the box), a leaf tuft or a flat rug. */
+/** One straight edge of the building outline with its outer wall box. */
+export interface OfficeOuterEdge {
+    index: number;
+    /** Which way the wall sits: 'n' = on a +y edge (its inner face looks towards −y), like `OfficeWallItem.side`. */
+    side: OfficeSide;
+    /** Fixed coordinate of the edge (y for n/s, x for w/e) and its range along the other axis. */
+    c: number;
+    u0: number;
+    u1: number;
+    box: OfficeBox;
+}
+
+/** One drawn piece of a prop: a box, an upright cylinder (inscribed in the box), a leaf tuft, a flat rug or a glowing ring (box = its circle at z0). */
 export interface OfficePropPart {
-    shape: 'box' | 'cylinder' | 'leaves' | 'rug';
+    shape: 'box' | 'cylinder' | 'leaves' | 'rug' | 'ring';
     box: OfficeBox;
     /** Colour role: the renderer maps it to a theme colour or the prop's `color`. */
-    role: 'main' | 'cushion' | 'wood' | 'metal' | 'pot' | 'leaf' | 'shade' | 'book' | 'seat' | 'dark';
+    role: 'main' | 'cushion' | 'wood' | 'metal' | 'pot' | 'leaf' | 'shade' | 'book' | 'seat' | 'dark'
+        | 'accent' | 'glow' | 'light' | 'field' | 'cork' | 'note' | 'paint';
     /** Index within the role (book colours, leaf seeds). */
     n?: number;
 }
@@ -97,8 +113,13 @@ export class OfficeLayout {
     public static walls(room: Readonly<OfficeRoom>, height = 1.1): OfficeWallPiece[] {
         const t = OfficeLayout.WALL, out: OfficeWallPiece[] = [];
         const sides: Array<[OfficeSide, number]> = [['s', room.w], ['n', room.w], ['w', room.h], ['e', room.h]];
+        const has = room.walls === undefined || room.walls === true ? null : room.walls === false ? [] : room.walls;
 
+        height = room.wallHeight ?? height;
         for (const [side, len] of sides) {
+            if (has !== null && !has.includes(side)) {
+                continue;
+            }
             const gaps = (room.doors ?? []).filter((g) => g.side === side)
                 .map((g) => [Math.max(0, g.at), Math.min(len, g.at + (g.width ?? 0.9))] as [number, number])
                 .sort((a, b) => a[0] - b[0]);
@@ -128,11 +149,122 @@ export class OfficeLayout {
                         continue;
                     }
                 }
-                out.push({room: room.id, box});
+                out.push({room: room.id, box, side, ...(room.glass?.includes(side) ? {glass: true} : {})});
             }
         }
 
         return out;
+    }
+
+    /** Building outline: the plan's polygon without repeated / collinear corners, counter-clockwise; default the rectangle. */
+    public static outline(plan: Readonly<OfficePlan>): OfficePoint[] {
+        const src = plan.outline && plan.outline.length >= 3 ? plan.outline
+            : [{x: 0, y: 0}, {x: plan.width, y: 0}, {x: plan.width, y: plan.depth}, {x: 0, y: plan.depth}];
+        let pts = src.map((p) => ({x: p.x, y: p.y})).filter((p, i, a) => {
+            const q = a[(i + a.length - 1) % a.length]!;
+
+            return Math.abs(p.x - q.x) > 1e-9 || Math.abs(p.y - q.y) > 1e-9;
+        });
+
+        pts = pts.filter((p, i, a) => {
+            const q = a[(i + a.length - 1) % a.length]!, r = a[(i + 1) % a.length]!;
+
+            return Math.abs((p.x - q.x) * (r.y - p.y) - (p.y - q.y) * (r.x - p.x)) > 1e-9;
+        });
+
+        let area = 0;
+
+        pts.forEach((p, i) => {
+            const q = pts[(i + 1) % pts.length]!;
+
+            area += p.x * q.y - q.x * p.y;
+        });
+
+        return area < 0 ? pts.reverse() : pts;
+    }
+
+    /** True when `p` lies inside the building outline. */
+    public static inOutline(plan: Readonly<OfficePlan>, p: OfficePoint): boolean {
+        return OfficeLayout.inPolygon(OfficeLayout.outline(plan), p);
+    }
+
+    public static inPolygon(poly: ReadonlyArray<OfficePoint>, p: OfficePoint): boolean {
+        let inside = false;
+
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const a = poly[i]!, b = poly[j]!;
+
+            if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
+                inside = !inside;
+            }
+        }
+
+        return inside;
+    }
+
+    /**
+     * Outer wall boxes along every axis-parallel outline edge (slanted edges are
+     * skipped), outside the floor. At convex corners the n/s walls reach round
+     * the corner, at concave ones the w/e walls stop short, so boxes never
+     * overlap (the painter order needs separable boxes).
+     */
+    public static outerEdges(plan: Readonly<OfficePlan>): OfficeOuterEdge[] {
+        const pts = OfficeLayout.outline(plan), n = pts.length;
+        const t = plan.outerWalls?.thickness ?? 0.18, H = plan.outerWalls?.height ?? 2.6;
+        const dir = (i: number): OfficePoint => {
+            const a = pts[(i + n) % n]!, b = pts[(i + 1 + n) % n]!;
+
+            return {x: b.x - a.x, y: b.y - a.y};
+        };
+        const convex = (i: number): boolean => {
+            const d1 = dir(i - 1), d2 = dir(i);
+
+            return d1.x * d2.y - d1.y * d2.x > 0;
+        };
+        const out: OfficeOuterEdge[] = [];
+
+        for (let i = 0; i < n; i++) {
+            const a = pts[i]!, b = pts[(i + 1) % n]!, d = dir(i);
+            const horizontal = Math.abs(d.y) < 1e-9, vertical = Math.abs(d.x) < 1e-9;
+
+            if (!horizontal && !vertical) {
+                continue;
+            }
+
+            // counter-clockwise: the inside is on the left (−d.y, d.x)
+            const inward = {x: -d.y, y: d.x};
+            const side: OfficeSide = horizontal ? (inward.y < 0 ? 'n' : 's') : (inward.x > 0 ? 'w' : 'e');
+            const lowFirst = horizontal ? a.x < b.x : a.y < b.y;
+            const cLow = lowFirst ? convex(i) : convex(i + 1), cHigh = lowFirst ? convex(i + 1) : convex(i);
+            const u0 = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), u1 = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+            let box: OfficeBox;
+
+            if (horizontal) {
+                const y0 = side === 'n' ? a.y : a.y - t;
+
+                box = {x0: u0 - (cLow ? t : 0), x1: u1 + (cHigh ? t : 0), y0, y1: y0 + t, z0: -0.25, z1: H};
+            } else {
+                const x0 = side === 'e' ? a.x : a.x - t;
+
+                box = {x0, x1: x0 + t, y0: u0 + (cLow ? 0 : t), y1: u1 - (cHigh ? 0 : t), z0: -0.25, z1: H};
+                if (box.y1 - box.y0 < 1e-6) {
+                    continue;
+                }
+            }
+            out.push({index: i, side, c: horizontal ? a.y : a.x, u0, u1, box});
+        }
+
+        return out;
+    }
+
+    /** True when the camera at `eye` (floor coords) looks at the inner face of that outline edge's wall. */
+    public static edgeFacesEye(edge: Readonly<OfficeOuterEdge>, eye: Readonly<OfficePoint>): boolean {
+        switch (edge.side) {
+            case 'n': return eye.y < edge.c;
+            case 's': return eye.y > edge.c;
+            case 'w': return eye.x > edge.c;
+            default: return eye.x < edge.c;
+        }
     }
 
     /** Table (and chairs around it) of a meeting room or kitchen. */
@@ -167,7 +299,10 @@ export class OfficeLayout {
         const size: Record<OfficeProp['kind'], [number, number, number]> = {
             plant: [0.5, 0.5, 1.1], sofa: [2.2, 0.9, 0.82], printer: [0.6, 0.5, 1.0], column: [0.5, 0.5, 1.4],
             locker: [1.6, 0.45, 1.6], table: [1.2, 0.8, 0.74], lamp: [0.44, 0.44, 1.7], shelf: [1.6, 0.4, 1.05],
-            pouf: [0.6, 0.6, 0.4], coffee: [0.8, 0.8, 0.42], meeting: [3.2, 1.1, 0.74], rug: [3, 2, 0.01]
+            pouf: [0.6, 0.6, 0.4], coffee: [0.8, 0.8, 0.42], meeting: [3.2, 1.1, 0.74], rug: [3, 2, 0.01],
+            armchair: [0.9, 0.85, 0.8], foosball: [1.4, 0.75, 0.95], counter: [2.4, 0.62, 0.92], cone: [0.34, 0.34, 0.5],
+            ladder: [0.6, 0.5, 1.9], barrier: [1.8, 0.35, 1.0], paint: [0.7, 0.35, 0.26], bench: [1.6, 0.42, 0.46],
+            screen: [1.5, 0.4, 1.75], board: [1.4, 0.4, 1.75], hub: [3.2, 3.2, 0.95]
         };
 
         return size[kind];
@@ -292,6 +427,134 @@ export class OfficeLayout {
             }
             case 'rug':
                 return [{shape: 'rug', role: 'main', box: box(x0, x1, y0, y1, 0, 0.004)}];
+            case 'armchair': {
+                const hw = along / 2, hd = depth / 2;
+
+                return [
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -hd, hd, 0.08, 0.42)},
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -hd, -hd + 0.2, 0.42, 0.8)},
+                    {shape: 'box', role: 'main', box: local(-hw, -hw + 0.16, -hd + 0.2, hd, 0.42, 0.58)},
+                    {shape: 'box', role: 'main', box: local(hw - 0.16, hw, -hd + 0.2, hd, 0.42, 0.58)}
+                ];
+            }
+            case 'foosball': {
+                const hw = along / 2, hd = depth / 2;
+                const out: OfficePropPart[] = [];
+
+                for (const u of [-hw + 0.06, hw - 0.12]) {
+                    for (const v of [-hd + 0.06, hd - 0.12]) {
+                        out.push({shape: 'box', role: 'dark', box: local(u, u + 0.06, v, v + 0.06, 0, 0.6)});
+                    }
+                }
+                out.push({shape: 'box', role: 'main', box: local(-hw, hw, -hd, hd, 0.6, 0.86)});
+                out.push({shape: 'box', role: 'field', box: local(-hw + 0.06, hw - 0.06, -hd + 0.06, hd - 0.06, 0.86, 0.865)});
+                for (let i = 0; i < 6; i++) {
+                    const u = -hw + 0.18 + i * (along - 0.36) / 5;
+
+                    out.push({shape: 'box', role: 'metal', box: local(u - 0.015, u + 0.015, -hd - 0.12, hd + 0.12, 0.9, 0.93)});
+                }
+
+                return out;
+            }
+            case 'counter': {
+                const hw = along / 2, hd = depth / 2;
+
+                return [
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -hd, hd - 0.04, 0, 0.86)},
+                    {shape: 'box', role: 'accent', box: local(-hw, hw, -hd, hd, 0.86, 0.92)},
+                    {shape: 'box', role: 'dark', box: local(-hw + 0.25, -hw + 0.75, -hd + 0.1, hd - 0.12, 0.92, 0.93)},
+                    {shape: 'cylinder', role: 'metal', box: local(hw - 0.5, hw - 0.3, -0.1, 0.1, 0.92, 1.12)}
+                ];
+            }
+            case 'cone':
+                return [
+                    {shape: 'box', role: 'dark', box: box(cx - 0.16, cx + 0.16, cy - 0.16, cy + 0.16, 0, 0.03)},
+                    {shape: 'cylinder', role: 'main', box: cyl(0.13, 0.03, 0.2)},
+                    {shape: 'cylinder', role: 'light', box: cyl(0.1, 0.2, 0.31)},
+                    {shape: 'cylinder', role: 'main', box: cyl(0.07, 0.31, 0.48)}
+                ];
+            case 'ladder': {
+                const hw = along / 2, H = 1.9;
+                const out: OfficePropPart[] = [
+                    {shape: 'box', role: 'main', box: local(-hw, -hw + 0.05, -0.05, 0.05, 0, H)},
+                    {shape: 'box', role: 'main', box: local(hw - 0.05, hw, -0.05, 0.05, 0, H)}
+                ];
+
+                for (let z = 0.3; z < H - 0.1; z += 0.3) {
+                    out.push({shape: 'box', role: 'main', box: local(-hw + 0.05, hw - 0.05, -0.025, 0.025, z, z + 0.04)});
+                }
+
+                return out;
+            }
+            case 'barrier': {
+                const hw = along / 2;
+                const out: OfficePropPart[] = [
+                    {shape: 'box', role: 'metal', box: local(-hw + 0.1, -hw + 0.16, -0.03, 0.03, 0, 0.95)},
+                    {shape: 'box', role: 'metal', box: local(hw - 0.16, hw - 0.1, -0.03, 0.03, 0, 0.95)},
+                    {shape: 'box', role: 'dark', box: local(-hw + 0.02, -hw + 0.24, -0.14, 0.14, 0, 0.04)},
+                    {shape: 'box', role: 'dark', box: local(hw - 0.24, hw - 0.02, -0.14, 0.14, 0, 0.04)},
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -0.03, 0.03, 0.62, 0.92)}
+                ];
+
+                for (let u = -hw + 0.2; u < hw - 0.2; u += 0.4) {
+                    out.push({shape: 'box', role: 'dark', box: local(u, u + 0.14, 0.03, 0.035, 0.66, 0.88)});
+                }
+
+                return out;
+            }
+            case 'paint':
+                return [0, 1, 2].flatMap((i) => {
+                    const u = (i - 1) * 0.22;
+
+                    return [{shape: 'cylinder', role: 'paint', n: i, box: local(u - 0.1, u + 0.1, -0.1, 0.1, 0, 0.24)} as OfficePropPart];
+                });
+            case 'bench': {
+                const hw = along / 2, hd = depth / 2;
+
+                return [
+                    {shape: 'box', role: 'metal', box: local(-hw + 0.1, -hw + 0.16, -hd + 0.05, hd - 0.05, 0, 0.4)},
+                    {shape: 'box', role: 'metal', box: local(hw - 0.16, hw - 0.1, -hd + 0.05, hd - 0.05, 0, 0.4)},
+                    {shape: 'box', role: 'main', box: local(-hw, hw, -hd, hd, 0.4, 0.46)}
+                ];
+            }
+            case 'screen': {
+                const hw = along / 2;
+
+                return [
+                    {shape: 'box', role: 'metal', box: local(-0.3, 0.3, -0.18, 0.18, 0, 0.04)},
+                    {shape: 'box', role: 'metal', box: local(-0.04, 0.04, -0.04, 0.04, 0.04, 0.8)},
+                    {shape: 'box', role: 'dark', box: local(-hw, hw, -0.05, 0.03, 0.75, 1.75)},
+                    {shape: 'box', role: 'glow', box: local(-hw + 0.05, hw - 0.05, 0.03, 0.04, 0.8, 1.7)}
+                ];
+            }
+            case 'board': {
+                const hw = along / 2;
+                const out: OfficePropPart[] = [
+                    {shape: 'box', role: 'metal', box: local(-hw + 0.1, -hw + 0.15, -0.15, 0.15, 0, 0.75)},
+                    {shape: 'box', role: 'metal', box: local(hw - 0.15, hw - 0.1, -0.15, 0.15, 0, 0.75)},
+                    {shape: 'box', role: 'cork', box: local(-hw, hw, -0.03, 0.03, 0.7, 1.65)}
+                ];
+                let n = 0;
+
+                for (let z = 0.8; z < 1.5; z += 0.26) {
+                    for (let u = -hw + 0.1; u < hw - 0.2; u += 0.27) {
+                        out.push({shape: 'box', role: 'note', n: n++, box: local(u, u + 0.18, 0.03, 0.036, z, z + 0.18)});
+                    }
+                }
+
+                return out;
+            }
+            case 'hub': {
+                const r = (x1 - x0) / 2;
+
+                return [
+                    {shape: 'ring', role: 'glow', box: cyl(r * 0.98, 0.01, 0.01)},
+                    {shape: 'ring', role: 'glow', box: cyl(r * 0.78, 0.01, 0.01)},
+                    {shape: 'cylinder', role: 'dark', box: cyl(r * 0.42, 0, 0.72)},
+                    {shape: 'cylinder', role: 'dark', box: cyl(r * 0.47, 0.72, 0.78)},
+                    {shape: 'ring', role: 'glow', box: cyl(r * 0.44, 0.785, 0.785)}
+                ];
+            }
             default:
                 return [{shape: 'box', role: p.kind === 'printer' ? 'dark' : 'wood', box: b}];
         }
@@ -422,6 +685,22 @@ export class OfficeLayout {
             const b = OfficeLayout.propBox(p);
 
             mark(b.x0, b.y0, b.x1, b.y1);
+        }
+        if (plan.outline && plan.outline.length >= 3) {
+            const poly = OfficeLayout.outline(plan);
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!OfficeLayout.inPolygon(poly, {x: (c + 0.5) * cell, y: (r + 0.5) * cell})) {
+                        blocked[r * cols + c] = 1;
+                    }
+                }
+            }
+            poly.forEach((a, i) => {
+                const b = poly[(i + 1) % poly.length]!;
+
+                mark(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y));
+            });
         }
         for (let c = 0; c < cols; c++) {
             blocked[c] = 1;
@@ -564,7 +843,9 @@ export class OfficeLayout {
 
     /** Floor extent of everything in the plan. */
     public static bounds(plan: Readonly<OfficePlan>): {x0: number; y0: number; x1: number; y1: number} {
-        return {x0: 0, y0: 0, x1: plan.width, y1: plan.depth};
+        const pts = OfficeLayout.outline(plan);
+
+        return {x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y))};
     }
 
     /** True when the straight line a → b crosses no blocked cell (sampled at a quarter cell). */

@@ -243,3 +243,89 @@ describe('OfficeLayout diorama parts', () => {
         expect(at(2, 5)).toBe(1);
     });
 });
+
+describe('OfficeLayout outline and rooms', () => {
+    // a centre block with two lower wings, given clockwise on purpose
+    const winged = (): OfficePlan => ({
+        width: 28, depth: 20, entrance: {x: 14, y: 0.5}, desks: [], outerWalls: {height: 2.7},
+        outline: [{x: 0, y: 0}, {x: 0, y: 13}, {x: 7.5, y: 13}, {x: 7.5, y: 20}, {x: 21, y: 20}, {x: 21, y: 11.5}, {x: 28, y: 11.5}, {x: 28, y: 0}]
+    });
+
+    it('normalises the outline and builds separable outer walls', () => {
+        const p = winged();
+        const pts = OfficeLayout.outline(p);
+        let area = 0;
+
+        pts.forEach((a, i) => {
+            const b = pts[(i + 1) % pts.length]!;
+
+            area += a.x * b.y - b.x * a.y;
+        });
+        expect(area).toBeGreaterThan(0);
+        expect(OfficeLayout.inOutline(p, {x: 3, y: 15})).toBe(false);
+        expect(OfficeLayout.inOutline(p, {x: 14, y: 18})).toBe(true);
+        expect(OfficeLayout.bounds(p)).toEqual({x0: 0, y0: 0, x1: 28, y1: 20});
+
+        const edges = OfficeLayout.outerEdges(p);
+
+        expect(edges).toHaveLength(8);
+        expect(edges.filter((e) => e.side === 'n').map((e) => e.c).sort((a, b) => a - b)).toEqual([11.5, 13, 20]);
+        // no two wall boxes overlap (painter order needs it)
+        for (let i = 0; i < edges.length; i++) {
+            for (let j = i + 1; j < edges.length; j++) {
+                const a = edges[i]!.box, b = edges[j]!.box;
+                const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1e-6;
+
+                expect(overlap).toBe(false);
+            }
+        }
+        // the wing's back wall is seen from the front, the centre's west wall from inside the centre
+        const wingBack = edges.find((e) => e.side === 'n' && e.c === 13)!;
+        const centreWest = edges.find((e) => e.side === 'w' && e.c === 7.5)!;
+
+        expect(OfficeLayout.edgeFacesEye(wingBack, {x: 3, y: -20})).toBe(true);
+        expect(OfficeLayout.edgeFacesEye(centreWest, {x: 14, y: -20})).toBe(true);
+        expect(OfficeLayout.edgeFacesEye(centreWest, {x: 3, y: -20})).toBe(false);
+    });
+
+    it('keeps walks inside the outline', () => {
+        const g = OfficeLayout.grid(winged());
+        const cellOf = (x: number, y: number): number => g.blocked[Math.floor(y / g.cell) * g.cols + Math.floor(x / g.cell)]!;
+
+        expect(cellOf(3, 16)).toBe(1);
+        expect(cellOf(14, 16)).toBe(0);
+
+        const route = OfficeLayout.route(g, {x: 2, y: 11}, {x: 25, y: 10});
+
+        for (const q of route) {
+            expect(OfficeLayout.inOutline(winged(), q)).toBe(true);
+        }
+    });
+
+    it('builds room walls only on the asked sides, glass marked', () => {
+        const walls = OfficeLayout.walls({id: 'r', label: '', x: 0, y: 0, w: 4, h: 3, walls: ['s', 'e'], glass: ['s'], wallHeight: 2, doors: [{side: 's', at: 1, width: 1}]});
+
+        expect(new Set(walls.map((w) => w.side))).toEqual(new Set(['s', 'e']));
+        expect(walls.filter((w) => w.side === 's').every((w) => w.glass)).toBe(true);
+        expect(walls.filter((w) => w.side === 's')).toHaveLength(2);
+        expect(walls.every((w) => w.box.z1 === 2)).toBe(true);
+        expect(OfficeLayout.walls({id: 'o', label: '', x: 0, y: 0, w: 4, h: 3, walls: false})).toHaveLength(0);
+    });
+
+    it('draws the new props from parts inside their box', () => {
+        for (const kind of ['armchair', 'foosball', 'counter', 'cone', 'ladder', 'barrier', 'paint', 'bench', 'screen', 'board', 'hub'] as const) {
+            const p = {kind, x: 5, y: 5, facing: 90 as const};
+            const parts = OfficeLayout.propParts(p);
+            const b = OfficeLayout.propBox(p);
+
+            expect(parts.length).toBeGreaterThan(0);
+            for (const part of parts) {
+                expect(part.box.x0).toBeGreaterThanOrEqual(b.x0 - 0.25);
+                expect(part.box.x1).toBeLessThanOrEqual(b.x1 + 0.25);
+                expect(part.box.y0).toBeGreaterThanOrEqual(b.y0 - 0.25);
+                expect(part.box.y1).toBeLessThanOrEqual(b.y1 + 0.25);
+            }
+        }
+        expect(OfficeLayout.propParts({kind: 'hub', x: 0, y: 0}).some((p) => p.shape === 'ring')).toBe(true);
+    });
+});

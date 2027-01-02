@@ -59,4 +59,23 @@ describe('OfficeFloor', () => {
         f.setTheme('light');
         f.destroy();
     });
+    it('keeps standing people, reports screen points and frames', async () => {
+        const f = make();
+        const frames: number[] = [];
+
+        f.on('frame', (e) => frames.push(e.time));
+        const walked = f.walk({...occ, beacon: '#f5b82e'}, {from: {x: 1, y: 1}, to: {x: 9, y: 6}, stay: true});
+
+        f.advance(30);
+        await walked;
+        expect(f.getPeople()).toEqual([expect.objectContaining({id: 'ana', walking: false, x: 9, y: 6})]);
+        f.updatePerson('ana', {beacon: '#22c55e'});
+        expect(f.getPeople()[0]!.occupant.beacon).toBe('#22c55e');
+        expect(f.personPoint('ana')).not.toBeUndefined();
+        expect(f.pointOf(6, 4, 0) === null || typeof f.pointOf(6, 4, 0)!.x === 'number').toBe(true);
+        f.removePerson('ana');
+        expect(f.getPeople()).toHaveLength(0);
+        expect(f.personPoint('ana')).toBeNull();
+        f.destroy();
+    });
 });

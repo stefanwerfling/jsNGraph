@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsNGraph — agent office</title>
+<style>
+    :root {
+        --ink: #eef0f7; --sub: #aab1c6; --faint: #6f7690; --line: rgba(255, 255, 255, .08); --line2: rgba(255, 255, 255, .14);
+        --gold: #f5b82e; --green: #22c55e; --panel: #0b0c0f; --card: rgba(13, 18, 34, .94);
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #000; color: var(--ink); overflow: hidden; }
+    button { font-family: inherit; color: inherit; }
+    #rain { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+
+    .app { position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 12px; padding: 22px 6px 6px 8px; }
+
+    /* ── sidebar ── */
+    .side { background: linear-gradient(180deg, rgba(10, 11, 13, .97), rgba(6, 7, 9, .97)); border: 1px solid rgba(80, 255, 140, .08); border-radius: 16px;
+        display: flex; flex-direction: column; min-height: 0; padding: 12px 10px 10px; box-shadow: inset 0 0 40px rgba(0, 255, 120, .03); }
+    .logo { display: block; margin: 0 auto 8px; width: 160px; height: 90px; }
+    .nav { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav button { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 6px; border: 0; background: none; padding: 0; cursor: pointer; }
+    .nav .ni { color: #8b93a6; display: grid; place-items: center; }
+    .nav .ni svg { width: 17px; height: 17px; }
+    .nav .nb { position: relative; height: 34px; display: grid; place-items: center; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: #d9dce6;
+        background: linear-gradient(180deg, #131418, #0c0d10); border: 1px solid rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03); }
+    .nav button:hover .nb { border-color: rgba(255, 255, 255, .16); }
+    .nav button.on .nb { background: linear-gradient(180deg, #5c5f69, #393b43); color: #fff; border-color: rgba(255, 255, 255, .22); box-shadow: 0 2px 10px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .15); }
+    .nav button.on .ni { color: #34d399; }
+    .nav .cnt { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: #d99a1e;
+        color: #1b1303; font-size: 9.5px; font-weight: 800; display: grid; place-items: center; }
+    .foot { display: flex; align-items: center; gap: 7px; border-top: 1px solid var(--line); margin-top: 8px; padding: 9px 2px 0; font-size: 9px; white-space: nowrap; color: #8d93a5; font-weight: 600; }
+    .foot .sp { flex: 1; }
+    .foot a { color: #5d6478; text-decoration: none; }
+    .tog { width: 30px; height: 16px; border-radius: 9px; background: #2a2c33; border: 0; position: relative; cursor: pointer; padding: 0; }
+    .tog::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #e6e7ec; transition: transform .2s; }
+    .tog.on { background: #16a34a; }
+    .tog.on::after { transform: translateX(14px); }
+    .eye { width: 14px; height: 14px; color: #9aa0b2; }
+
+    /* ── main ── */
+    .main { position: relative; min-width: 0; min-height: 0; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .06);
+        background: radial-gradient(120% 90% at 50% 45%, #1e2540 0%, #161c31 45%, #10152a 100%); }
+    .bar { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 5; height: 38px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 8px;
+        border-radius: 12px; background: rgba(12, 16, 30, .72); border: 1px solid var(--line); backdrop-filter: blur(8px); }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; }
+    .brand i { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, #ff9a3c, #f05d7a 55%, #8b6cf6); display: grid; place-items: center;
+        font-style: normal; font-size: 8.5px; font-weight: 800; color: #fff; }
+    .seg { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, .03); }
+    .seg button { border: 0; background: none; font-size: 11.5px; font-weight: 700; color: #9ba2b8; padding: 5px 10px; border-radius: 7px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+    .seg button.on { background: rgba(255, 255, 255, .1); color: #fff; }
+    .seg b { min-width: 18px; height: 16px; border-radius: 8px; background: var(--gold); color: #241800; font-size: 9.5px; display: grid; place-items: center; padding: 0 4px; }
+    .stat { font-size: 11.5px; color: #9ba2b8; font-weight: 600; }
+    .stat b { color: #fff; }
+    .burger { display: none; border: 0; background: none; padding: 4px; cursor: pointer; color: #cfd3df; }
+    .burger svg { width: 18px; height: 18px; }
+
+    .view { position: absolute; inset: 0; }
+    .view[hidden] { display: none; }
+    #office { position: absolute; inset: 0; }
+    #cards, #bubbles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+
+    .card { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; min-width: 150px; border-radius: 9px;
+        background: var(--card); border: 1px solid rgba(255, 255, 255, .07); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); pointer-events: auto; cursor: pointer;
+        white-space: nowrap; transform-origin: 50% 50%; will-change: transform; transition: border-color .2s, box-shadow .2s; }
+    .card:hover { border-color: rgba(255, 255, 255, .28); }
+    .card.waiting { border-color: rgba(245, 184, 46, .62); box-shadow: 0 0 0 1px rgba(245, 184, 46, .12), 0 0 16px rgba(245, 184, 46, .16), 0 6px 18px rgba(0, 0, 0, .45); }
+    .card.working { border-color: rgba(34, 197, 94, .5); }
+    .card.sel { border-color: #fff; }
+    .card .ic { width: 26px; height: 26px; border-radius: 7px; background: var(--c); display: grid; place-items: center; color: #fff; flex: none; }
+    .card .ic svg { width: 15px; height: 15px; }
+    .card .ic.light { color: #1d2233; }
+    .card .tx { display: flex; flex-direction: column; line-height: 1.2; flex: 1; }
+    .card .tx b { font-size: 12.5px; font-weight: 800; }
+    .card .tx small { font-size: 10.5px; color: var(--sub); font-weight: 500; }
+    .card .st { width: 8px; height: 8px; border-radius: 50%; background: #9aa0b3; margin-left: 8px; flex: none; }
+    .card.waiting .st { background: var(--gold); box-shadow: 0 0 8px rgba(245, 184, 46, .8); }
+    .card.working .st, .card.busy .st { background: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, .8); animation: blink 1.4s infinite; }
+    .card.closed { background: rgba(28, 32, 46, .9); }
+    .card.closed .st { display: none; }
+    .card .bd { position: absolute; top: -7px; right: -6px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--green); color: #052e12; font-size: 9.5px;
+        font-weight: 800; display: grid; place-items: center; padding: 0 4px; border: 2px solid #121828; }
+    @keyframes blink { 50% { opacity: .45; } }
+
+    .bubble { position: absolute; left: 0; top: 0; max-width: 190px; padding: 6px 10px; border-radius: 10px; background: #fff6f7; color: #1f1f2b; font-size: 11.5px;
+        font-weight: 600; line-height: 1.35; border: 1.5px solid #f0506e; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); white-space: normal; width: max-content;
+        transition: opacity .3s; will-change: transform; }
+    .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 10px; background: #fff6f7; border-right: 1.5px solid #f0506e;
+        border-bottom: 1.5px solid #f0506e; transform: translateX(-50%) rotate(45deg); }
+    .tip { position: absolute; z-index: 6; pointer-events: none; padding: 6px 9px; border-radius: 8px; background: rgba(8, 11, 22, .95); border: 1px solid var(--line2);
+        font-size: 11.5px; display: none; white-space: nowrap; }
+    .tip small { color: var(--sub); display: block; }
+
+    .bell { position: absolute; right: 14px; bottom: 14px; z-index: 6; width: 38px; height: 38px; border-radius: 50%; border: 2px solid #16a34a;
+        background: radial-gradient(circle at 40% 35%, #1b2a22, #0b120e); display: grid; place-items: center; cursor: pointer; box-shadow: 0 0 14px rgba(34, 197, 94, .3); }
+    .bell svg { width: 17px; height: 17px; color: #facc15; }
+    .bell b { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: #ef4444; color: #fff; font-size: 9.5px;
+        font-weight: 800; display: grid; place-items: center; padding: 0 4px; border: 2px solid #121828; }
+    .bell b:empty { display: none; }
+    .notes { position: absolute; right: 14px; bottom: 60px; z-index: 7; width: 320px; max-height: 60%; overflow: auto; border-radius: 12px; background: rgba(10, 13, 26, .97);
+        border: 1px solid var(--line2); box-shadow: 0 14px 40px rgba(0, 0, 0, .55); display: none; }
+    .notes.open { display: block; }
+    .notes h4 { margin: 0; padding: 10px 12px; font-size: 12px; border-bottom: 1px solid var(--line); }
+    .notes div { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 11.5px; line-height: 1.4; }
+    .notes div small { color: var(--faint); display: block; }
+    .notes div.new { background: rgba(245, 184, 46, .06); }
+
+    /* ── drawer ── */
+    .drawer { position: absolute; top: 58px; right: 10px; bottom: 10px; width: 330px; z-index: 6; border-radius: 14px; background: rgba(11, 15, 29, .96);
+        border: 1px solid var(--line2); box-shadow: -10px 0 40px rgba(0, 0, 0, .45); transform: translateX(calc(100% + 20px)); transition: transform .28s ease;
+        display: flex; flex-direction: column; overflow: hidden; }
+    .drawer.open { transform: none; }
+    .dh { display: flex; gap: 10px; align-items: center; padding: 14px; border-bottom: 1px solid var(--line); }
+    .dh .ic { width: 34px; height: 34px; border-radius: 9px; background: var(--c); display: grid; place-items: center; color: #fff; }
+    .dh .ic.light { color: #1d2233; }
+    .dh .ic svg { width: 18px; height: 18px; }
+    .dh b { display: block; font-size: 15px; }
+    .dh small { color: var(--sub); font-size: 11.5px; }
+    .dh .x { margin-left: auto; border: 0; background: rgba(255, 255, 255, .05); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
+    .db { flex: 1; overflow: auto; padding: 4px 14px 16px; }
+    .db h5 { margin: 14px 0 8px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+    .ag { display: flex; align-items: center; gap: 9px; padding: 6px 0; }
+    .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; color: #fff; flex: none; }
+    .ag b { font-size: 12.5px; display: block; }
+    .ag small { color: var(--sub); font-size: 11px; }
+    .chip { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--sub); }
+    .chip.waiting { background: rgba(245, 184, 46, .14); color: var(--gold); }
+    .chip.working { background: rgba(34, 197, 94, .14); color: #4ade80; }
+    .item { padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid var(--line); margin-bottom: 8px; }
+    .item b { font-size: 12.5px; display: block; line-height: 1.35; }
+    .item small { color: var(--faint); font-size: 11px; }
+    .item .row { display: flex; gap: 6px; margin-top: 8px; }
+    .btn { border: 1px solid var(--line2); background: rgba(255, 255, 255, .04); font-size: 11.5px; font-weight: 700; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+    .btn:hover { border-color: rgba(255, 255, 255, .3); }
+    .btn.gold { background: var(--gold); color: #241800; border-color: var(--gold); }
+    .btn.wide { width: 100%; padding: 9px; }
+    .empty { color: var(--faint); font-size: 12px; padding: 6px 0; }
+    .log div { font-size: 11.5px; color: var(--sub); padding: 4px 0; border-bottom: 1px dashed var(--line); }
+    .log div span { color: var(--faint); margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+    /* ── tasks / pipeline / stub pages ── */
+    .page { position: absolute; inset: 58px 10px 10px; overflow: auto; padding: 6px 6px 40px; }
+    .page h2 { margin: 6px 0 4px; font-size: 18px; }
+    .page > p { margin: 0 0 14px; color: var(--sub); font-size: 12.5px; }
+    .group { margin-bottom: 16px; }
+    .group h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 8px; }
+    .group h3 .ic { width: 22px; height: 22px; border-radius: 6px; background: var(--c); display: grid; place-items: center; color: #fff; }
+    .group h3 .ic svg { width: 13px; height: 13px; }
+    .tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+    .pipe { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+    .col { background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 240px; }
+    .col h3 { display: flex; align-items: center; gap: 7px; font-size: 12.5px; margin: 0 0 10px; }
+    .col h3 .ic { width: 22px; height: 22px; border-radius: 6px; background: var(--c); display: grid; place-items: center; color: #fff; }
+    .col h3 .ic svg { width: 13px; height: 13px; }
+    .col h3 em { margin-left: auto; font-style: normal; color: var(--faint); font-size: 11px; }
+    .tk { font-size: 11.5px; padding: 7px 8px; border-radius: 8px; background: rgba(255, 255, 255, .04); margin-bottom: 6px; border-left: 2px solid #5b6275; line-height: 1.35; }
+    .tk.waiting { border-left-color: var(--gold); }
+    .tk.working { border-left-color: var(--green); }
+    .stub { max-width: 520px; margin: 12vh auto 0; text-align: center; padding: 28px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+    .stub h2 { margin: 0 0 8px; }
+    .stub p { color: var(--sub); font-size: 13px; line-height: 1.5; }
+
+    @media (max-width: 860px) {
+        .app { grid-template-columns: 1fr; padding: 8px 6px 6px; }
+        .side { position: fixed; left: 8px; top: 8px; bottom: 8px; width: 230px; z-index: 20; transform: translateX(-110%); transition: transform .25s; }
+        .side.open { transform: none; }
+        .burger { display: block; }
+        .stat { display: none; }
+        .drawer { width: auto; left: 10px; top: auto; height: 62%; }
+        .notes { width: calc(100% - 28px); }
+    }
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div class="app">
+    <aside class="side" id="side">
+        <svg class="logo" viewBox="0 0 170 96" aria-label="Kadr">
+            <defs>
+                <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a0f22"/><stop offset="1" stop-color="#3a0610"/></linearGradient>
+                <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <pattern id="grid" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" fill="none" stroke="rgba(255,120,140,.18)" stroke-width=".6"/></pattern>
+                <clipPath id="txt"><text x="85" y="66" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="46" font-weight="900" letter-spacing="-1">Kadr</text></clipPath>
+            </defs>
+            <rect x="28" y="12" width="114" height="72" rx="16" fill="url(#lg)" stroke="#ff2e5b" stroke-width="3" filter="url(#glow)"/>
+            <rect x="28" y="12" width="114" height="72" rx="16" fill="url(#grid)"/>
+            <g clip-path="url(#txt)"><rect x="0" y="0" width="170" height="96" fill="#04140a"/><g id="logoRain" font-family="monospace" font-size="7" fill="#22c55e"></g></g>
+            <text x="85" y="66" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="46" font-weight="900" letter-spacing="-1" fill="none" stroke="#4ade80" stroke-width="1.6" filter="url(#glow)">Kadr</text>
+        </svg>
+        <nav class="nav" id="nav"></nav>
+        <div class="foot">
+            <a href="index.html" title="jsNGraph">←</a><span id="stamp"></span><span class="sp"></span>
+            <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            <button class="tog" id="quiet" title=""></button>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="bar">
+            <button class="burger" id="burger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+            <span class="brand"><i>KD</i><span id="brandName"></span></span>
+            <span class="seg"><button class="on" data-tab="office" id="tabOffice"></button><button data-tab="tasks" id="tabTasks"></button></span>
+            <span class="stat" id="stat"></span>
+        </header>
+        <section class="view" id="officeView">
+            <div id="office"></div>
+            <div id="cards"></div>
+            <div id="bubbles"></div>
+            <div class="tip" id="tip"></div>
+        </section>
+        <section class="view" id="pageView" hidden><div class="page" id="page"></div></section>
+        <aside class="drawer" id="drawer"></aside>
+        <button class="bell" id="bell"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a6 6 0 0 0-6 6v3.6L4.3 15a1 1 0 0 0 .9 1.5h13.6a1 1 0 0 0 .9-1.5L18 11.6V8a6 6 0 0 0-6-6zm-2.5 16a2.5 2.5 0 0 0 5 0z"/></svg><b id="bellN"></b></button>
+        <div class="notes" id="notes"></div>
+    </main>
+</div>
+
+<script src="../dist/jsngraph.global.js"></script>
+<script>
+(() => {
+    'use strict';
+    const {OfficeFloor} = window.JSNGraph;
+    const params = new URLSearchParams(location.search);
+    const LANG = params.get('lang') === 'ru' ? 'ru' : 'en';
+    const STILL = params.get('still') === '1';
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+    document.documentElement.lang = LANG;
+    const QO = LANG === 'en' ? '“' : '«', QC = LANG === 'en' ? '”' : '»';
+
+    // ── seeded random ───────────────────────────────────────────────────────
+    let seed = Number(params.get('seed') ?? 7) >>> 0 || 7;
+    const rnd = () => {
+        seed = (seed + 0x6d2b79f5) >>> 0;
+        let t = seed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (a) => a[Math.floor(rnd() * a.length)];
+
+    // ── texts ───────────────────────────────────────────────────────────────
+    const T = {
+        ru: {
+            brand: 'Офис · Kadr', office: 'Офис', tasks: 'Задачи', agents: (n) => `${n} ${plural(n, 'агент', 'агента', 'агентов')}`,
+            work: (n) => `${n} работают`, free: 'свободны', waiting: 'ждёт вас', working: 'работают', people: (n) => n ? `${n} ${plural(n, 'человек', 'человека', 'человек')}` : 'пусто',
+            drafts: (n) => `черновиков: ${n}`, sorting: (n) => n ? `Раскладывает новое: ${n}` : 'всё разложено', soon: 'скоро открытие', data: 'данные',
+            quiet: 'Тихий режим: без реплик', team: 'Агенты', decide: 'Ждёт вашего решения', queue: 'В работе', recent: 'Недавно', none: 'Пока ничего.',
+            accept: 'Принять', rework: 'Доработать', start: 'Запустить поиск', notif: 'Уведомления', closed: 'Комната на ремонте. Откроется, когда появится бюджет на ещё двух агентов.',
+            kitchenNote: 'Люди заходят сюда между созвонами.', chillNote: 'Кикер, диван и никаких дедлайнов.', libNote: 'Архивариус раскладывает готовые ролики и исходники по полкам.',
+            teleNote: 'Черновики постов для канала — отправьте или верните.', send: 'Отправить', carry: (r) => `Несу в «${r}»`, tasksTitle: 'Задачи', tasksSub: 'Всё, что ждёт вашего решения, по комнатам.',
+            pipeTitle: 'Конвейер', pipeSub: 'Каждая тема проходит комнаты слева направо. Зелёное — в работе, жёлтое — ждёт вас.', stubSub: 'В этом демо наполнены только Офис, Задачи и Конвейер.',
+            back: '← В офис', idle: 'Агенты свободны.', doneAt: (r) => `готово в «${r}»`, accepted: (r, t) => `Вы приняли «${t}» — дальше «${r}»`, reworked: (t) => `Отправлено на доработку: «${t}»`,
+            ready: (r, t) => `«${r}»: готово — «${t}»`, sent: (t) => `Отправлено в канал: «${t}»`, started: 'Разведка ищет новую тему', auto: (r) => `«${r}» передаёт дальше сама`
+        },
+        en: {
+            brand: 'Office · Kadr', office: 'Office', tasks: 'Tasks', agents: (n) => `${n} agent${n === 1 ? '' : 's'}`,
+            work: (n) => `${n} working`, free: 'idle', waiting: 'waiting for you', working: 'working', people: (n) => n ? `${n} ${n === 1 ? 'person' : 'people'}` : 'empty',
+            drafts: (n) => `drafts: ${n}`, sorting: (n) => n ? `Sorting new: ${n}` : 'all sorted', soon: 'opening soon', data: 'data',
+            quiet: 'Quiet mode: no chatter', team: 'Agents', decide: 'Waiting for your decision', queue: 'In progress', recent: 'Recent', none: 'Nothing yet.',
+            accept: 'Accept', rework: 'Rework', start: 'Start scouting', notif: 'Notifications', closed: 'Room under renovation. Opens once there is budget for two more agents.',
+            kitchenNote: 'People drop in between calls.', chillNote: 'Foosball, a sofa and no deadlines.', libNote: 'The archivist shelves finished videos and sources.',
+            teleNote: 'Post drafts for the channel — send them or send them back.', send: 'Send', carry: (r) => `Taking it to “${r}”`, tasksTitle: 'Tasks', tasksSub: 'Everything waiting for your decision, by room.',
+            pipeTitle: 'Pipeline', pipeSub: 'Every topic moves through the rooms left to right. Green = in progress, yellow = waiting for you.', stubSub: 'This demo only fills Office, Tasks and Pipeline.',
+            back: '← Back to the office', idle: 'Agents are idle.', doneAt: (r) => `done in “${r}”`, accepted: (r, t) => `You accepted “${t}” — next: “${r}”`, reworked: (t) => `Sent back for rework: “${t}”`,
+            ready: (r, t) => `“${r}”: ready — “${t}”`, sent: (t) => `Sent to the channel: “${t}”`, started: 'Scouting is looking for a new topic', auto: (r) => `“${r}” hands on by itself`
+        }
+    }[LANG];
+    function plural(n, one, few, many) {
+        const m10 = n % 10, m100 = n % 100;
+        return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? few : many;
+    }
+
+    // ── icons (own line drawings) ───────────────────────────────────────────
+    const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const ICON = {
+        search: P('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), pencil: P('<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>'),
+        grid: P('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
+        wave: P('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"/>'), bars: P('<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>'),
+        shield: P('<path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/>'), upload: P('<path d="M12 16V5M7 10l5-5 5 5"/><path d="M5 19h14"/>'),
+        phone: P('<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>'), send: P('<path d="M21 3 3 10.5l7 2.5 2.5 7z"/><path d="m21 3-11 10"/>'),
+        image: P('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20 16-5-5-8 8"/>'), book: P('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>'),
+        cone: P('<path d="M9.5 4h5L19 19H5z"/><path d="M8 12h8M3 20h18"/>'), pad: P('<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4"/><circle cx="15.5" cy="11.5" r=".8"/><circle cx="17.5" cy="13.5" r=".8"/>'),
+        cup: P('<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3v3M12 3v3"/>'),
+        overview: P('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+        office: P('<path d="M4 20V6l7-3v17M11 9h6a1 1 0 0 1 1 1v10M3 20h18"/><path d="M7 8v.01M7 12v.01M7 16v.01M14 13v.01M14 16v.01"/>'),
+        gem: P('<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9 4l3 16 3-16"/>'), target: P('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>'),
+        brain: P('<path d="M12 5a3 3 0 0 0-6 1 3 3 0 0 0-1 5.5A3 3 0 0 0 8 17a3 3 0 0 0 4 2zM12 5a3 3 0 0 1 6 1 3 3 0 0 1 1 5.5A3 3 0 0 1 16 17a3 3 0 0 1-4 2z"/><path d="M12 5v14"/>'),
+        pulse: P('<path d="M3 12h4l2-5 4 10 2-5h6"/>'), flow: P('<rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="15" y="15" width="6" height="5" rx="1.5"/><path d="M6 9v4a2 2 0 0 0 2 2h7"/>'),
+        eye: P('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), film: P('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M16 3v18M4 8h4M4 13h4M4 18h4M16 8h4M16 13h4M16 18h4"/>'),
+        users: P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.5M18 14a6 6 0 0 1 3 6"/>'), bulb: P('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
+        cal: P('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>'), chart: P('<path d="M4 4v16h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>'),
+        doc: P('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M14 3l5 5v3M14 3v5h5"/><circle cx="16" cy="16" r="3"/><path d="m18.5 18.5 2 2"/>'),
+        rocket: P('<path d="M12 15c-2-1-3-2-4-4 1-5 4-8 9-8 0 5-3 8-5 12z"/><path d="M8 11l-3 1 2 3M12 15l-1 3-3-2"/><circle cx="14" cy="8" r="1.3"/>'),
+        gear: P('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'), help: P('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.3 2-2.3 3.5M12 17h.01"/>')
+    };
+    const NAV = [
+        ['overview', 'Обзор', 'Overview'], ['office', 'Офис', 'Office'], ['gem', 'Самородки', 'Nuggets'], ['target', 'Ниши', 'Niches'], ['brain', 'Мозг', 'Brain', 9],
+        ['pulse', 'Пульс', 'Pulse'], ['flow', 'Конвейер', 'Pipeline', 'pipe'], ['eye', 'Ревью', 'Review'], ['film', 'Медиатека', 'Media library'], ['users', 'Конкуренты', 'Competitors'],
+        ['bulb', 'Идеи', 'Ideas'], ['cal', 'План', 'Plan'], ['chart', 'Результаты', 'Results'], ['doc', 'Разборы', 'Breakdowns'], ['rocket', 'Запуски', 'Launches'],
+        ['send', 'Telegram', 'Telegram'], ['gear', 'Настройки', 'Settings'], ['help', 'Как пользоваться', 'How to use']
+    ];
+
+    // ── the floor (metres; x right, y to the back wall) ─────────────────────
+    const R = (id, ru, en, icon, color, x, y, w, h, o = {}) => ({id, name: LANG === 'en' ? en : ru, icon, color, x, y, w, h, ...o});
+    const ROOMS = [
+        R('razv', 'Разведка', 'Scouting', 'search', '#3b82f6', 7.5, 16, 4.6, 4, {walls: ['s', 'e'], doors: [{side: 's', at: 2.6, width: 1.1}], floor: '#6a5648', light: 'rgba(255,200,130,0.16)', card: [9.6, 18.6]}),
+        R('scen', 'Сценарий', 'Script', 'pencil', '#eab308', 12.1, 16, 4.5, 4, {walls: ['s', 'e'], doors: [{side: 's', at: 1.6, width: 1.1}], floor: '#8a6443', light: 'rgba(255,196,120,0.2)', card: [14.5, 18.9]}),
+        R('rask', 'Раскадровка', 'Storyboard', 'grid', '#8b5cf6', 16.6, 16, 4.4, 4, {walls: ['s'], doors: [{side: 's', at: 0.5, width: 1.1}], floor: '#6f5a4e', light: 'rgba(255,200,140,0.16)', card: [18.8, 19.6]}),
+        R('anal', 'Аналитика', 'Analytics', 'bars', '#14b8a6', 7.5, 11.5, 3.6, 4.5, {walls: ['e', 's'], doors: [{side: 'e', at: 1.6, width: 1.1}], floor: '#4c536a', floorPattern: 'tiles', light: 'rgba(120,220,255,0.1)', card: [9.8, 15.2]}),
+        R('mont', 'Монтаж и звук', 'Editing & sound', 'wave', '#ef4444', 17.4, 11.5, 3.6, 4.5, {walls: ['w', 's'], doors: [{side: 'w', at: 1.6, width: 1.1}], floor: '#93653f', light: 'rgba(255,190,120,0.2)', card: [19.3, 17.2]}),
+        R('ctrl', 'Контроль', 'Control', 'shield', '#d6dae4', 11.1, 7.5, 6.3, 8.5, {walls: false, floor: '#262a4a', floorPattern: 'carpet', light: 'rgba(110,150,255,0.16)', card: [15.2, 14.9], lightIcon: true}),
+        R('publ', 'Публикация', 'Publishing', 'upload', '#22c55e', 7.5, 6, 3.6, 5.5, {walls: ['e', 's'], doors: [{side: 'e', at: 2.4, width: 1.1}], floor: '#a57a4f', light: 'rgba(255,200,130,0.2)', card: [9.7, 11.7]}),
+        R('reels', 'Рилсы', 'Reels', 'phone', '#f97316', 17.4, 5.5, 3.6, 6, {walls: ['w', 's'], doors: [{side: 'w', at: 2.6, width: 1.1}], floor: '#93653f', light: 'rgba(255,190,120,0.2)', card: [19.5, 11.6]}),
+        R('kitch', 'Кухня', 'Kitchen', 'cup', '#d4a05a', 7.5, 0, 4.5, 6, {walls: ['w', 'e'], doors: [{side: 'w', at: 4.6, width: 1.1}, {side: 'e', at: 3.4, width: 1.2}], floor: '#a98055', light: 'rgba(255,205,140,0.2)', card: [10.2, 5.6]}),
+        R('corr', '', '', '', '', 12, 0, 4.6, 7.5, {walls: false, floor: '#58546a', floorPattern: 'tiles', light: 'rgba(200,190,255,0.08)', noCard: true}),
+        R('lib', 'Библиотека', 'Library', 'book', '#84cc16', 16.6, 0, 4.4, 5.5, {walls: ['w', 'e'], doors: [{side: 'w', at: 3.0, width: 1.1}], floor: '#87532f', light: 'rgba(255,190,110,0.24)', card: [18.9, 5.2]}),
+        R('tele', 'Telegram', 'Telegram', 'send', '#0ea5e9', 0, 6.5, 7.5, 6.5, {walls: ['s', 'e'], glass: ['s'], doors: [{side: 's', at: 5.6, width: 1.2}, {side: 'e', at: 2.6, width: 1.1}], floor: '#5b6172', floorPattern: 'tiles', light: 'rgba(170,200,255,0.12)', card: [3.9, 8.3]}),
+        R('chill', 'Чилл-зона', 'Chill zone', 'pad', '#d946ef', 0, 0, 7.5, 6.5, {walls: false, floor: '#9e7652', light: 'rgba(220,130,255,0.16)', card: [3.6, 6.0]}),
+        R('pack', 'Упаковка', 'Packaging', 'image', '#ec4899', 21, 6, 7, 5.5, {walls: ['s', 'w'], doors: [{side: 'w', at: 2.2, width: 1.1}], floor: '#6d4f42', light: 'rgba(255,130,210,0.16)', card: [25.6, 8.6]}),
+        R('rep', 'Ремонт', 'Renovation', 'cone', '#6b7280', 21, 0, 7, 6, {walls: false, floor: '#62666f', floorPattern: 'tiles', light: 'rgba(255,255,255,0.05)', card: [24.9, 5.0]})
+    ];
+    const roomById = new Map(ROOMS.map((r) => [r.id, r]));
+
+    const desk = (room, n, x, y, facing) => ({id: `${room}-${n}`, zone: room, x, y, facing});
+    const DESKS = [
+        desk('razv', 1, 8.9, 17.4, 0), desk('razv', 2, 10.7, 17.4, 0),
+        desk('scen', 1, 13.3, 17.2, 180), desk('scen', 2, 15.3, 17.2, 180),
+        desk('rask', 1, 17.8, 17.2, 180), desk('rask', 2, 19.9, 17.2, 180),
+        desk('anal', 1, 8.0, 12.3, 270), desk('anal', 2, 8.0, 13.75, 270), desk('anal', 3, 8.0, 15.2, 270),
+        desk('mont', 1, 20.45, 12.5, 90), desk('mont', 2, 20.45, 14.5, 90),
+        desk('ctrl', 1, 12.3, 12.4, 90), desk('ctrl', 2, 16.2, 12.4, 270),
+        desk('publ', 1, 9.3, 8.4, 0), desk('publ', 2, 9.3, 9.1, 180),
+        desk('reels', 1, 19.2, 8.2, 0), desk('reels', 2, 19.2, 8.9, 180),
+        desk('pack', 1, 23.3, 9.9, 180), desk('pack', 2, 25.5, 9.9, 180),
+        desk('tele', 1, 2.3, 9.2, 0), desk('tele', 2, 3.7, 9.2, 0), desk('tele', 3, 2.3, 9.9, 180), desk('tele', 4, 3.7, 9.9, 180),
+        desk('lib', 1, 18.6, 2.9, 180)
+    ];
+    const prop = (kind, x, y, o = {}) => ({kind, x, y, ...o});
+    const PROPS = [
+        prop('plant', 7.95, 19.5), prop('plant', 11.6, 16.5, {size: 0.8}), prop('sofa', 9.8, 16.55, {facing: 0, w: 1.6, h: 0.75, color: '#2d6a5a'}),
+        prop('shelf', 12.9, 19.75, {facing: 180, w: 1.3}), prop('shelf', 15.9, 19.75, {facing: 180, w: 1.3}), prop('plant', 16.2, 16.5, {size: 0.8}),
+        prop('pouf', 20.4, 19.2, {color: '#d9a441'}), prop('plant', 17.0, 19.5),
+        prop('plant', 10.7, 11.9, {size: 0.8}),
+        prop('rug', 18.9, 13.5, {w: 1.9, h: 2.6, color: '#7a2432'}), prop('plant', 17.8, 15.5, {size: 0.8}),
+        prop('hub', 14.25, 12.4, {w: 3, h: 3, accent: '#38bdf8'}), prop('meeting', 14.25, 9.3, {w: 3.0, h: 1.0, color: '#8b5a35', accent: '#1d2130'}),
+        prop('sofa', 12.9, 15.45, {facing: 180, w: 1.8, h: 0.8, color: '#2f4d8c'}), prop('plant', 11.5, 15.6), prop('plant', 17.0, 15.6), prop('plant', 11.5, 7.9, {size: 0.8}),
+        prop('armchair', 10.5, 6.6, {color: '#1f6f5c'}), prop('plant', 7.95, 11.0, {size: 0.9}), prop('lamp', 10.7, 10.9),
+        prop('locker', 17.9, 11.0, {w: 0.9, h: 0.45, color: '#3b3f4e'}), prop('plant', 20.6, 6.0, {size: 0.9}), prop('lamp', 17.9, 6.1),
+        prop('counter', 7.93, 3.0, {facing: 90, w: 0.62, h: 2.4, color: '#2f6b55', accent: '#e8e2d6'}), prop('meeting', 10.0, 2.8, {w: 1.8, h: 0.9, color: '#b5834f', accent: '#262a36'}),
+        prop('locker', 7.95, 5.2, {w: 0.7, h: 0.65, color: '#d9dde3'}), prop('plant', 11.6, 0.5, {size: 0.9}),
+        prop('rug', 14.3, 3.6, {w: 1.2, h: 5.2, color: '#34313f'}), prop('plant', 12.4, 0.5), prop('plant', 16.2, 0.5), prop('rug', 14.3, 0.5, {w: 1.6, h: 0.6, color: '#8a5a3a'}),
+        prop('rug', 18.6, 2.9, {w: 2.3, h: 2.2, color: '#3f6f3a'}), prop('shelf', 20.65, 2.6, {facing: 270, w: 2.4}), prop('armchair', 17.4, 1.0, {color: '#3a3a44', facing: 90}),
+        prop('coffee', 17.7, 2.2, {w: 0.6, h: 0.6, color: '#8b5a35'}), prop('lamp', 20.4, 0.6), prop('plant', 16.9, 4.9, {size: 0.8}),
+        prop('locker', 6.9, 12.6, {w: 1.0, h: 0.45, color: '#3b3f4e'}), prop('plant', 0.45, 12.5), prop('plant', 5.6, 6.9, {size: 0.8}),
+        prop('rug', 1.9, 3.2, {w: 2.4, h: 3.0, color: '#4a4f7a'}), prop('sofa', 1.6, 3.2, {facing: 90, w: 0.9, h: 2.0, color: '#e5b21c'}),
+        prop('rug', 4.9, 3.5, {w: 2.2, h: 1.8, color: '#6b3f7a'}), prop('foosball', 4.9, 3.5), prop('sofa', 4.0, 0.75, {facing: 0, w: 2.0, h: 0.85, color: '#8b5cf6'}),
+        prop('pouf', 1.0, 5.6, {color: '#14b8a6', w: 0.55, h: 0.55}), prop('pouf', 1.0, 0.9, {color: '#3b82f6', w: 0.55, h: 0.55}), prop('pouf', 2.9, 5.9, {color: '#22c55e', w: 0.55, h: 0.55}),
+        prop('plant', 0.45, 6.0), prop('plant', 6.9, 0.5, {size: 0.9}),
+        prop('sofa', 27.35, 7.6, {facing: 270, w: 0.85, h: 1.6, color: '#b0457e'}), prop('plant', 21.5, 11.0), prop('lamp', 27.5, 10.9),
+        prop('rug', 23.6, 2.8, {w: 1.9, h: 1.8, color: '#d9dce3'}), prop('rug', 26.1, 2.1, {w: 1.8, h: 1.6, color: '#cfd3db'}),
+        prop('cone', 22.6, 4.6), prop('cone', 24.8, 0.9), prop('cone', 27.3, 0.7), prop('ladder', 26.9, 3.9, {facing: 270}), prop('barrier', 24.9, 4.5, {facing: 0}),
+        prop('paint', 23.5, 2.3), prop('bench', 25.6, 2.0, {facing: 0}), prop('lamp', 27.4, 5.4)
+    ];
+    const WIN = (side, at, width, o = {}) => ({kind: 'window', side, at, width, ...o});
+    const PLAN = {
+        width: 28, depth: 20, wallHeight: 1.5, desks: DESKS, props: PROPS, entrance: {x: 14.3, y: 0.4},
+        outline: [{x: 0, y: 0}, {x: 28, y: 0}, {x: 28, y: 11.5}, {x: 21, y: 11.5}, {x: 21, y: 20}, {x: 7.5, y: 20}, {x: 7.5, y: 13}, {x: 0, y: 13}],
+        rooms: ROOMS.map((r) => ({id: r.id, label: '', x: r.x, y: r.y, w: r.w, h: r.h, walls: r.walls, doors: r.doors, glass: r.glass, floor: r.floor,
+            floorPattern: r.floorPattern, light: r.light})),
+        outerWalls: {height: 2.7, items: [
+            WIN('n', 7.8, 0.8), {kind: 'screen', side: 'n', at: 8.8, width: 2.3, bottom: 1.0, top: 2.1, colors: ['#3b82f6']}, {kind: 'screen', side: 'n', at: 11.2, width: 0.7, bottom: 1.3, top: 1.9, colors: ['#22d3ee']},
+            {kind: 'board', side: 'n', at: 13.5, width: 1.7}, WIN('n', 17.0, 1.3), WIN('n', 18.9, 1.6),
+            {kind: 'screen', side: 'n', at: 1.2, width: 2.6, bottom: 1.2, top: 2.1, colors: ['#60a5fa']}, WIN('n', 4.6, 1.2), WIN('n', 6.0, 1.0),
+            {kind: 'art', side: 'n', at: 21.8, width: 3.8, bottom: 1.4, top: 2.1, colors: ['#a855f7', '#f472b6', '#fb923c']}, WIN('n', 26.0, 1.3),
+            {kind: 'screen', side: 'w', at: 2.0, width: 1.6, bottom: 0.9, top: 1.8, colors: ['#a855f7']}, WIN('w', 4.3, 1.5), WIN('w', 7.3, 1.4), WIN('w', 9.8, 1.4),
+            {kind: 'screen', side: 'w', at: 13.6, width: 1.3, bottom: 1.2, top: 2.0, colors: ['#2dd4bf']}, WIN('w', 16.8, 1.6),
+            WIN('e', 13.0, 1.6), WIN('e', 17.4, 1.4), WIN('e', 0.8, 1.6), WIN('e', 3.2, 1.6), WIN('e', 7.0, 1.4), WIN('e', 9.2, 1.4)
+        ]}
+    };
+
+    // ── people ─────────────────────────────────────────────────────────────
+    const SKIN = ['#f1c7a5', '#d9a07b', '#a86f4c', '#f3d2b8', '#7a4a2e', '#e8b896'];
+    const SHIRT = ['#3b4a6b', '#7a2f3b', '#2f5d50', '#cfc6b0', '#4b3f72', '#263042', '#8a6d3b', '#e5e7eb', '#5b2f6b', '#1f5e7a'];
+    const AGENT_NAMES = {
+        ru: {razv: ['Ищейка', 'Радар'], scen: ['Перо', 'Сюжет'], rask: ['Кадр', 'Эскиз'], anal: ['Метрика', 'Тренд', 'Когорта'], mont: ['Склейка', 'Тембр'], ctrl: ['Страж', 'Аудит'],
+            publ: ['Постинг', 'Тайминг'], reels: ['Хук', 'Вертикаль'], pack: ['Обложка', 'Титр'], tele: ['Канал', 'Дайджест'], lib: ['Архивариус']},
+        en: {razv: ['Hound', 'Radar'], scen: ['Quill', 'Plot'], rask: ['Frame', 'Sketch'], anal: ['Metric', 'Trend', 'Cohort'], mont: ['Splice', 'Timbre'], ctrl: ['Warden', 'Audit'],
+            publ: ['Poster', 'Timing'], reels: ['Hook', 'Vertical'], pack: ['Cover', 'Title'], tele: ['Channel', 'Digest'], lib: ['Archivist']}
+    }[LANG];
+    const ROLE = {
+        ru: {razv: 'ищет темы и ниши', scen: 'пишет сценарии', rask: 'рисует раскадровки', anal: 'считает просмотры', mont: 'монтаж и звук', ctrl: 'проверка перед выпуском',
+            publ: 'выкладывает ролики', reels: 'режет вертикали', pack: 'обложки и заголовки', tele: 'посты для канала', lib: 'архив'},
+        en: {razv: 'finds topics and niches', scen: 'writes scripts', rask: 'draws storyboards', anal: 'counts views', mont: 'editing & sound', ctrl: 'checks before release',
+            publ: 'uploads videos', reels: 'cuts verticals', pack: 'covers and titles', tele: 'channel posts', lib: 'archive'}
+    }[LANG];
+    const agents = [];
+    let si = 0;
+    for (const d of DESKS) {
+        const [room, n] = d.id.split('-');
+        const name = AGENT_NAMES[room]?.[Number(n) - 1];
+        if (!name) {
+            continue;
+        }
+        agents.push({id: `a-${d.id}`, desk: d.id, room, name, color: SHIRT[si % SHIRT.length], head: SKIN[(si * 7) % SKIN.length]});
+        si++;
+    }
+    const COUNTED = agents.filter((a) => !['tele', 'lib'].includes(a.room));
+    const HUMANS = [
+        {id: 'h-marina', name: LANG === 'en' ? 'Marina' : 'Марина', color: '#e9e4d6', head: '#f1c7a5', at: {x: 11.4, y: 3.6}},
+        {id: 'h-oleg', name: LANG === 'en' ? 'Oleg' : 'Олег', color: '#1f2937', head: '#d9a07b', at: {x: 9.3, y: 1.2}},
+        {id: 'h-ira', name: LANG === 'en' ? 'Ira' : 'Ира', color: '#c2d3e6', head: '#f3d2b8', at: {x: 14.6, y: 6.2}}
+    ];
+    const SPOTS = [{x: 11.4, y: 3.6}, {x: 9.0, y: 4.8}, {x: 9.3, y: 1.2}, {x: 3.5, y: 2.0}, {x: 5.6, y: 5.3}, {x: 2.9, y: 4.6}, {x: 14.4, y: 4.6}, {x: 13.1, y: 6.8},
+        {x: 15.7, y: 6.6}, {x: 12.6, y: 10.6}, {x: 16.0, y: 10.4}, {x: 14.3, y: 1.2}];
+
+    // ── simulation state ───────────────────────────────────────────────────
+    const TOPICS = LANG === 'en'
+        ? ['5 mistakes when buying a coffee machine', 'I moved to a village', 'Why everyone quits the gym', 'Robot vacuum for 99 €', 'A day as a barista', 'Cheap flight secrets',
+            'Inside an old iPod', 'Bathroom makeover in a weekend', 'The science of sauerkraut', 'A maze bowl for cats', 'Night trains of Europe', 'Fixing a 1970s radio']
+        : ['5 ошибок при выборе кофемашины', 'Как я переехал в деревню', 'Почему все бросают спортзал', 'Робот-пылесос за 9 990 ₽', 'Один день бариста', 'Секреты дешёвых перелётов',
+            'Что внутри старого iPod', 'Ремонт ванной за выходные', 'Квашеная капуста: наука', 'Миска-лабиринт для кота', 'Ночные поезда Европы', 'Чиним радио из 70-х'];
+    const STAGE = LANG === 'en'
+        ? {razv: 'Find', scen: 'Script', rask: 'Storyboard', mont: 'Rough cut', reels: 'Cut-downs', pack: 'Cover & title', ctrl: 'Check', publ: 'Post', tele: 'Channel draft', anal: 'Report'}
+        : {razv: 'Находка', scen: 'Сценарий', rask: 'Раскадровка', mont: 'Черновой монтаж', reels: 'Нарезка', pack: 'Обложка и заголовок', ctrl: 'Проверка', publ: 'Пост', tele: 'Черновик в канал', anal: 'Отчёт'};
+    const NEXT = {razv: 'scen', scen: 'rask', rask: 'mont', mont: 'reels', reels: 'pack', pack: 'ctrl', ctrl: 'publ', publ: 'tele', anal: 'razv', tele: null};
+    const AUTO = new Set(['ctrl', 'publ']);
+    const WORK_ROOMS = ['razv', 'scen', 'rask', 'mont', 'anal', 'ctrl', 'publ', 'reels', 'pack', 'tele'];
+    const state = {};
+    let itemSeq = 0, clock = 0;
+    const newItem = (room, topic) => ({id: `i${++itemSeq}`, room, topic, at: clock});
+    for (const id of WORK_ROOMS) {
+        state[id] = {items: [], queue: [], until: 0, log: []};
+    }
+    const seedItems = {scen: 5, rask: 4, mont: 5, anal: 3, pack: 4, tele: 5};
+    let ti = 0;
+    for (const [room, n] of Object.entries(seedItems)) {
+        for (let i = 0; i < n; i++) {
+            state[room].items.push(newItem(room, TOPICS[ti++ % TOPICS.length]));
+        }
+    }
+    let libCount = 6;
+    const status = (id) => {
+        const s = state[id];
+        if (!s) {
+            return null;
+        }
+        return s.until > clock ? 'working' : s.items.length ? 'waiting' : 'free';
+    };
+    const pendingTotal = () => WORK_ROOMS.reduce((n, id) => n + state[id].items.length, 0);
+    const pipeTotal = () => WORK_ROOMS.reduce((n, id) => n + state[id].items.length + state[id].queue.length + (state[id].until > clock ? 1 : 0), 0);
+
+    // ── notifications ──────────────────────────────────────────────────────
+    const notes = [];
+    let unread = 0;
+    const stampOf = (t) => {
+        const d = new Date(Date.now() - (clock - t) * 1000);
+        return d.toTimeString().slice(0, 5);
+    };
+    const notify = (text, silent = false) => {
+        notes.unshift({text, at: clock, fresh: true});
+        notes.length = Math.min(notes.length, 40);
+        if (!silent) {
+            unread++;
+        }
+        renderBell();
+    };
+    const SEED_NOTES = LANG === 'en'
+        ? ['“Script”: ready — “A day as a barista”', 'Analytics: a report is waiting for you', '“Editing & sound”: rough cut ready', 'Channel draft: 5 posts', '“Packaging”: two covers to pick from']
+        : ['«Сценарий»: готово — «Один день бариста»', 'Аналитика: отчёт ждёт вас', '«Монтаж и звук»: черновой монтаж готов', 'Черновики в канал: 5 постов', '«Упаковка»: две обложки на выбор'];
+    for (let i = 0; i < 17; i++) {
+        notes.push({text: SEED_NOTES[i % SEED_NOTES.length], at: -60 * (i + 1) - i * 37, fresh: true});
+    }
+    unread = 17;
+
+    // ── office ─────────────────────────────────────────────────────────────
+    const narrow = () => innerWidth < 860;
+    const office = new OfficeFloor($('office'), {
+        plan: PLAN, look: 'diorama', projection: 'perspective', fov: 20, view: innerWidth < innerHeight ? {yaw: 90, pitch: 56} : {yaw: 0, pitch: 52},
+        markers: 'figures', freeMarkers: false, labels: 'none', walkRoutes: false, deskLabels: false, selectOnClick: false, walkSpeed: 1.6,
+        padding: {top: 64, bottom: 24, left: 24, right: 24},
+        theme: {
+            background: 'rgba(0,0,0,0)', floor: '#4d4a5a', floorSide: '#262a3e', grid: 'rgba(255,255,255,0.03)', room: 'rgba(255,255,255,0.03)', wall: '#a3a7b8',
+            partition: '#c4c6d0', outerWall: '#4a4e64', wallInner: '#383c52', desk: '#e4dfd6', leg: '#6b7080', monitor: '#14161e', screen: '#22304a', chair: '#262a36',
+            prop: '#56607a', plant: '#2f7d4f', edge: 'rgba(0,0,0,0.38)', text: '#e6e8f0', muted: '#8a90a8', pill: 'rgba(12,16,30,0.92)', pillText: '#ffffff',
+            select: '#f5b82e', shadow: 'rgba(0,0,0,0.45)', wood: '#8a6446', planks: 'rgba(0,0,0,0.1)', leaf: '#3f9a5c', pot: '#d9d4cc', sofa: '#2f4f8f',
+            glass: '#1c3a72', shade: '#f3e3c0', cushion: '#e9d8b5', free: '#4fb983'
+        }
+    });
+    window.office = office;
+
+    const BEACON = {waiting: '#f5b82e', working: '#22c55e'};
+    const occOf = (a) => {
+        const st = a.room === 'lib' ? 'working' : status(a.room);
+        const b = BEACON[st];
+        return {id: a.id, name: a.name, color: a.color, head: a.head, sub: ROLE[a.room], ...(b ? {beacon: b, ring: b} : {})};
+    };
+    const walkingAgents = new Set();
+    const syncAgents = () => {
+        for (const a of agents) {
+            if (walkingAgents.has(a.id)) {
+                office.updatePerson(a.id, (({beacon, ring}) => ({beacon, ring}))(occOf(a)));
+                continue;
+            }
+            office.setOccupant(a.desk, occOf(a));
+        }
+    };
+    syncAgents();
+    for (const h of HUMANS) {
+        office.walk({id: h.id, name: h.name, color: h.color, head: h.head}, {from: h.at, to: h.at, stay: true});
+    }
+
+    // ── cards ──────────────────────────────────────────────────────────────
+    let homeView = null;
+    const cardEls = new Map();
+    for (const r of ROOMS) {
+        if (r.noCard) {
+            continue;
+        }
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.dataset.room = r.id;
+        el.innerHTML = `<span class="ic${r.lightIcon ? ' light' : ''}" style="--c:${r.color}">${ICON[r.icon]}</span><span class="tx"><b>${esc(r.name)}</b><small></small></span><i class="st"></i>`;
+        $('cards').appendChild(el);
+        cardEls.set(r.id, el);
+        el.addEventListener('click', () => openRoom(r.id));
+    }
+    const peopleIn = (id) => {
+        const r = roomById.get(id);
+        return office.getPeople().filter((p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h).length;
+    };
+    const setText = (el, text) => {
+        if (el && el.textContent !== text) {
+            el.textContent = text;
+        }
+    };
+    const setHtml = (el, html) => {
+        if (el && el.dataset.html !== html) {
+            el.dataset.html = html;
+            el.innerHTML = html;
+        }
+    };
+    const renderCards = () => {
+        for (const [id, el] of cardEls) {
+            const st = status(id);
+            const n = agents.filter((a) => a.room === id).length;
+            let sub, cls = '';
+            let badge = null;
+            if (id === 'kitch' || id === 'chill') {
+                sub = T.people(peopleIn(id));
+            } else if (id === 'rep') {
+                sub = T.soon;
+                cls = 'closed';
+            } else if (id === 'lib') {
+                sub = T.sorting(libCount);
+                cls = libCount ? 'busy' : '';
+                badge = libCount || null;
+            } else if (id === 'tele') {
+                sub = T.drafts(state.tele.items.length);
+                cls = st === 'working' ? 'working' : state.tele.items.length ? 'waiting' : '';
+                badge = state.tele.items.length || null;
+            } else {
+                sub = `${T.agents(n)} · ${st === 'working' ? T.working : st === 'waiting' ? T.waiting : T.free}`;
+                cls = st === 'free' ? '' : st;
+            }
+            const className = `card ${cls}${openId === id ? ' sel' : ''}`;
+            if (el.className !== className) {
+                el.className = className;
+            }
+            setText(el.querySelector('small'), sub);
+            let bd = el.querySelector('.bd');
+            if (badge !== null) {
+                if (!bd) {
+                    bd = document.createElement('em');
+                    bd.className = 'bd';
+                    el.appendChild(bd);
+                }
+                setText(bd, String(badge));
+            } else {
+                bd?.remove();
+            }
+        }
+    };
+    const cardScale = () => {
+        const w = $('office').clientWidth;
+        return Math.max(narrow() ? 0.5 : 0.62, Math.min(1, w / 1500));
+    };
+    const placeOverlays = () => {
+        const s = cardScale();
+        for (const [id, el] of cardEls) {
+            const r = roomById.get(id);
+            const p = office.pointOf(r.card[0], r.card[1], 1.7);
+            if (!p) {
+                el.style.display = 'none';
+                continue;
+            }
+            el.style.display = '';
+            el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%) scale(${s})`;
+        }
+        for (const b of bubbles) {
+            const p = office.personPoint(b.who, 2.15);
+            if (!p) {
+                b.el.style.display = 'none';
+                continue;
+            }
+            b.el.style.display = '';
+            b.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, calc(-100% - 8px)) scale(${narrow() ? 0.7 : Math.max(0.8, s)})`;
+        }
+    };
+    office.on('frame', () => {
+        if (!homeView && openId === null) {
+            homeView = office.getView();
+        }
+        placeOverlays();
+    });
+    addEventListener('resize', () => {
+        if (openId === null) {
+            homeView = null;
+        }
+    });
+
+    // ── speech bubbles ─────────────────────────────────────────────────────
+    const LINES = LANG === 'en'
+        ? {kitch: ['Damn, the kettle is empty again!', 'Who ate the biscuits?', 'The coffee machine is blinking again.'], corr: ['Has anyone seen my charger?', 'On a call, don’t disturb.'],
+            chill: ['One more round?', 'Five minutes and back to it.'], razv: ['Found a niche: cat repairs.'], scen: ['The hook is weak, rewriting.'], rask: ['Shot 12 doesn’t cut together…'],
+            mont: ['Render at 98%…'], reels: ['It’s been temporary since last winter.', 'The vertical crops the face.'], pack: ['This cover is fire 🔥'], anal: ['This trend is dead already.'],
+            ctrl: ['Unlicensed music — stop.'], publ: ['Best time is 7 pm.'], tele: ['Five drafts waiting.'], lib: ['Shelving it all.']}
+        : {kitch: ['Чёрт, опять чайник пустой!', 'Кто доел печенье?', 'Кофемашина снова мигает.'], corr: ['Кто-нибудь видел зарядку?', 'Я на созвоне, не отвлекайте.'],
+            chill: ['Ещё партейку?', 'Пять минут — и за работу.'], razv: ['Нашла нишу: кото-ремонт.'], scen: ['Хук слабый, переписываю.'], rask: ['Кадр 12 не клеится…'],
+            mont: ['Рендер на 98%…'], reels: ['Она временная с прошлой зимы.', 'Вертикаль режет лицо.'], pack: ['Обложка огонь 🔥'], anal: ['Этот тренд уже умер.'],
+            ctrl: ['Музыка без лицензии — стоп.'], publ: ['Лучшее время — 19:00.'], tele: ['Пять черновиков ждут.'], lib: ['Раскладываю по полкам.']};
+    const bubbles = [];
+    let quiet = false;
+    const say = (who, text, secs = 4.5) => {
+        if (quiet && !who.startsWith('a-')) {
+            return;
+        }
+        const old = bubbles.findIndex((b) => b.who === who);
+        if (old >= 0) {
+            bubbles[old].el.remove();
+            bubbles.splice(old, 1);
+        }
+        const el = document.createElement('div');
+        el.className = 'bubble';
+        el.textContent = text;
+        $('bubbles').appendChild(el);
+        const b = {who, el, until: clock + secs};
+        bubbles.push(b);
+        placeOverlays();
+    };
+    const roomOfPoint = (p) => ROOMS.find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h)?.id ?? 'corr';
+    const chatter = () => {
+        if (quiet || bubbles.length >= 2) {
+            return;
+        }
+        if (rnd() < 0.5) {
+            const p = pick(office.getPeople().filter((x) => x.id.startsWith('h-')));
+            if (p) {
+                say(p.id, pick(LINES[roomOfPoint(p)] ?? LINES.corr));
+            }
+        } else {
+            const a = pick(agents.filter((x) => !walkingAgents.has(x.id)));
+            say(a.id, pick(LINES[a.room]));
+        }
+    };
+
+    // ── humans wander ──────────────────────────────────────────────────────
+    const wander = (h) => {
+        if (STILL) {
+            return;
+        }
+        setTimeout(() => {
+            const to = pick(SPOTS);
+            office.walk({id: h.id, name: h.name, color: h.color, head: h.head}, {to, stay: true}).then(() => wander(h));
+        }, 3000 + rnd() * 6000);
+    };
+
+    // ── work ───────────────────────────────────────────────────────────────
+    const deskPoint = (room) => {
+        const r = roomById.get(room);
+        const door = (r.doors ?? [])[0];
+        if (!door) {
+            return {x: r.x + r.w / 2, y: r.y + r.h / 2};
+        }
+        const inset = 0.7;
+        return door.side === 's' ? {x: r.x + door.at + 0.55, y: r.y + inset} : door.side === 'n' ? {x: r.x + door.at + 0.55, y: r.y + r.h - inset}
+            : door.side === 'w' ? {x: r.x + inset, y: r.y + door.at + 0.55} : {x: r.x + r.w - inset, y: r.y + door.at + 0.55};
+    };
+    const courier = (from, to) => {
+        const a = agents.find((x) => x.room === from && !walkingAgents.has(x.id));
+        if (!a || STILL) {
+            return;
+        }
+        walkingAgents.add(a.id);
+        const occ = occOf(a);
+        say(a.id, T.carry(roomById.get(to).name), 3.5);
+        office.walk(occ, {from: a.desk, to: deskPoint(to), speed: 1.3}).then(() => office.walk(occOf(a), {to: a.desk, quiet: true, speed: 1.3})).then(() => {
+            walkingAgents.delete(a.id);
+            syncAgents();
+        });
+    };
+    const startWork = (room) => {
+        const s = state[room];
+        if (s.until > clock || !s.queue.length) {
+            return;
+        }
+        s.until = clock + 7 + rnd() * 6;
+        s.current = s.queue.shift();
+    };
+    const finishWork = (room) => {
+        const s = state[room];
+        const topic = s.current;
+        s.current = null;
+        s.until = 0;
+        const name = roomById.get(room).name;
+        s.log.unshift({at: clock, text: T.doneAt(name) + ` — ${QO}${topic}${QC}`});
+        if (AUTO.has(room)) {
+            const nx = NEXT[room];
+            state[nx].queue.push(topic);
+            courier(room, nx);
+            notify(T.auto(name), true);
+            startWork(nx);
+        } else {
+            s.items.push(newItem(room, topic));
+            notify(T.ready(name, topic));
+        }
+        startWork(room);
+    };
+    const accept = (room, itemId) => {
+        const s = state[room];
+        const i = s.items.findIndex((x) => x.id === itemId);
+        if (i < 0) {
+            return;
+        }
+        const [it] = s.items.splice(i, 1);
+        const nx = NEXT[room];
+        if (nx) {
+            state[nx].queue.push(it.topic);
+            notify(T.accepted(roomById.get(nx).name, it.topic), true);
+            s.log.unshift({at: clock, text: T.accepted(roomById.get(nx).name, it.topic)});
+            courier(room, nx);
+            startWork(nx);
+        } else {
+            notify(T.sent(it.topic), true);
+            s.log.unshift({at: clock, text: T.sent(it.topic)});
+            libCount++;
+        }
+        refresh();
+    };
+    const rework = (room, itemId) => {
+        const s = state[room];
+        const i = s.items.findIndex((x) => x.id === itemId);
+        if (i < 0) {
+            return;
+        }
+        const [it] = s.items.splice(i, 1);
+        s.queue.push(it.topic);
+        s.log.unshift({at: clock, text: T.reworked(it.topic)});
+        startWork(room);
+        refresh();
+    };
+    const scout = () => {
+        const used = new Set(WORK_ROOMS.flatMap((id) => [...state[id].items.map((x) => x.topic), ...state[id].queue]));
+        const topic = TOPICS.find((t) => !used.has(t)) ?? pick(TOPICS);
+        state.razv.queue.push(topic);
+        notify(T.started, true);
+        startWork('razv');
+        refresh();
+    };
+
+    // ── drawer ─────────────────────────────────────────────────────────────
+    let openId = null;
+    const ago = (t) => {
+        const s = Math.max(0, Math.round(clock - t));
+        return s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
+    };
+    const renderDrawer = () => {
+        const dr = $('drawer');
+        if (!openId) {
+            dr.classList.remove('open');
+            return;
+        }
+        const r = roomById.get(openId);
+        const st = status(openId);
+        const s = state[openId];
+        const team = agents.filter((a) => a.room === openId);
+        const sub = $('cards').querySelector(`[data-room="${openId}"] small`)?.textContent ?? '';
+        let body = '';
+        if (openId === 'kitch' || openId === 'chill') {
+            const ppl = office.getPeople().filter((p) => roomOfPoint(p) === openId);
+            body = `<p class="empty">${openId === 'kitch' ? T.kitchenNote : T.chillNote}</p>`
+                + ppl.map((p) => `<div class="ag"><span class="av" style="background:${p.occupant.color};color:${p.occupant.color === '#e9e4d6' || p.occupant.color === '#c2d3e6' ? '#1d2233' : '#fff'}">${esc(p.occupant.name[0])}</span><span><b>${esc(p.occupant.name)}</b></span></div>`).join('');
+        } else if (openId === 'rep') {
+            body = `<p class="empty">${T.closed}</p>`;
+        } else {
+            body += `<h5>${T.team}</h5>` + team.map((a) => {
+                const ast = openId === 'lib' ? (libCount ? 'working' : 'free') : walkingAgents.has(a.id) ? 'working' : st;
+                return `<div class="ag"><span class="av" style="background:${a.color}">${esc(a.name.slice(0, 2))}</span><span><b>${esc(a.name)}</b><small>${esc(ROLE[a.room])}</small></span>`
+                    + `<span class="chip ${ast}">${ast === 'working' ? T.working : ast === 'waiting' ? T.waiting : T.free}</span></div>`;
+            }).join('');
+            if (openId === 'lib') {
+                body += `<p class="empty">${T.libNote}</p>`;
+            }
+            if (s) {
+                if (openId === 'tele') {
+                    body += `<p class="empty">${T.teleNote}</p>`;
+                }
+                body += `<h5>${T.decide}</h5>` + (s.items.length ? s.items.map((it) => `<div class="item"><b>${esc(STAGE[openId])}: ${QO}${esc(it.topic)}${QC}</b><small>${ago(it.at)}</small>`
+                    + `<div class="row"><button class="btn gold" data-acc="${it.id}">${openId === 'tele' ? T.send : T.accept}</button><button class="btn" data-rew="${it.id}">${T.rework}</button></div></div>`).join('')
+                    : `<p class="empty">${T.none}</p>`);
+                const inWork = [...(s.until > clock && s.current ? [s.current] : []), ...s.queue];
+                body += `<h5>${T.queue}</h5>` + (inWork.length ? inWork.map((t, i) => `<div class="tk ${i === 0 && s.until > clock ? 'working' : ''}">${QO}${esc(t)}${QC}</div>`).join('') : `<p class="empty">${T.idle}</p>`);
+                if (openId === 'razv') {
+                    body += `<button class="btn gold wide" data-scout="1" style="margin-top:6px">${T.start}</button>`;
+                }
+                body += `<h5>${T.recent}</h5><div class="log">` + (s.log.length ? s.log.slice(0, 6).map((l) => `<div><span>${ago(l.at)}</span>${esc(l.text)}</div>`).join('') : `<p class="empty">${T.none}</p>`) + '</div>';
+            }
+        }
+        dr.innerHTML = `<div class="dh"><span class="ic${r.lightIcon ? ' light' : ''}" style="--c:${r.color}">${ICON[r.icon]}</span><span><b>${esc(r.name)}</b><small>${esc(sub)}</small></span>`
+            + `<button class="x" data-close="1">✕</button></div><div class="db">${body}</div>`;
+        dr.classList.add('open');
+    };
+    $('drawer').addEventListener('click', (e) => {
+        const t = e.target.closest('button');
+        if (!t) {
+            return;
+        }
+        if (t.dataset.close) {
+            closeRoom();
+        } else if (t.dataset.acc) {
+            accept(openId, t.dataset.acc);
+        } else if (t.dataset.rew) {
+            rework(openId, t.dataset.rew);
+        } else if (t.dataset.scout) {
+            scout();
+        }
+    });
+    const openRoom = (id) => {
+        openId = id;
+        showTab('office');
+        if (!narrow()) {
+            office.setPadding({right: 360});
+        }
+        focusRoom(id);
+        renderCards();
+        renderDrawer();
+    };
+    const focusRoom = (id) => {
+        const r = roomById.get(id);
+        if (!homeView) {
+            homeView = office.getView();
+        }
+        const f = Math.max(0.58, Math.min(0.85, Math.max(r.w, r.h) / 20 * 3));
+        office.setView({tx: r.x + r.w / 2, ty: r.y + r.h / 2, tz: 0, distance: homeView.distance * f, pitch: homeView.pitch + 4, yaw: homeView.yaw}, 700);
+    };
+    const closeRoom = () => {
+        openId = null;
+        office.setPadding({right: 24});
+        office.resetView(700);
+        renderCards();
+        renderDrawer();
+    };
+    office.on('deskClick', (e) => openRoom(e.desk.split('-')[0]));
+    office.on('deskHover', (e) => {
+        const tip = $('tip');
+        if (!e || !e.occupant) {
+            tip.style.display = 'none';
+            return;
+        }
+        tip.innerHTML = `<b>${esc(e.occupant.name)}</b><small>${esc(e.occupant.sub ?? '')}</small>`;
+        tip.style.display = 'block';
+        tip.style.left = `${e.x + 12}px`;
+        tip.style.top = `${e.y + 12}px`;
+    });
+    office.on('roomClick', (e) => {
+        if (roomById.get(e.room)?.noCard) {
+            return;
+        }
+        openRoom(e.room);
+    });
+
+    // ── pages ──────────────────────────────────────────────────────────────
+    let tab = 'office';
+    const showTab = (name) => {
+        tab = name;
+        $('officeView').hidden = name !== 'office';
+        $('pageView').hidden = name === 'office';
+        $('tabOffice').classList.toggle('on', name === 'office');
+        $('tabTasks').classList.toggle('on', name === 'tasks');
+        document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.page === (name === 'office' || name === 'tasks' ? 'office' : name)));
+        if (name !== 'office') {
+            openId = null;
+            renderDrawer();
+        }
+        renderPage();
+    };
+    const roomHead = (r) => `<span class="ic" style="--c:${r.color};${r.lightIcon ? 'color:#1d2233' : ''}">${ICON[r.icon]}</span>`;
+    const renderPage = () => {
+        const pg = $('page');
+        if (tab === 'tasks') {
+            const groups = WORK_ROOMS.filter((id) => state[id].items.length);
+            pg.innerHTML = `<h2>${T.tasksTitle}</h2><p>${T.tasksSub}</p>` + groups.map((id) => {
+                const r = roomById.get(id);
+                return `<div class="group"><h3>${roomHead(r)}${esc(r.name)} · ${state[id].items.length}</h3><div class="tasks">`
+                    + state[id].items.map((it) => `<div class="item"><b>${esc(STAGE[id])}: ${QO}${esc(it.topic)}${QC}</b><small>${ago(it.at)}</small><div class="row">`
+                        + `<button class="btn gold" data-acc="${it.id}" data-room="${id}">${id === 'tele' ? T.send : T.accept}</button><button class="btn" data-rew="${it.id}" data-room="${id}">${T.rework}</button></div></div>`).join('')
+                    + '</div></div>';
+            }).join('') || `<p class="empty">${T.none}</p>`;
+        } else if (tab === 'pipe') {
+            const chain = ['razv', 'scen', 'rask', 'mont', 'reels', 'pack', 'ctrl', 'publ', 'tele'];
+            pg.innerHTML = `<h2>${T.pipeTitle}</h2><p>${T.pipeSub}</p><div class="pipe">` + chain.map((id) => {
+                const r = roomById.get(id), s = state[id];
+                const cards = [...(s.until > clock && s.current ? [[s.current, 'working']] : []), ...s.queue.map((t) => [t, '']), ...s.items.map((it) => [it.topic, 'waiting'])];
+                return `<div class="col"><h3>${roomHead(r)}${esc(r.name)}<em>${cards.length}</em></h3>` + cards.map(([t, c]) => `<div class="tk ${c}">${QO}${esc(t)}${QC}</div>`).join('') + '</div>';
+            }).join('') + '</div>';
+        } else if (tab !== 'office') {
+            const n = NAV.find((x) => x[0] === tab);
+            pg.innerHTML = `<div class="stub"><h2>${esc(LANG === 'en' ? n[2] : n[1])}</h2><p>${T.stubSub}</p><button class="btn gold" data-home="1">${T.back}</button></div>`;
+        }
+    };
+    $('page').addEventListener('click', (e) => {
+        const t = e.target.closest('button');
+        if (!t) {
+            return;
+        }
+        if (t.dataset.home) {
+            showTab('office');
+        } else if (t.dataset.acc) {
+            accept(t.dataset.room, t.dataset.acc);
+        } else if (t.dataset.rew) {
+            rework(t.dataset.room, t.dataset.rew);
+        }
+    });
+    $('tabOffice').addEventListener('click', () => showTab('office'));
+    $('tabTasks').addEventListener('click', () => showTab('tasks'));
+
+    // ── sidebar ─────────────────────────────────────────────────────────────
+    $('nav').innerHTML = NAV.map(([icon, ru, en, badge]) => `<button data-page="${icon === 'flow' ? 'pipe' : icon}" class="${icon === 'office' ? 'on' : ''}"><span class="ni">${ICON[icon]}</span>`
+        + `<span class="nb">${esc(LANG === 'en' ? en : ru)}${badge !== undefined ? `<span class="cnt" data-badge="${badge}">${typeof badge === 'number' ? badge : ''}</span>` : ''}</span></button>`).join('');
+    $('nav').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) {
+            showTab(b.dataset.page);
+            $('side').classList.remove('open');
+        }
+    });
+    $('burger').addEventListener('click', () => $('side').classList.toggle('open'));
+    const now = new Date();
+    $('stamp').textContent = `${T.data}: ${now.toISOString().slice(0, 10)}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+    $('quiet').title = T.quiet;
+    $('quiet').addEventListener('click', () => {
+        quiet = !quiet;
+        $('quiet').classList.toggle('on', quiet);
+        if (quiet) {
+            bubbles.splice(0).forEach((b) => b.el.remove());
+        }
+    });
+    $('brandName').textContent = T.brand;
+    $('tabOffice').textContent = T.office;
+
+    // ── bell ───────────────────────────────────────────────────────────────
+    const renderBell = () => {
+        $('bellN').textContent = unread ? String(unread) : '';
+        if ($('notes').classList.contains('open')) {
+            $('notes').innerHTML = `<h4>${T.notif}</h4>` + notes.map((n) => `<div class="${n.fresh ? 'new' : ''}">${esc(n.text)}<small>${stampOf(n.at)}</small></div>`).join('');
+        }
+    };
+    $('bell').addEventListener('click', () => {
+        const open = $('notes').classList.toggle('open');
+        renderBell();
+        if (open) {
+            unread = 0;
+            notes.forEach((n) => (n.fresh = false));
+            $('bellN').textContent = '';
+        }
+    });
+
+    // ── refresh + tick ─────────────────────────────────────────────────────
+    const refresh = () => {
+        const working = COUNTED.filter((a) => status(a.room) === 'working').length;
+        setHtml($('stat'), `${T.agents(COUNTED.length)} · <b>${T.work(working)}</b>`);
+        setHtml($('tabTasks'), `${T.tasks} <b>${pendingTotal()}</b>`);
+        setText(document.querySelector('[data-badge="pipe"]'), String(pipeTotal() - 1));
+        syncAgents();
+        renderCards();
+        if (openId) {
+            renderDrawer();
+        }
+        if (tab !== 'office') {
+            renderPage();
+        }
+    };
+    let lastChat = 0, lastLib = 0;
+    const tick = () => {
+        clock += 0.5;
+        for (const id of WORK_ROOMS) {
+            const s = state[id];
+            if (s.current && s.until <= clock) {
+                finishWork(id);
+            }
+        }
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+            if (bubbles[i].until <= clock) {
+                bubbles[i].el.remove();
+                bubbles.splice(i, 1);
+            }
+        }
+        if (clock - lastChat > 6) {
+            lastChat = clock;
+            chatter();
+        }
+        if (libCount && clock - lastLib > 14) {
+            lastLib = clock;
+            libCount--;
+        }
+        refresh();
+    };
+
+    // ── matrix rain (page background + inside the logo letters) ─────────────
+    const KANA = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン0123456789';
+    const rain = $('rain'), rctx = rain.getContext('2d');
+    let drops = [];
+    const sizeRain = () => {
+        rain.width = innerWidth;
+        rain.height = innerHeight;
+        drops = Array.from({length: Math.ceil(innerWidth / 14)}, () => Math.floor(Math.random() * innerHeight / 14));
+        rctx.fillStyle = '#000';
+        rctx.fillRect(0, 0, rain.width, rain.height);
+    };
+    sizeRain();
+    addEventListener('resize', sizeRain);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let lastRain = 0;
+    const rainFrame = (t) => {
+        if (t - lastRain > 60) {
+            lastRain = t;
+            rctx.fillStyle = 'rgba(0,0,0,0.09)';
+            rctx.fillRect(0, 0, rain.width, rain.height);
+            rctx.font = '13px monospace';
+            drops.forEach((d, i) => {
+                const ch = KANA[Math.floor(Math.random() * KANA.length)];
+                rctx.fillStyle = Math.random() < 0.08 ? '#c8ffd8' : 'rgba(34,197,94,0.75)';
+                rctx.fillText(ch, i * 14, d * 14);
+                drops[i] = d * 14 > rain.height && Math.random() > 0.975 ? 0 : d + 1;
+            });
+        }
+        if (!reduce && !STILL) {
+            requestAnimationFrame(rainFrame);
+        }
+    };
+    if (reduce || STILL) {
+        for (let k = 0; k < 90; k++) {
+            rainFrame(k * 61);
+        }
+    } else {
+        requestAnimationFrame(rainFrame);
+    }
+    $('logoRain').innerHTML = Array.from({length: 22}, (_, c) => Array.from({length: 11}, (_, r) => `<text x="${8 + c * 7}" y="${12 + r * 7.5}" opacity="${(0.35 + ((c * 7 + r * 3) % 10) / 15).toFixed(2)}">${KANA[(c * 13 + r * 5) % KANA.length]}</text>`).join('')).join('');
+
+    // ── start ──────────────────────────────────────────────────────────────
+    refresh();
+    placeOverlays();
+    say('h-marina', LINES.kitch[0], 9);
+    say('a-reels-2', LINES.reels[0], 9);
+    if (!STILL) {
+        setInterval(tick, 500);
+        HUMANS.forEach((h, i) => setTimeout(() => wander(h), 1500 * i));
+    } else {
+        office.setPaused(true);
+        bubbles.forEach((b) => (b.until = Infinity));
+    }
+    const v = params.get('view');
+    if (v === 'tasks' || v === 'pipe') {
+        showTab(v);
+    }
+    const sel = params.get('select');
+    if (sel && roomById.has(sel)) {
+        const once = () => {
+            office.off('frame', once);
+            setTimeout(() => openRoom(sel), 0);
+        };
+        office.on('frame', once);
+    }
+    window.agentOffice = {state, accept, rework, scout, openRoom, closeRoom, office};
+})();
+</script>
+</body>
+</html>

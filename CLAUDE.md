@@ -1000,6 +1000,21 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   drag-to-transfer, lanyard access pass dragged down to check in, presence pills, leave requests, January calendar,
   attendance BarChart + who-was-where grid, page-drawn SVG portraits; story `?story=1`, `?select=&tab=&mode=org&pass=`).
 
+  Extensions for `examples/agentoffice.html` (after a Threads screenshot of a Russian AI-agent office dashboard, own brand "Kadr",
+  layout/texts kept): `OfficePlan.outline` (right-angled polygon; slab, outer walls, walking grid, fit and `bounds` follow it;
+  `OfficeLayout.outline` normalises to counter-clockwise, `outerEdges` = one wall box per edge — n/s walls reach round convex
+  corners, w/e walls stop short at concave ones, so boxes never overlap — `edgeFacesEye`, `inOutline`/`inPolygon`; wall items pick
+  their edge by side + range or `edge`), rooms with `floor` + `floorPattern` planks/tiles/carpet/none, `walls` (sides or false),
+  `glass` sides, `wallHeight`, `light` (additive pool through a local affine), props armchair/foosball/counter/cone/ladder/barrier/
+  paint/bench/screen/board/hub (shape 'ring' = additive glow ellipse), wall items 'screen'/'board', theme `partition`/`outerWall`,
+  occupant `beacon` (status dot over the head, keeps the loop running) / `ring` (floor ring in figures mode) / `head`, option
+  `walkRoutes`, walk `stay` (standing people) / `quiet`, `getPeople`, `updatePerson`, `removePerson`, `pointOf`, `personPoint`,
+  event `frame` (overlays follow here). The page: 15 rooms (3 non-agent + renovation), 19 counted agents, simulation
+  razv → scen → rask → mont → reels → pack → ctrl/publ (auto) → tele; accept/rework in the drawer or the Tasks tab, couriers walk the
+  handoff, humans wander and talk, Pipeline page, bell, quiet toggle; English by default, `translate="no"` (browser translation
+  fought the 500 ms card updates and flickered), option `deskLabels`; `?lang=ru&select=<room>&view=tasks|pipe&still=1&seed=`,
+  `window.agentOffice`.
+
 - `gantt/` — `GanttTimeline` (subpath `jsngraph/gantt`): a project timeline for dashboards (after a reel of a React project
   dashboard, own design + invented data). DOM only, sized to the container width, height follows the rows. `GanttData {people
   (name, initials, color, image), groups (label, sublabel, color, collapsed), tasks (group, label, start/end 'YYYY-MM-DD' end

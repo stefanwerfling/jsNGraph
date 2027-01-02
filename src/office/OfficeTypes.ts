@@ -57,6 +57,18 @@ export interface OfficeRoom {
     doors?: OfficeDoor[];
     /** Seats around a table (meeting rooms; default by size). */
     seats?: number;
+    /** Own floor colour (else the plan floor shows through with a faint tint). */
+    floor?: string;
+    /** Pattern on that floor (default 'planks'). */
+    floorPattern?: 'planks' | 'tiles' | 'carpet' | 'none';
+    /** Which sides have walls (default all; false = an open area that only has a floor). */
+    walls?: boolean | OfficeSide[];
+    /** Sides drawn as glass partitions. */
+    glass?: OfficeSide[];
+    /** Wall height of this room (default the plan's `wallHeight`). */
+    wallHeight?: number;
+    /** A warm pool of light on the floor in this colour (e.g. 'rgba(255,196,120,0.22)'). */
+    light?: string;
 }
 
 /** Free-standing furniture: a plant, a sofa, a printer, a column. */
@@ -65,9 +77,12 @@ export interface OfficeProp {
     /**
      * plant (pot + leaves), sofa (seat, back, arms, cushions), lamp (floor lamp), shelf (bookcase),
      * pouf / coffee (round), table (on legs), meeting (table with chairs round it), rug (flat),
-     * printer / column / locker (plain boxes).
+     * printer / column / locker (plain boxes); armchair, foosball, counter (kitchen row, `accent` = top), cone,
+     * ladder, barrier (yellow board on posts), paint (three cans), bench, screen (display on a stand, `accent` =
+     * picture glow), board (pin board with notes), hub (round console with a glowing ring, `accent` = glow).
      */
-    kind: 'plant' | 'sofa' | 'printer' | 'column' | 'locker' | 'table' | 'lamp' | 'shelf' | 'pouf' | 'coffee' | 'meeting' | 'rug';
+    kind: 'plant' | 'sofa' | 'printer' | 'column' | 'locker' | 'table' | 'lamp' | 'shelf' | 'pouf' | 'coffee' | 'meeting' | 'rug'
+        | 'armchair' | 'foosball' | 'counter' | 'cone' | 'ladder' | 'barrier' | 'paint' | 'bench' | 'screen' | 'board' | 'hub';
     x: number;
     y: number;
     /** Footprint along x / y (metres; defaults per kind). */
@@ -85,7 +100,8 @@ export interface OfficeProp {
 
 /** Something hung on an outer wall: a window, a picture or a clock. */
 export interface OfficeWallItem {
-    kind: 'window' | 'art' | 'clock';
+    /** screen: a dark display with a glowing picture (`colors[0]` glow, `colors[1]` frame); board: cork board with notes. */
+    kind: 'window' | 'art' | 'clock' | 'screen' | 'board';
     side: OfficeSide;
     /** Offset of the left end along the wall (from the x / y minimum). */
     at: number;
@@ -95,6 +111,8 @@ export interface OfficeWallItem {
     top?: number;
     /** Picture colours. */
     colors?: string[];
+    /** Which outline edge (index from `OfficeLayout.outerEdges`) carries it, when several edges face the same way. */
+    edge?: number;
 }
 
 /** Full-height walls round the floor; only the ones on the far side of the camera are drawn (a cut-away diorama). */
@@ -121,6 +139,11 @@ export interface OfficePlan {
     wallHeight?: number;
     /** Outer walls (drawn behind the floor for the current view). */
     outerWalls?: OfficeOuterWalls;
+    /**
+     * Building outline as a right-angled polygon (corners in order, either direction) inside width × depth;
+     * default the full rectangle. Slab, outer walls, the walking grid and the fit follow it.
+     */
+    outline?: OfficePoint[];
 }
 
 /** An axis-aligned box in metres (z up). */
