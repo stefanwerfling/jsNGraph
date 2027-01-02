@@ -179,3 +179,9 @@ export type {
 } from './chart/ClusterHub';
 export { ClusterHubLayout } from './chart/ClusterHubLayout';
 export type { HubPoint, HubCurve, HubGroupPlace, ClusterHubLayoutOptions, ClusterHubPlacement } from './chart/ClusterHubLayout';
+export { TransitCube } from './chart/TransitCube';
+export type { TransitCubeOptions, TransitCubeEvents, TransitCubeColors, TransitBody, TransitNatal } from './chart/TransitCube';
+export { TransitMath } from './chart/TransitMath';
+export type { TransitAspect, TransitSeries, TransitPoint, TransitHit } from './chart/TransitMath';
+export { Ephemeris } from './chart/Ephemeris';
+export type { EphemerisBody } from './chart/Ephemeris';

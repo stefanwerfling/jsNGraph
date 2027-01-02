@@ -638,6 +638,27 @@ package or, since some consumers are plain-`<script>` pages with no build step, 
   modelled, i.e. never used); permission matrix of the riskiest agents; live access pulses; `?select=&mode=risk|access&env=prod|
   staging&q=&still=1&seed=`, `window.agentsec`).
 
+  `TransitCube` (canvas 3D, `jsngraph/chart`): astrological transits as a glowing box (after an @ivanopol Threads video, own
+  design): x = ecliptic longitude (0° Aries left, sign glyphs along the front), y = time into the depth (months along the right
+  floor edge), z = one lane per moving `TransitBody` (default Pluto → Sun bottom to top, optional Moon sampled every 3 h). Paths =
+  longitude over time split at 360 → 0 (`TransitMath.runs`), retrograde loops turn back; `TransitNatal` points = dashed floor
+  lines + a tick through all lanes on the date plane; hits (aspect ids conjunction/sextile/square/trine/opposition) glow, pills
+  for hits within `labels` days of the cursor (greedy declutter, selected/hovered first), translucent date plane with a label
+  (`dateFormat`), current body positions on it. `setTime`/`play`/`pause`/`setSpeed` (days/s)/`advance`, events `time` {passed}
+  / `playChange` / `hover` / `hitClick` / `viewChange`; `select` (ring + drop line, moves the cursor), `highlight` (hit, body or
+  natal ids), `focus(hitId)` flies there, `resetView`, `upcoming`, `getHits`, `setNatal`/`setBodies`/`setAspects`/`setRange`,
+  `setLabels`, `setAutoRotate`, `centreY` (room for a caption), `hitScreen`. `Camera3D` up 'z' + `Camera3DControls`; the home
+  distance grows on portrait viewports until the user moves. Dark = additive glow, light = ink labels with colour dots. Pure
+  `Ephemeris` (geocentric ecliptic longitude of date for Sun/Moon/planets/Pluto: JPL Keplerian elements 1800–2050 + Meeus' main
+  Moon terms + precession; `retrograde`, `helio`; checked against equinox/solstice and J2000 values) and `TransitMath` (`diff`,
+  `sample`, `hits` = sign change of the separation between samples, jumps over ±180 ignored, both sides for sextile/square/
+  trine, bisection `refine` to ~1 s, `pass`/`passes` for retrograde triple hits; `runs`, `at`, `upcoming`, `sign`);
+  `test/Transit.test.ts`. Example: `examples/transits.html` (invented person born 14 Mar 1991 07:20 UTC, year 2027; caption "X
+  meets your Y on …" with exact time and the next two hits, birth form re-computes the natal chart, natal table, body + aspect
+  chips, coming-up list (hover highlights, click flies), scrubber with a tick per hit, ←/→ hit to hit, space plays; honest
+  note that astrology is not a science; `?t=&birth=1991-03-14T07:20&tz=&name=&aspects=&moon=1&select=next|n&play=1&year=&theme=
+  light`, `window.cube`).
+
 - `records/` — `RecordGraph` (subpath `jsngraph/records`): cards with a header (icon, title, subtitle) and a table of
   rows (`label`, `value`), links run row → row (`RecordLink {from: {node,row}, to}`), cards may sit in group frames
   (`RecordGroup`, `collapsed` folds a group into one box; merged links keep all `ids`). Pure `RecordLayout`: columns =

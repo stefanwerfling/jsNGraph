@@ -26,6 +26,7 @@ const query = {gomera: '?t=95', releases: '?select=lumen@3.0.0', storyboard: '#c
     gatemap: '?world=abydos',
     solar: '?live=0',
     gitui: '?select=a7116d2',
+    transits: '?t=2027-09-11&aspects=conjunction,opposition',
     warehouse: '?intro=0&fault=1',
     repodiagram: '?select=engine',
     office: '?live=0&t=10:15&select=A3',
